@@ -80,13 +80,16 @@ jobs:
             dist-launcher/FalconLauncher.app/Contents/MacOS/FalconLauncher --mock --screenshot "$PWD/screenshot/launcher.png" --wait 1500
           cat screenshot/launcher.png.txt || true
 
+      # (an artifact does not keep the permission to run: a zip made by ditto does)
+      - name: Zip the app
+        run: ditto -c -k --keepParent dist-launcher/FalconLauncher.app FalconLauncher.app.zip
+
       - name: Upload the Mac build
         uses: actions/upload-artifact@v4
         with:
           name: falcon-macos-${{ matrix.arch }}
           path: |
-            build/Falcon
-            dist-launcher/FalconLauncher.app
+            FalconLauncher.app.zip
             screenshot/launcher.png
             screenshot/launcher.png.txt
           if-no-files-found: warn
