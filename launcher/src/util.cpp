@@ -11,6 +11,9 @@
 
 #include <fcntl.h>
 #include <openssl/rand.h>
+#ifdef __ANDROID__
+#include "falcon/platform/android.hpp"
+#endif
 #include <spawn.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -224,6 +227,9 @@ namespace {
 
 // xdg-open (Linux) or open (a Mac) starts the program the desktop has for an address or a folder. (No shell: the argument is never read as a command.)
 void openWithDesktop(const std::string& target) {
+#ifdef __ANDROID__
+    falcon::android::openUrl(target);  // (folders are not offered: isSafeWebUrl has passed everything else that comes here)
+#else
 #ifdef __APPLE__
     std::string program = "open";
 #else
@@ -239,6 +245,7 @@ void openWithDesktop(const std::string& target) {
     pid_t pid = 0;
     if (posix_spawnp(&pid, program.c_str(), &actions, nullptr, argv, environ) != 0) logLine(program + " could not be started");
     posix_spawn_file_actions_destroy(&actions);
+#endif
 }
 
 }  // namespace
@@ -269,6 +276,8 @@ void openInBrowser(const std::string& url) {
 void openFolder(const fs::path& folder) {
 #ifdef _WIN32
     ShellExecuteW(nullptr, L"open", folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#elif defined(__ANDROID__)
+    logLine("no file manager to show " + folder.string() + " in");
 #else
     openWithDesktop(folder.string());
 #endif

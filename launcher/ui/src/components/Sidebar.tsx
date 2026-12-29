@@ -81,7 +81,7 @@ function AccountMenu({ account }: { account: Account }) {
   );
 }
 
-export function Sidebar({ page, onPage, account, running }: { page: Page; onPage: (page: Page) => void; account: Account | null; running: boolean }) {
+export function Sidebar({ page, onPage, account, running, shaders }: { page: Page; onPage: (page: Page) => void; account: Account | null; running: boolean; shaders: boolean }) {
   return (
     <nav className="sidebar" aria-label="Main">
       <div className="sidebar-mark">
@@ -96,9 +96,11 @@ export function Sidebar({ page, onPage, account, running }: { page: Page; onPage
         <NavButton label="Mods" active={page === 'mods'} onClick={() => onPage('mods')}>
           <Box size={18} />
         </NavButton>
-        <NavButton label="Shaders" active={page === 'shaders'} onClick={() => onPage('shaders')}>
-          <Sparkles size={18} />
-        </NavButton>
+        {shaders && (
+          <NavButton label="Shaders" active={page === 'shaders'} onClick={() => onPage('shaders')}>
+            <Sparkles size={18} />
+          </NavButton>
+        )}
         <NavButton label="Logs" active={page === 'logs'} onClick={() => onPage('logs')}>
           <Terminal size={18} />
         </NavButton>

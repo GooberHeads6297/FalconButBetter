@@ -451,6 +451,15 @@ bool webView2RuntimeInstalled() { return true; }
 
 Result<bool> installWebView2Runtime(HttpClient&) { return Result<bool>::fail("unsupported", "There is nothing to install here: the web view is WKWebView, a framework of the system."); }
 
+#elif defined(__ANDROID__)
+
+// The app is in the phone's list of apps by being installed, and has no signatures or web runtime of its own to see to.
+bool createStartMenuShortcut() { return true; }
+bool ensureStartMenuShortcut(const fs::path&) { return true; }
+FileSignature verifyFileSignature(const fs::path&, std::string_view) { return FileSignature{FileSignature::State::Unsigned, {}, {}}; }
+bool webView2RuntimeInstalled() { return true; }
+Result<bool> installWebView2Runtime(HttpClient&) { return Result<bool>::fail("unsupported", "There is nothing to install here."); }
+
 #else
 
 // An entry in the application menu (a .desktop file in the user's own folder, with the icon next to it): "Falcon Launcher", for the program that is running.

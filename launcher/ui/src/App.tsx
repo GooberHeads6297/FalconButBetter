@@ -54,7 +54,7 @@ export default function App() {
       <div className="app">
         <TitleBar />
         <div className="body">
-          <Sidebar page={page} onPage={setPage} account={state.account} running={state.game.status === 'running'} />
+          <Sidebar page={page} onPage={setPage} account={state.account} running={state.game.status === 'running'} shaders={state.app.platform !== 'android'} />
           <div className="content" ref={content}>
             {page === 'home' && <InstancePage state={state} />}
             {page === 'mods' && <ModsPage state={state} />}

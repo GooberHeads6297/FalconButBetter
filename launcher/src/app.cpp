@@ -11,7 +11,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
-#else
+#elif !defined(__ANDROID__)
 #include <signal.h>
 #include <spawn.h>
 #include <sys/wait.h>
@@ -170,6 +170,11 @@ constexpr const char* kPlatform = "macos";
 constexpr const char* kRuntimeStep = "Checking the web view";
 constexpr const char* kShortcutStep = "Preparing the launcher";
 constexpr const char* kRuntimeDone = "WKWebView is available";
+#elif defined(__ANDROID__)
+constexpr const char* kPlatform = "android";
+constexpr const char* kRuntimeStep = "Checking the web view";
+constexpr const char* kShortcutStep = "Preparing the app";
+constexpr const char* kRuntimeDone = "The system web view is available";
 #else
 constexpr const char* kPlatform = "linux";
 constexpr const char* kRuntimeStep = "Checking the web view";
@@ -210,7 +215,7 @@ App::App(HttpClient& http, AppOptions options, AppHooks hooks, Blob bundledClien
         enabledShader = gameOptions.getString("shaderPack");
     }
     state_ = json{{"phase", "boot"},
-                  {"app", {{"version", FALCON_LAUNCHER_VERSION}, {"mock", mock}, {"gameVersion", options_.gameVersion}, {"clientBundled", !client_.empty()}, {"gameDir", narrow(files_.versionDir(options_.gameVersion).wstring())}, {"platform", kPlatform}}},
+                  {"app", {{"version", FALCON_LAUNCHER_VERSION}, {"mock", mock}, {"gameVersion", options_.gameVersion}, {"clientBundled", !client_.empty() || static_cast<bool>(hooks_.startGame)}, {"gameDir", narrow(files_.versionDir(options_.gameVersion).wstring())}, {"platform", kPlatform}}},
                   {"setup", {{"steps", json::array()}, {"error", nullptr}}},
                   {"auth", {{"configured", auth_.configured() || mock}, {"status", "signedOut"}, {"message", ""}, {"error", nullptr}}},
                   {"account", nullptr},
@@ -599,7 +604,7 @@ void App::beginBoot() {
         return;
     }
     const json config = loadConfig();
-    const bool setupDone = config.value("setupVersion", 0) >= kSetupVersion && bundledClientInstalled(dataRoot(), client_);
+    const bool setupDone = config.value("setupVersion", 0) >= kSetupVersion && (hooks_.startGame || bundledClientInstalled(dataRoot(), client_));
     if (setupDone) {
         json account;
         if (freshAccount(config, account) && !readSignIn(accountFile()).refresh.empty()) {  // (checked in the last day: no request to Microsoft at all before the home screen)
@@ -657,8 +662,10 @@ void App::setupJob() {
     setStep("folders", "done", narrow(dataRoot().wstring()));
 
     setStep("client", "active");
-    const auto exe = installBundledClient(dataRoot(), client_);
-    if (!exe) return failStep("client", exe.error);
+    if (!hooks_.startGame) {  // (a game that is part of the app is already installed)
+        const auto exe = installBundledClient(dataRoot(), client_);
+        if (!exe) return failStep("client", exe.error);
+    }
     pause();
     setStep("client", "done");
 
@@ -866,8 +873,12 @@ void App::finishSignIn(const MicrosoftTokens& tokens) {
 void App::launchJob() {
     // 1. the bundled client is in place
     setGameProgress("working", {"client", "Preparing the Falcon client", 0, 0});
-    const auto exe = installBundledClient(dataRoot(), client_);
-    if (!exe) return setGameError(exe.error);
+    fs::path exe;
+    if (!hooks_.startGame) {
+        const auto installed = installBundledClient(dataRoot(), client_);
+        if (!installed) return setGameError(installed.error);
+        exe = *installed;
+    }
 
     // 2. the account is checked again: the game is only started for an account that owns it
     setGameProgress("working", {"account", "Checking your account", 0, 0});
@@ -964,8 +975,25 @@ void App::launchJob() {
     // (Falcon's data tables were downloaded into the game folder with the game's files, which is where the client looks. While
     // this version's tables have not been exported, an older version's complete data folder stands in beside its assets.)
     const std::optional<fs::path> exportedData = usableGameData();
+    if (hooks_.startGame) {
+        std::vector<std::string> arguments = {"--assets", narrow(files_.assetsDir(options_.gameVersion).wstring()), "--username", account.name, "--uuid", account.uuid};
+        if (exportedData && *exportedData != files_.versionDir(options_.gameVersion)) {
+            arguments.push_back("--data");
+            arguments.push_back(narrow(exportedData->wstring()));
+        }
+        logLine("starting the game inside the app");
+        hooks_.startGame(arguments, account.accessToken);
+        return mutate([&](json& s) {
+            s["game"]["data"] = exportedData.has_value();
+            s["game"]["status"] = gameIdleStatus();
+            s["game"]["error"] = nullptr;
+        });
+    }
+#ifdef __ANDROID__
+    return setGameError({"spawn", "There is no way to start the game."});
+#else
 #ifdef _WIN32
-    std::wstring command = quoteArg(exe->wstring()) + L" --assets " + quoteArg(files_.assetsDir(options_.gameVersion).wstring()) + L" --username " + quoteArg(widen(account.name)) + L" --uuid " +
+    std::wstring command = quoteArg(exe.wstring()) + L" --assets " + quoteArg(files_.assetsDir(options_.gameVersion).wstring()) + L" --username " + quoteArg(widen(account.name)) + L" --uuid " +
                            quoteArg(widen(account.uuid));
     if (exportedData && *exportedData != files_.versionDir(options_.gameVersion)) command += L" --data " + quoteArg(exportedData->wstring());
     command += L" --size 1280x720";  // (an ordinary window with its system title bar, of a good size)
@@ -974,7 +1002,7 @@ void App::launchJob() {
     // The client is checked once more immediately before it runs: a valid Authenticode signature, and when the launcher was built naming a publisher
     // (FALCON_LAUNCHER_PUBLISHER) the signer must be that publisher. A development build has no certificate; that is reported and allowed. A signature
     // that is present but does not verify, or one from somebody else, stops the launch: the file on disk is then not the client this launcher carries.
-    const FileSignature clientSignature = verifyFileSignature(*exe, FALCON_LAUNCHER_PUBLISHER);
+    const FileSignature clientSignature = verifyFileSignature(exe, FALCON_LAUNCHER_PUBLISHER);
     if (clientSignature.state == FileSignature::State::Invalid) {
         return setGameError({"untrusted", "The Falcon client could not be verified (" + clientSignature.error + "). Nothing was started."});
     }
@@ -988,7 +1016,7 @@ void App::launchJob() {
     SetEnvironmentVariableW(L"FALCON_MC_TOKEN", widen(account.accessToken).c_str());
     // A client file Windows cannot start (damaged or not a program) must make CreateProcess fail, not raise a hidden hard-error dialog that hangs the launch.
     const UINT previousErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    const BOOL started = CreateProcessW(nullptr, mutableCommand.data(), nullptr, nullptr, FALSE, 0, nullptr, exe->parent_path().c_str(), &si, &pi);
+    const BOOL started = CreateProcessW(nullptr, mutableCommand.data(), nullptr, nullptr, FALSE, 0, nullptr, exe.parent_path().c_str(), &si, &pi);
     const DWORD startError = GetLastError();
     SetErrorMode(previousErrorMode);
     SetEnvironmentVariableW(L"FALCON_MC_TOKEN", nullptr);
@@ -1008,7 +1036,7 @@ void App::launchJob() {
     }
     CloseHandle(pi.hProcess);
 #else
-    std::vector<std::string> arguments = {exe->string(), "--assets", files_.assetsDir(options_.gameVersion).string(), "--username", account.name, "--uuid", account.uuid};
+    std::vector<std::string> arguments = {exe.string(), "--assets", files_.assetsDir(options_.gameVersion).string(), "--username", account.name, "--uuid", account.uuid};
     if (exportedData && *exportedData != files_.versionDir(options_.gameVersion)) {
         arguments.push_back("--data");
         arguments.push_back(exportedData->string());
@@ -1031,10 +1059,10 @@ void App::launchJob() {
     envp.push_back(nullptr);
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
-    const std::string workingDirectory = exe->parent_path().string();
+    const std::string workingDirectory = exe.parent_path().string();
     posix_spawn_file_actions_addchdir_np(&actions, workingDirectory.c_str());
     pid_t child = 0;
-    const int startError = posix_spawn(&child, exe->c_str(), &actions, nullptr, argv.data(), envp.data());
+    const int startError = posix_spawn(&child, exe.c_str(), &actions, nullptr, argv.data(), envp.data());
     posix_spawn_file_actions_destroy(&actions);
     std::fill(environment.back().begin(), environment.back().end(), '\0');  // (the copy of the token in this process)
     if (startError != 0) {
@@ -1058,6 +1086,7 @@ void App::launchJob() {
     readGameOptions();
     if (hooks_.gameRunning) hooks_.gameRunning(false);
     mutate([&](json& s) { s["game"]["status"] = gameIdleStatus(); });
+#endif  // __ANDROID__
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------

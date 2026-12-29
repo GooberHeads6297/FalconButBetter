@@ -21,6 +21,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Android: the game and the launcher are two libraries of one app (android/), built with the NDK's toolchain file. No tests run on the build machine.
+if(ANDROID)
+    set(FALCON_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(FALCON_VULKAN OFF CACHE BOOL "" FORCE)
+endif()
+
 # Release unless asked otherwise: dist/ is what gets played, and a Debug exe is ten times bigger.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -64,10 +70,16 @@ set(GLFW_BUILD_DOCS     OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS    OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(GLFW_INSTALL        OFF CACHE BOOL "" FORCE)
+# (on Android only GLFW's header is used: src/platform/android/glfw_android.cpp is the library)
+set(_falcon_glfw_subdir "")
+if(ANDROID)
+    set(_falcon_glfw_subdir SOURCE_SUBDIR include)
+endif()
 FetchContent_Declare(glfw
     GIT_REPOSITORY https://github.com/glfw/glfw.git
     GIT_TAG        3.4
     GIT_SHALLOW    TRUE
+    ${_falcon_glfw_subdir}
 )
 
 # nlohmann/json: font definitions, language files, sprite metadata
@@ -104,6 +116,11 @@ FetchContent_Declare(miniaudio
 )
 
 FetchContent_MakeAvailable(glfw nlohmann_json stb_image stb_image_write stb_vorbis miniaudio)
+if(ANDROID)
+    add_library(glfw INTERFACE)
+    target_include_directories(glfw SYSTEM INTERFACE "${glfw_SOURCE_DIR}/include")
+    target_compile_definitions(glfw INTERFACE "GLFW_INCLUDE_NONE=")
+endif()
 
 # wasm3 (MIT, ~9k lines of C99): the interpreter Falcon's own mods run in (src/mods/wasm/, docs/mods/). It has no operating system interface of its own - no WASI is
 # compiled in, and a module's only imports are the "falcon" host functions - which is what makes a mod sandboxable. Only its library is used, not its command-line tool
@@ -347,6 +364,10 @@ add_library(falcon_base
     src/platform/file_lock.cpp
     src/platform/sampling_profiler.cpp
 )
+if(ANDROID)
+    target_sources(falcon_base PRIVATE src/platform/android/glfw_android.cpp)
+    target_link_libraries(falcon_base PUBLIC EGL GLESv3 android log)
+endif()
 if(WIN32)
     target_link_libraries(falcon_base PRIVATE windowscodecs)  # the system's picture codecs, for the WebP pictures Modrinth serves
 endif()
@@ -764,7 +785,7 @@ elseif(APPLE)
     target_link_libraries(falcon_core PUBLIC resolv)  # the SRV lookup (res_query, in libresolv)
     # miniaudio plays through CoreAudio there, which is these frameworks; nothing else has to be installed.
     target_link_libraries(falcon_core PRIVATE "-framework CoreAudio" "-framework AudioToolbox" "-framework CoreFoundation" "-framework CoreMIDI")
-else()
+elseif(NOT ANDROID)
     target_link_libraries(falcon_core PUBLIC resolv)  # the SRV lookup (res_query: in libc since glibc 2.34, in libresolv before)
 endif()
 target_link_libraries(falcon_core
@@ -810,9 +831,17 @@ endif()
 # ---------------------------------------------------------------------------
 # Executable
 # ---------------------------------------------------------------------------
-add_executable(falcon_client src/main.cpp)
+if(ANDROID)
+    # The game inside the app: main() runs on a thread the app starts (android/native/game_jni.cpp), and it is the licensed client.
+    add_library(falcon_client SHARED src/main.cpp android/native/game_jni.cpp)
+    set_source_files_properties(src/main.cpp PROPERTIES COMPILE_DEFINITIONS "main=falconMain")
+    target_compile_definitions(falcon_client PRIVATE FALCON_REQUIRE_OWNERSHIP=1)
+    set_target_properties(falcon_client PROPERTIES OUTPUT_NAME "falcon_game")
+else()
+    add_executable(falcon_client src/main.cpp)
+    set_target_properties(falcon_client PROPERTIES OUTPUT_NAME "Falcon")
+endif()
 target_link_libraries(falcon_client PRIVATE falcon::core falcon_warnings)
-set_target_properties(falcon_client PROPERTIES OUTPUT_NAME "Falcon")
 
 if(MINGW)
     # Ship a self-contained exe: no dependency on the MinGW runtime DLLs being on PATH.
@@ -831,14 +860,16 @@ falcon_windows_link_options(falcon_client)
 
 # Every build ends by replacing dist/ with the fresh game, wherever the intermediates live.
 set(FALCON_DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist" CACHE PATH "Where the finished game is placed")
-add_custom_command(TARGET falcon_client POST_BUILD
-    COMMAND "${CMAKE_COMMAND}"
-            "-DDIST_DIR=${FALCON_DIST_DIR}"
-            "-DEXE=$<TARGET_FILE:falcon_client>"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/UpdateDist.cmake"
-    COMMENT "Replacing dist/ with the new build"
-    VERBATIM
-)
+if(NOT ANDROID)
+    add_custom_command(TARGET falcon_client POST_BUILD
+        COMMAND "${CMAKE_COMMAND}"
+                "-DDIST_DIR=${FALCON_DIST_DIR}"
+                "-DEXE=$<TARGET_FILE:falcon_client>"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/UpdateDist.cmake"
+        COMMENT "Replacing dist/ with the new build"
+        VERBATIM
+    )
+endif()
 
 # No terminal window behind the game. (main() keeps working: the linker's entry point calls it.)
 if(WIN32 AND NOT FALCON_CONSOLE)
@@ -852,13 +883,19 @@ endif()
 # The Falcon mark (the red "F" on nothing at all) is packed into the program as bytes, so the client's own screens
 # can draw it beside the name: resources/falcon_mark.png -> a generated source file. It is the same picture the
 # launcher shows and the exe's icon is cut from, at a size that is right for the GUI (see include/falcon/game/falcon_mark.hpp).
-add_executable(falcon_make_blob tools/make_blob.cpp)
+# (cross-compiling, a tool that runs during the build has to come from the build machine: -DFALCON_HOST_MAKE_BLOB=<it>)
+if(ANDROID)
+    set(_falcon_make_blob "${FALCON_HOST_MAKE_BLOB}")
+else()
+    add_executable(falcon_make_blob tools/make_blob.cpp)
+    set(_falcon_make_blob falcon_make_blob)
+endif()
 set(FALCON_MARK_CPP "${CMAKE_CURRENT_BINARY_DIR}/falcon_mark_data.cpp")
 add_custom_command(
     OUTPUT "${FALCON_MARK_CPP}"
-    COMMAND falcon_make_blob "${CMAKE_CURRENT_SOURCE_DIR}/resources/falcon_mark.png" "${FALCON_MARK_CPP}"
+    COMMAND ${_falcon_make_blob} "${CMAKE_CURRENT_SOURCE_DIR}/resources/falcon_mark.png" "${FALCON_MARK_CPP}"
             "falcon/game/falcon_mark.hpp" "falcon::kFalconMarkPng" "falcon::kFalconMarkPngSize"
-    DEPENDS falcon_make_blob "${CMAKE_CURRENT_SOURCE_DIR}/resources/falcon_mark.png"
+    DEPENDS ${_falcon_make_blob} "${CMAKE_CURRENT_SOURCE_DIR}/resources/falcon_mark.png"
     COMMENT "Packing the Falcon mark into the client"
     VERBATIM
 )
@@ -924,6 +961,7 @@ endif()
 # Minecraft access token and the client asks Mojang's servers about it itself (src/platform/ownership.cpp), so the check cannot be passed with a made-up answer. The
 # Falcon.exe in dist/ has no such check, for development, tests and screenshots; anyone who builds Falcon from source can build either (it is a licence check, not
 # copy protection). Built only as part of the launcher: cmake --build --preset launcher.
+if(NOT ANDROID)
 add_executable(falcon_client_licensed EXCLUDE_FROM_ALL src/main.cpp)
 target_compile_definitions(falcon_client_licensed PRIVATE FALCON_REQUIRE_OWNERSHIP=1)
 target_link_libraries(falcon_client_licensed PRIVATE falcon::core falcon_warnings)
@@ -949,6 +987,7 @@ endif()
 if(TARGET falcon_rc)
     target_sources(falcon_client_licensed PRIVATE $<TARGET_OBJECTS:falcon_rc>)
 endif()
+endif()  # NOT ANDROID
 
 # Linked as an object file into each exe, so that its symbols win over those of the import libraries.
 if(FALCON_WIN2000 AND MINGW)

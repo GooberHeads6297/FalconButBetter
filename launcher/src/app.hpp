@@ -15,6 +15,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace launcher {
 
@@ -42,6 +43,9 @@ struct AppHooks {
     // shown. done runs on the window's thread.
     std::function<void(const std::string& startUrl, const std::string& redirectPrefix, std::function<void(const std::string& redirectedUrl, const std::string& error)> done)> beginSignIn;
     std::function<void()> cancelSignIn;                  // close that window (the player cancelled in the UI)
+    // Set where the game is not a program of its own to run (Android: it is a part of the app): called with the arguments the client would have been given
+    // and the account's Minecraft token. The launcher then installs no bundled client and does not wait for the game.
+    std::function<void(const std::vector<std::string>& arguments, const std::string& token)> startGame;
 };
 
 // Everything the launcher does, behind one door: the UI sends JSON messages (handleMessage) and is sent the whole state as JSON
