@@ -56,7 +56,7 @@ void trimWorkingSet() {
     SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));
 #elif defined(__APPLE__)
     malloc_zone_pressure_relief(nullptr, 0);  // asks every zone to give its free pages back
-#else
+#elif !defined(__ANDROID__)  // (Android's allocator has no such call and gives pages back by itself)
     malloc_trim(0);  // gives the free pages at the top of the heap, and whole free blocks inside it, back to the system
 #endif
 }
