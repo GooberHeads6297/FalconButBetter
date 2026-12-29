@@ -10,7 +10,7 @@ export function DownloadBand() {
           <header className="sec-head">
             <span className="sec-index mono">09</span>
             <h2 id="download-title">Take the client.</h2>
-            <p className="sec-lead">Free and open source. The launcher carries the client, so there is one file per system. Linux comes with a SHA-256 file.</p>
+            <p className="sec-lead">Free, with the source on GitHub. The launcher carries the client, so there is one file per system. Linux comes with a SHA-256 file.</p>
           </header>
 
           <div className="sec-body">

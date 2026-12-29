@@ -56,4 +56,6 @@ Linux requirements, dependencies, build options, the code layout and contributin
 
 ## License
 
-Falcon is licensed under the [Apache License, Version 2.0](LICENSE). It contains no Minecraft assets or game code: it reads the files of a copy of the game that the player owns (and the data tables of the release, see above). Minecraft is a trademark of Mojang AB / Microsoft; Falcon is not affiliated with them.
+Falcon is **source available**: you can read it, build it for yourself and send pull requests, but **using the code needs permission** from the maintainers, including Literal's agreement. It is under the [Falcon License](LICENSE) (PolyForm Shield 1.0.0 with additional terms): forks and ports keep the name unless Literal allows otherwise, always credit and link this repository, and never pass it off as their own work. Versions published before this license remain under Apache 2.0.
+
+It contains no Minecraft assets or game code: it reads the files of a copy of the game that the player owns (and the data tables of the release, see above). Minecraft is a trademark of Mojang AB / Microsoft; Falcon is not affiliated with them.

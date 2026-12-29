@@ -97,7 +97,8 @@ distribute anybody else's work.
 
 ## Licence
 
-Contributions are accepted under the repository's licence (see [`LICENSE`](LICENSE)). By opening a
-pull request you agree that your contribution may be distributed under it. If you are contributing
+Pull requests are welcome, and forking to prepare one needs no permission. Falcon is source available under
+the [Falcon License](LICENSE). By opening a pull request you agree that Literal may distribute your contribution under it,
+and may license it to others or under a later version of it. You keep your copyright. If you are contributing
 on behalf of an employer, or the change includes something you did not write, say so in the pull
 request before it is merged.

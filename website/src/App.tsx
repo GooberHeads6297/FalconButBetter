@@ -74,7 +74,7 @@ function Footer() {
             <img src="/falcon.png" alt="" width="24" height="24" />
             <span>Falcon</span>
           </a>
-          <p>A Minecraft: Java Edition 26.4 client for {platforms.join(' and ')}, rebuilt in C++ and open source.</p>
+          <p>A Minecraft: Java Edition 26.4 client for {platforms.join(' and ')}, rebuilt in C++, with its source on GitHub.</p>
           <p className="mono dim">
             v{VERSION} · {LICENSE}
           </p>
