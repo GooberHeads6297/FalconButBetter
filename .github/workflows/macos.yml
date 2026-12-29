@@ -1,7 +1,7 @@
-# Builds Falcon on macOS (macos-15-intel: the Intel image, which is what the x86_64 download is; macos-13 was retired in December 2025, and a retired label leaves a
-# job queued for ever instead of failing it) and runs the unit tests. The game is the same GLFW + OpenGL client as on the other systems, and the launcher is the
-# same program with the system's own web view: WKWebView (Cocoa/WebKit), where Windows has WebView2 and Linux has WebKitGTK. The launcher is a FalconLauncher.app
-# bundle with the client inside it, so a Mac download is one thing that runs (Intel; Apple silicon runs it under Rosetta).
+# Builds Falcon on macOS, once per processor, and runs the unit tests: Apple silicon (macos-15, arm64) and Intel (macos-15-intel, x86_64; macos-13 was retired in
+# December 2025, and a retired label leaves a job queued for ever instead of failing it). The game is the same GLFW + OpenGL client as on the other systems, and
+# the launcher is the same program with the system's own web view: WKWebView (Cocoa/WebKit), where Windows has WebView2 and Linux has WebKitGTK. The launcher is a
+# FalconLauncher.app bundle with the client inside it, so a Mac download is one thing that runs.
 name: macOS
 
 on:
@@ -16,7 +16,14 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false  # (one processor's failure does not hide what the other does)
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x86_64, runner: macos-15-intel }
+    name: build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60  # (a stuck step must fail, not run for six hours)
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +41,7 @@ jobs:
           node-version: 20
 
       - name: Configure
-        run: cmake --preset release -DCMAKE_PREFIX_PATH="$(brew --prefix openssl@3)" -DFALCON_BUILD_LAUNCHER=ON
+        run: cmake --preset release -DCMAKE_PREFIX_PATH="$(brew --prefix openssl@3)" -DFALCON_BUILD_LAUNCHER=ON -DFALCON_STATIC_OPENSSL=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
 
       - name: Build the client
         run: cmake --build --preset release -j 4 -- -k 0
@@ -56,7 +63,9 @@ jobs:
 
       - name: What the programs link against
         run: |
+          file build/Falcon
           otool -L build/Falcon || true
+          if otool -L build/Falcon | grep -E "/(opt|usr/local)/"; then echo "the program needs a library only this machine has"; exit 1; fi
           ls -l build/Falcon
           ls -lR dist-launcher/FalconLauncher.app || true
           otool -L dist-launcher/FalconLauncher.app/Contents/MacOS/FalconLauncher || true
@@ -74,7 +83,7 @@ jobs:
       - name: Upload the Mac build
         uses: actions/upload-artifact@v4
         with:
-          name: falcon-macos
+          name: falcon-macos-${{ matrix.arch }}
           path: |
             build/Falcon
             dist-launcher/FalconLauncher.app
@@ -88,10 +97,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          cp build/Falcon out-Falcon-macos-x86_64
-          shasum -a 256 out-Falcon-macos-x86_64 | cut -d' ' -f1 > out-Falcon-macos-x86_64.sha256
-          ditto -c -k --keepParent dist-launcher/FalconLauncher.app out-FalconLauncher-macos-x86_64.zip
-          shasum -a 256 out-FalconLauncher-macos-x86_64.zip | cut -d' ' -f1 > out-FalconLauncher-macos-x86_64.zip.sha256
-          gh release upload "$TAG" out-Falcon-macos-x86_64 out-Falcon-macos-x86_64.sha256 \
-            out-FalconLauncher-macos-x86_64.zip out-FalconLauncher-macos-x86_64.zip.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+          mkdir out
+          cp build/Falcon "out/Falcon-macos-$ARCH"
+          ditto -c -k --keepParent dist-launcher/FalconLauncher.app "out/FalconLauncher-macos-$ARCH.zip"
+          cd out
+          for f in *; do shasum -a 256 "$f" | cut -d' ' -f1 > "$f.sha256"; done
+          gh release upload "$TAG" ./* --clobber --repo "$GITHUB_REPOSITORY"

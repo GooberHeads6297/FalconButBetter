@@ -421,6 +421,10 @@ elseif(APPLE)
     # A Mac: HTTPS (the ownership check, the session server, skins) and the cryptography of a server in online mode are OpenSSL's (Homebrew's); GLFW brings in the
     # Cocoa, IOKit and CoreVideo frameworks its window needs.
     find_package(Threads REQUIRED)
+    option(FALCON_STATIC_OPENSSL "Link OpenSSL into the program (the released build does: the player needs no Homebrew)" OFF)
+    if(FALCON_STATIC_OPENSSL)
+        set(OPENSSL_USE_STATIC_LIBS TRUE)
+    endif()
     find_package(OpenSSL 1.1.1 REQUIRED)
     target_sources(falcon_base PRIVATE src/platform/tls_http.cpp src/platform/http1.cpp)  # HTTPS: the part the game and the launcher share
     target_link_libraries(falcon_base PUBLIC OpenSSL::SSL OpenSSL::Crypto Threads::Threads ${CMAKE_DL_LIBS})
