@@ -50,6 +50,10 @@ public:
     // Called with GLFW button/action codes (left button = 0, press = 1).
     std::function<void(int button, int action)> onMouseButton;
     std::function<void(int button, int action)> onWorldButton;  // an on-screen control's button (onMouseButton is where a finger itself arrives)
+    // A finger on a touch screen (phase 0 down, 1 moved, 2 up), in window pixels. Android; on a desktop nothing calls it.
+    std::function<void(int phase, int finger, double x, double y)> onTouch;
+    // The on-screen keyboard, where there is one.
+    static void showKeyboard(bool show);
     // Called with GLFW key/action/modifier codes (Escape = 256; press = 1, repeat = 2).
     std::function<void(int key, int action, int mods)> onKey;
     // A typed character (Unicode code point).

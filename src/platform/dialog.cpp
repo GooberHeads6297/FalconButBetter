@@ -11,6 +11,8 @@
 #endif
 #include <windows.h>
 #include <shellapi.h>
+#elif defined(__ANDROID__)
+#include "falcon/platform/android.hpp"
 #else
 #include <fcntl.h>
 #include <spawn.h>
@@ -71,6 +73,19 @@ void attachParentConsole() {
     std::freopen("CONOUT$", "w", stdout);
     std::freopen("CONOUT$", "w", stderr);
 }
+#elif defined(__ANDROID__)
+// No message box from native code and no file manager to hand a folder to: the message goes to the log, and the app opens web addresses.
+void showErrorDialog(const std::string& title, const std::string& message) { android::showError(title + ": " + message); }
+
+void openFolderInFileManager(const std::string&) {}
+
+bool openWebAddress(const std::string& url) {
+    if (!isWebAddress(url)) return false;
+    android::openUrl(url);
+    return true;
+}
+
+void attachParentConsole() {}
 #else
 namespace {
 

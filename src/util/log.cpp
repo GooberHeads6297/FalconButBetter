@@ -37,7 +37,13 @@
 #include <windows.h>
 #include <dbghelp.h>
 #else
+#ifdef __ANDROID__
+// (backtrace() is from API 33 on: a crash report there has no stack, and the system's own tombstone has it)
+static inline int backtrace(void**, int) { return 0; }
+static inline char** backtrace_symbols(void* const*, int) { return nullptr; }
+#else
 #include <execinfo.h>
+#endif
 #include <unistd.h>
 #endif
 

@@ -21,6 +21,35 @@ namespace {
 bool gOpenGl31 = false;
 bool gGles = false;
 void APIENTRY noFragDataLocation(GLuint, GLuint, const GLchar*) {}  // (ES shaders name their output places themselves)
+using DepthRangeF = void(APIENTRY*)(float, float);
+using QueryUnsigned = void(APIENTRY*)(GLuint, GLenum, GLuint*);
+DepthRangeF gDepthRangeF = nullptr;
+QueryUnsigned gQueryUnsigned = nullptr;
+void APIENTRY esDepthRange(double from, double to) { gDepthRangeF(static_cast<float>(from), static_cast<float>(to)); }
+void APIENTRY esQueryObjectiv(GLuint query, GLenum name, GLint* out) {
+    GLuint value = 0;
+    gQueryUnsigned(query, name, &value);
+    *out = static_cast<GLint>(value);
+}
+
+// OpenGL ES has some of these under another name only, and no desktop-only one: a driver's answer for those names cannot be trusted.
+void useEsNames(std::string& missing) {
+    const auto found = [&missing](const char* name) {
+        if (const std::size_t at = missing.find(name); at != std::string::npos) missing.erase(at, std::char_traits<char>::length(name));
+    };
+    gDepthRangeF = reinterpret_cast<DepthRangeF>(glfwGetProcAddress("glDepthRangef"));
+    gQueryUnsigned = reinterpret_cast<QueryUnsigned>(glfwGetProcAddress("glGetQueryObjectuiv"));
+    if (gDepthRangeF != nullptr) {
+        DepthRange = esDepthRange;
+        found(" glDepthRange");
+    }
+    if (gQueryUnsigned != nullptr) {
+        GetQueryObjectiv = esQueryObjectiv;
+        found(" glGetQueryObjectiv");
+    }
+    BindFragDataLocation = noFragDataLocation;
+    found(" glBindFragDataLocation");
+}
 }
 
 void load() {
@@ -30,10 +59,7 @@ void load() {
     if (name == nullptr) missing += " gl" #name;
     FALCON_GL_FUNCTIONS(FALCON_GL_LOAD)
 #undef FALCON_GL_LOAD
-    if (gGles && BindFragDataLocation == nullptr) {
-        BindFragDataLocation = noFragDataLocation;
-        if (const std::size_t at = missing.find(" glBindFragDataLocation"); at != std::string::npos) missing.erase(at, 23);
-    }
+    if (gGles) useEsNames(missing);
     if (!missing.empty()) {
         throw std::runtime_error("OpenGL 3.1 is required; missing entry points:" + missing);
     }
@@ -41,6 +67,12 @@ void load() {
 #define FALCON_GL_LOAD_OPTIONAL(ret, name, args) name = reinterpret_cast<PFN_##name>(glfwGetProcAddress("gl" #name));
     FALCON_GL_OPTIONAL_FUNCTIONS(FALCON_GL_LOAD_OPTIONAL)
 #undef FALCON_GL_LOAD_OPTIONAL
+    if (gGles) {  // (not part of ES: see useEsNames)
+        MultiDrawElementsIndirect = nullptr;
+        MultiDrawElementsBaseVertex = nullptr;
+        GetQueryObjectui64v = nullptr;
+        GetShadingRateImagePaletteNV = nullptr;
+    }
     const char* version = reinterpret_cast<const char*>(GetString(VERSION));
     if (version == nullptr || std::sscanf(version, "%d.%d", &contextMajor, &contextMinor) != 2) {
         contextMajor = 3;

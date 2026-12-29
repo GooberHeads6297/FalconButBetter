@@ -3,6 +3,9 @@
 #include "falcon/gfx/gl.hpp"
 #include "falcon/gfx/gfx_backend.hpp"
 #include "falcon/platform/dialog.hpp"
+#ifdef __ANDROID__
+#include "falcon/platform/android.hpp"
+#endif
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
@@ -245,6 +248,11 @@ Window::Window(int width, int height, const std::string& title, bool background,
     }
 
     glfwSetWindowUserPointer(handle_, this);
+#ifdef __ANDROID__
+    android::setTouchHandler([this](int phase, int finger, double x, double y) {
+        if (onTouch) onTouch(phase, finger, x, y);
+    });
+#endif
     glfwSetMouseButtonCallback(handle_, [](GLFWwindow* w, int button, int action, int) {
         auto* self = static_cast<Window*>(glfwGetWindowUserPointer(w));
         if (self != nullptr && self->onMouseButton) self->onMouseButton(button, action);
@@ -283,6 +291,12 @@ Window::Window(int width, int height, const std::string& title, bool background,
     cursors_[static_cast<std::size_t>(CursorType::ResizeVertical)] =
         glfwCreateStandardCursor(GLFW_RESIZE_NS_CURSOR);
     cursors_[static_cast<std::size_t>(CursorType::Text)] = glfwCreateStandardCursor(GLFW_IBEAM_CURSOR);
+}
+
+void Window::showKeyboard([[maybe_unused]] bool show) {
+#ifdef __ANDROID__
+    android::showKeyboard(show);
+#endif
 }
 
 void Window::show() {

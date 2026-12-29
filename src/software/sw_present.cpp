@@ -15,7 +15,7 @@
 #include <windows.h>
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <dlfcn.h>
@@ -50,7 +50,7 @@ void convertRows(void* context, int chunk) {  // the picture itself, bottom-up l
     const std::size_t end = std::min(static_cast<std::size_t>(j.width) * static_cast<std::size_t>(j.height), begin + static_cast<std::size_t>(kRows) * static_cast<std::size_t>(j.width));
     for (std::size_t i = begin; i < end; ++i) j.out[i] = swapRedBlue(j.pixels[i]);
 }
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
 void convertRows(void* context, int chunk) {  // stretched to the window, rows top-down
     const PresentJob& j = *static_cast<const PresentJob*>(context);
     const int last = std::min(j.windowHeight, (chunk + 1) * kRows);
@@ -65,7 +65,7 @@ void convertRows(void* context, int chunk) {  // stretched to the window, rows t
 
 #ifdef _WIN32
 HWND g_hwnd = nullptr;
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
 struct X11 {
     void* library = nullptr;
     Display* display = nullptr;
@@ -89,7 +89,7 @@ bool openPresenter([[maybe_unused]] void* window, std::string& reason) {
     if (g_hwnd != nullptr) return true;
     reason = "the window has no Win32 handle";
     return false;
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
     if (glfwGetPlatform() != GLFW_PLATFORM_X11) {
         reason = "the software renderer shows its picture through X11 (XWayland on a Wayland desktop)";
         return false;
@@ -142,7 +142,7 @@ void presentImage(const std::uint32_t* pixels, int width, int height, int window
     SetStretchBltMode(dc, COLORONCOLOR);
     StretchDIBits(dc, 0, 0, windowWidth, windowHeight, 0, 0, width, height, g_out.data(), &info, DIB_RGB_COLORS, SRCCOPY);
     ReleaseDC(g_hwnd, dc);
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
     if (g_x.gc == nullptr) return;
     // Stretched here (X has no stretching put), rows top-down. The column map is only rebuilt when a size changes.
     g_out.resize(static_cast<std::size_t>(windowWidth) * static_cast<std::size_t>(windowHeight));
@@ -169,7 +169,7 @@ void presentImage(const std::uint32_t* pixels, int width, int height, int window
 void closePresenter() {
 #ifdef _WIN32
     g_hwnd = nullptr;
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
     if (g_x.gc != nullptr) g_x.freeGC(g_x.display, g_x.gc);
     g_x.gc = nullptr;
 #endif
