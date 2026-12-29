@@ -103,7 +103,7 @@ using launcher::startsWithNoCase;
     const std::string path = fromNSString(urlPath != nil && urlPath.length > 0 ? urlPath : @"/");
     if (!_page.empty() && (path == "/index.html" || path == "/")) {
         NSData* data = [NSData dataWithBytes:_page.data length:_page.size];
-        NSURLResponse* response = [[NSURLResponse alloc] initWithURL:url MIMEType:@"text/html; charset=utf-8" expectedContentLength:static_cast<NSInteger>(_page.size) textEncodingName:@"utf-8"];
+        NSURLResponse* response = [[NSURLResponse alloc] initWithURL:url MIMEType:@"text/html" expectedContentLength:static_cast<NSInteger>(_page.size) textEncodingName:@"utf-8"];
         [task didReceiveResponse:response];
         [task didReceiveData:data];
         [task didFinish];
