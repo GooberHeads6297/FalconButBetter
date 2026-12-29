@@ -19,6 +19,8 @@ int contextMajor = 0;
 int contextMinor = 0;
 namespace {
 bool gOpenGl31 = false;
+bool gGles = false;
+void APIENTRY noFragDataLocation(GLuint, GLuint, const GLchar*) {}  // (ES shaders name their output places themselves)
 }
 
 void load() {
@@ -28,6 +30,10 @@ void load() {
     if (name == nullptr) missing += " gl" #name;
     FALCON_GL_FUNCTIONS(FALCON_GL_LOAD)
 #undef FALCON_GL_LOAD
+    if (gGles && BindFragDataLocation == nullptr) {
+        BindFragDataLocation = noFragDataLocation;
+        if (const std::size_t at = missing.find(" glBindFragDataLocation"); at != std::string::npos) missing.erase(at, 23);
+    }
     if (!missing.empty()) {
         throw std::runtime_error("OpenGL 3.1 is required; missing entry points:" + missing);
     }
@@ -47,7 +53,12 @@ void requestOpenGl31(bool on) { gOpenGl31 = on; }
 
 bool openGl31Mode() { return gOpenGl31; }
 
+void requestGles(bool on) { gGles = on; }
+
+bool glesMode() { return gGles; }
+
 int glslVersion() {
+    if (gGles) return 330;  // (no 1.40 rewrite: ES has layout(location = N))
     if (gOpenGl31) return 140;
     static const bool force140 = std::getenv("FALCON_GLSL140") != nullptr;  // (to test the 1.40 shader rewrite on a newer context)
     if (force140) return 140;

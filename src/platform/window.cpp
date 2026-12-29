@@ -135,6 +135,16 @@ Window::Window(int width, int height, const std::string& title, bool background,
 
     // (FALCON_NO_OPENGL: behaves as on a PC whose OpenGL does not work, to try the fallbacks)
     const bool noOpenGl = std::getenv("FALCON_NO_OPENGL") != nullptr;
+    if (handle_ == nullptr && !noOpenGl && std::getenv("FALCON_GLES") != nullptr) {  // (the phone's renderer, tried on a desktop driver)
+        glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
+        handle_ = glfwCreateWindow(width, height, title.c_str(), nullptr, nullptr);
+        if (handle_ != nullptr) {
+            api_ = GraphicsApi::OpenGL;
+            gl::requestGles(true);
+        }
+    }
     if (handle_ == nullptr && !noOpenGl) {
         glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_API);
         // OpenGL 4.5 first: its multi-draw-indirect lets the world be drawn in a few calls instead of thousands. Everything the game uses is
@@ -382,6 +392,7 @@ bool Window::mouseDown(int glfwButton) const {
 }
 
 void Window::setCursorCaptured(bool captured) {
+    if (touchLook_) captured = false;
     if (background_) captured = false;  // a hidden window must never take the cursor away from whatever you are doing
     if (captured == captured_) return;
     captured_ = captured;
@@ -409,6 +420,10 @@ void Window::takeCursorDelta(double& dx, double& dy) {
     lastCursorX_ = x;
     lastCursorY_ = y;
     haveLastCursor_ = true;
+    if (touchLook_) dx = dy = 0.0;
+    dx += extraDx_;
+    dy += extraDy_;
+    extraDx_ = extraDy_ = 0.0;
 }
 
 bool Window::focused() const { return glfwGetWindowAttrib(handle_, GLFW_FOCUSED) == GLFW_TRUE; }

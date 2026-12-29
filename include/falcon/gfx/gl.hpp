@@ -282,6 +282,11 @@ void requestOpenGl31(bool on);
 // The GLSL dialect ShaderProgram compiles: 330 on 3.3 and newer, 140 on 3.1.
 [[nodiscard]] int glslVersion();
 
+// OpenGL ES 3.x (Android, and FALCON_GLES on a desktop driver that makes such a context): the same renderer, the shaders' headers rewritten. The window
+// sets it before load().
+void requestGles(bool on);
+[[nodiscard]] bool glesMode();
+
 // Resolves every entry point. Throws std::runtime_error listing any that are missing.
 void load();
 

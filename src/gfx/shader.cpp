@@ -11,8 +11,23 @@
 namespace falcon {
 namespace {
 
+// The game's 3.30 shaders as ES 3.20: the version line, and the precisions ES wants said (everything high, as a desktop card computes).
+std::string adaptToEs(const char* source) {
+    std::string out = source;
+    const std::size_t at = out.find("#version 330 core");
+    if (at != std::string::npos) {
+        out.replace(0, at + 17, "#version 320 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DArray;\nprecision highp sampler3D;");  // (ES wants the version first: the "// vk:" line goes)
+    }
+    return out;
+}
+
 gl::GLuint compile(gl::GLenum type, const char* source, const char* name) {
     const gl::GLuint shader = gl::CreateShader(type);
+    std::string es;
+    if (gl::glesMode()) {
+        es = adaptToEs(source);
+        source = es.c_str();
+    }
     gl::ShaderSource(shader, 1, &source, nullptr);
     gl::CompileShader(shader);
 

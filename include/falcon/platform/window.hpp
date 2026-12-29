@@ -49,6 +49,7 @@ public:
 
     // Called with GLFW button/action codes (left button = 0, press = 1).
     std::function<void(int button, int action)> onMouseButton;
+    std::function<void(int button, int action)> onWorldButton;  // an on-screen control's button (onMouseButton is where a finger itself arrives)
     // Called with GLFW key/action/modifier codes (Escape = 256; press = 1, repeat = 2).
     std::function<void(int key, int action, int mods)> onKey;
     // A typed character (Unicode code point).
@@ -77,6 +78,13 @@ public:
     // ---- polled input, for playing ----
     [[nodiscard]] bool keyDown(int glfwKey) const;
     [[nodiscard]] bool mouseDown(int glfwButton) const;
+    // A finger dragged over the screen turns the view as the mouse would: added to what takeCursorDelta() reports. With touch look on, the mouse's own
+    // movement does not turn it, and the cursor is never grabbed.
+    void addCursorDelta(double dx, double dy) {
+        extraDx_ += dx;
+        extraDy_ += dy;
+    }
+    void setTouchLook(bool on) { touchLook_ = on; }
     // For scripted tests (--press, --key ...@s+): pretend a key or a mouse button is held, so keyDown() and mouseDown() report it as well.
     void setSimulatedKey(int glfwKey, bool down) {
         if (glfwKey >= 0 && glfwKey < static_cast<int>(simKeys_.size())) simKeys_[static_cast<std::size_t>(glfwKey)] = down;
@@ -107,6 +115,9 @@ private:
     bool vsync_ = true;
     bool captured_ = false;
     bool haveLastCursor_ = false;
+    bool touchLook_ = false;
+    double extraDx_ = 0.0;
+    double extraDy_ = 0.0;
     double lastCursorX_ = 0.0;
     double lastCursorY_ = 0.0;
     int windowedX_ = 0;  // where to return to after fullscreen
