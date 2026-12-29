@@ -12,8 +12,8 @@ and the **launcher** (`FalconLauncher.exe`, which carries the client inside it).
 | `FalconLauncher.exe` | the same binary, unzipped, for anyone who prefers it (the link older releases used) |
 | `SHA256SUMS.txt` | SHA-256 of both files above |
 | `FalconLauncher-linux-x86_64`, `….sha256` | built by the Linux workflow, as before |
-| `FalconLauncher-macos-x86_64.zip`, `….sha256` | `FalconLauncher.app`, built by the macOS workflow on a tag (unsigned: see below) |
-| `Falcon-macos-x86_64`, `….sha256` | the client alone, from the same workflow |
+| `FalconLauncher-macos-arm64.zip`, `FalconLauncher-macos-x86_64.zip`, `….sha256` | `FalconLauncher.app`, built by the macOS workflow on a tag for Apple silicon and Intel (unsigned: see below) |
+| `Falcon-macos-arm64`, `Falcon-macos-x86_64`, `….sha256` | the client alone, from the same workflow |
 
 The zip holds one file on purpose: nothing else is needed to start Falcon, and a short "what should be in here" list is easy to
 check.
@@ -65,10 +65,16 @@ project can obtain (organisation or individual validation). Notes:
 Once a certificate exists, the recommended flow is: `git tag vX.Y.Z` → `tools\release_windows.ps1 -Sign -CertThumbprint … -Publisher "…"`
 → `gh release upload`.
 
-The macOS bundle is **not signed or notarised** by `macos.yml`, so Gatekeeper stops it: the player has to right-click → Open the
-first time (or `xattr -dr com.apple.quarantine FalconLauncher.app`). Signing it means a Developer ID certificate and
+The macOS bundle is **not signed or notarised** by `macos.yml`, so Gatekeeper stops it: the player has to allow it once — on macOS 15 and later
+open System Settings → Privacy & Security → Open Anyway after the first attempt (right-click → Open works on older versions), or clear the
+quarantine flag with `xattr -dr com.apple.quarantine FalconLauncher.app`. Signing it means a Developer ID certificate and
 `codesign --deep --options runtime` followed by `xcrun notarytool submit` and `xcrun stapler staple`, with the App Sandbox off
 (the client writes its own worlds and reads the player's `.minecraft`). There is no equivalent of `verifyFileSignature` on macOS.
+
+The macOS downloads are built for macOS 13 (Ventura) and later, natively for Apple silicon (`arm64`) and Intel (`x86_64`). They carry OpenSSL inside
+(both the launcher and the embedded client link Homebrew's static `libssl.a` / `libcrypto.a`); no Homebrew install is needed on the player's Mac.
+`macos.yml` fails the build if `Falcon`, `build/licensed/Falcon` or `FalconLauncher` names a dylib outside `/usr/lib` and `/System/Library`, or if
+the binary's `minos` is newer than the `LSMinimumSystemVersion` in `Info.plist`.
 
 ## What the launcher verifies at run time
 
