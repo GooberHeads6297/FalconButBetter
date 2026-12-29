@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Puts the built libraries, the Java classes, the launcher's page and the certificates into a signed APK, with the SDK's own tools (no Gradle).
 #   android/build_apk.sh <cmake build dir> <launcher ui html> <out.apk> <version name> <version code>
+# ANDROID_ABI: what the libraries were built for (arm64-v8a when not said).
 # The signing key: ANDROID_KEYSTORE (a PKCS12 file, password in ANDROID_KEYSTORE_PASSWORD, alias "falcon"), else a new one for this build, which a phone
 # will not install over an app signed with another (uninstall that first).
 set -euo pipefail
@@ -14,15 +15,16 @@ here=$(cd "$(dirname "$0")" && pwd)
 tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
 jar="$ANDROID_HOME/platforms/android-34/android.jar"
 work=$(mktemp -d)
+abi=${ANDROID_ABI:-arm64-v8a}
 
-mkdir -p "$work/res/drawable-nodpi" "$work/assets" "$work/classes" "$work/dex" "$work/lib/arm64-v8a"
+mkdir -p "$work/res/drawable-nodpi" "$work/assets" "$work/classes" "$work/dex" "$work/lib/$abi"
 cp "$here/../resources/falcon_icon.png" "$work/res/drawable-nodpi/icon.png"
 cp "$page" "$work/assets/launcher.html"
 cp "$here/../certs/cacert.pem" "$work/assets/cacert.pem"
 for library in libfalcon_game.so libfalcon_launcher.so; do
     found=$(find "$build" -name "$library" | head -1)
     [ -n "$found" ] || { echo "$library was not built"; exit 1; }
-    "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded -o "$work/lib/arm64-v8a/$library" "$found"
+    "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded -o "$work/lib/$abi/$library" "$found"
 done
 
 "$tools/aapt2" compile --dir "$work/res" -o "$work/res.zip"
