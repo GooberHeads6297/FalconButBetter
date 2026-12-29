@@ -71,6 +71,8 @@ struct ScreenServices {
     // Whether the chosen pack is actually drawing the world now (false when none is chosen, when it failed,
     // or when the renderer cannot run packs at all, as on Vulkan).
     std::function<bool()> shaderActive;
+    // The on-screen controls, where there is a touch screen (null on a computer): Options then has HUD Settings.
+    class TouchControls* touch = nullptr;
     // Falcon's own mods: the .wasm files of <game dir>/mods, sandboxed (mods/wasm/mod_host.hpp). Their HUDs, keys and events run beside the VM mods', and what they
     // registered goes into the same registries.
     std::shared_ptr<wasm::ModHost> wasmMods;

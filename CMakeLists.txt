@@ -648,6 +648,7 @@ add_library(falcon_core
     src/game/splash_manager.cpp
     src/game/title_screen.cpp
     src/game/options_screen.cpp
+    src/game/touch_controls.cpp
     src/game/now_playing_toast.cpp
     src/game/menu_background.cpp
     src/game/game_options.cpp

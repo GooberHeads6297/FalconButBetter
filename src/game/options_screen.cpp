@@ -1,3 +1,4 @@
+#include "falcon/game/touch_controls.hpp"
 #include "falcon/game/options_screen.hpp"
 #include "falcon/util/log.hpp"
 
@@ -152,6 +153,11 @@ void OptionsScreen::init() {
         const std::string label = kGrid[i].literal != nullptr ? kGrid[i].literal : text(kGrid[i].key);
         const auto opener = opens.find(kGrid[i].key);
         addButton(label, l.grid[i], opener != opens.end() ? opener->second : stub(kGrid[i].name));
+    }
+
+    if (services_.touch != nullptr) {
+        addButton("HUD Settings", Rect{4, height_ - 24, 98, 20},
+                  [this] { navigator_.push(std::make_unique<TouchLayoutScreen>(navigator_, *services_.touch, services_.font)); });
     }
 
     // Done / Escape: back to the screen this was opened from.

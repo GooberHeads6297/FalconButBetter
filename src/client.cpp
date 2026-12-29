@@ -1,3 +1,4 @@
+#include "falcon/game/touch_controls.hpp"
 #include "falcon/platform/system_info.hpp"
 #include "falcon/game/options_video_screens.hpp"
 #include "falcon/client.hpp"
@@ -908,7 +909,21 @@ int Client::run() {
         y = cy * static_cast<double>(guiHeight) / static_cast<double>(std::max(wh, 1));
     };
     bool leftDown = false;  // drives slider dragging
-    window.onMouseButton = [&](int button, int action) {
+    // A phone's controls (and FALCON_TOUCH, to try them with the mouse on a computer).
+    std::unique_ptr<TouchControls> touch;
+#ifdef __ANDROID__
+    constexpr bool touchWanted = true;
+#else
+    const bool touchWanted = std::getenv("FALCON_TOUCH") != nullptr;
+#endif
+    if (touchWanted) {
+        touch = std::make_unique<TouchControls>(window, gameOptions, gameDir / "falcon_touch.txt");
+        services.touch = touch.get();
+        window.setTouchLook(true);
+    }
+    bool mouseFinger = false;  // the mouse is standing in for a finger on the controls
+
+    window.onWorldButton = [&](int button, int action) {
         constexpr int kRelease = 0;  // GLFW_RELEASE
         constexpr int kPress = 1;    // GLFW_PRESS
         if (nowMillis < ignoreInputUntilMillis) return;  // (see ignoreInputUntilMillis)
@@ -927,6 +942,32 @@ int Client::run() {
             if (button == 0) leftDown = false;
             screens.back()->mouseReleased(x, y, button);
         }
+    };
+    // With a touch screen a finger (here the mouse) belongs to the controls while the world is being played, not to whatever button it sits on.
+    window.onMouseButton = [&](int button, int action) {
+        if (touch != nullptr && button == 0) {
+            double x = 0.0;
+            double y = 0.0;
+            guiMouse(x, y);
+            if (action != 1) {
+                if (mouseFinger) {
+                    mouseFinger = false;
+                    touch->up(0);
+                    return;
+                }
+            } else if (session != nullptr && nowMillis >= ignoreInputUntilMillis) {
+                if (dynamic_cast<InGameScreen*>(screens.back().get()) != nullptr) {
+                    mouseFinger = true;
+                    touch->down(0, x, y, guiWidth, guiHeight);
+                    return;
+                }
+                if (dynamic_cast<TouchLayoutScreen*>(screens.back().get()) == nullptr && screens.back()->shouldCloseOnEsc() && TouchControls::onClose(x, y, guiWidth)) {
+                    window.onKey(256, 1, 0);  // Escape
+                    return;
+                }
+            }
+        }
+        window.onWorldButton(button, action);
     };
     // F2: a screenshot is taken at the end of the frame; a line at the bottom left says where it went (there is no chat yet).
     bool screenshotRequested = false;
@@ -1449,7 +1490,8 @@ int Client::run() {
         double mouseX = 0.0;
         double mouseY = 0.0;
         guiMouse(mouseX, mouseY);
-        if (leftDown) screens.back()->mouseDragged(mouseX, mouseY);
+        if (mouseFinger) touch->move(0, mouseX, mouseY);
+        else if (leftDown) screens.back()->mouseDragged(mouseX, mouseY);
 
         // The world first (3D, with depth), then everything else on top of it as 2D.
         if (services.mods && services.mods->hasActiveScreen() && dynamic_cast<ModScreen*>(screens.back().get()) == nullptr) {
@@ -1461,6 +1503,10 @@ int Client::run() {
         modScreens.frame(screens.back().get());
         const bool activeSteering = session != nullptr && dynamic_cast<InGameScreen*>(screens.back().get()) != nullptr;
         window.setCursorCaptured(activeSteering);
+        if (touch != nullptr && !activeSteering) {  // (a menu opened over the world: no control stays held behind it)
+            touch->releaseAll();
+            mouseFinger = false;
+        }
         // How the frame is spent, for the Developer page of the video settings: the world's update, its drawing, the HUD and the menus; whatever is left of the frame
         // is the display (vsync) or the frame rate cap.
         FramePhaseTimes framePhases{};
@@ -1693,6 +1739,10 @@ int Client::run() {
         screens.back()->render(graphics, static_cast<int>(std::floor(mouseX)),
                                static_cast<int>(std::floor(mouseY)),
                                FrameTime{millis, deltaTicks});
+        if (touch != nullptr && session != nullptr) {
+            if (dynamic_cast<InGameScreen*>(screens.back().get()) != nullptr) touch->render(graphics);
+            else if (dynamic_cast<TouchLayoutScreen*>(screens.back().get()) == nullptr && screens.back()->shouldCloseOnEsc()) touch->renderClose(graphics);
+        }
         nowPlayingToast.render(graphics, millis);  // toasts draw above every screen
         // (the Highest FPS Test draws its own frame and label above, in its own path: this one never runs while it is on)
         if (!overlayMessage.empty() && millis < overlayUntilMillis) {  // the screenshot message (a stand-in for the chat line)
