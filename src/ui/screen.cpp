@@ -21,6 +21,13 @@ void Screen::resize(int width, int height) {
     if (postInitHook()) postInitHook()(*this);
 }
 
+bool Screen::wantsKeyboard() const {
+    for (const auto& w : widgets_) {
+        if (w->focused && dynamic_cast<const EditBox*>(w.get()) != nullptr) return true;
+    }
+    return wantsAllKeys() && !bindingKey();
+}
+
 void Screen::setFocus(Widget* widget) {
     for (auto& w : widgets_) w->focused = (w.get() == widget);
 }

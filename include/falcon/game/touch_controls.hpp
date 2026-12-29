@@ -5,6 +5,7 @@
 
 #include <array>
 #include <filesystem>
+#include <functional>
 #include <map>
 
 namespace falcon {
@@ -33,9 +34,11 @@ public:
     void releaseAll();
 
     void render(GuiGraphics& graphics) const;
-    // The button that leaves a menu opened over the world (a phone has no Escape key). True when the finger was on it.
-    void renderClose(GuiGraphics& graphics) const;
+    // The buttons of a menu, at the right edge: leave it (a phone has no Escape key), and bring up the keyboard where the game cannot tell it is wanted.
+    static void renderClose(GuiGraphics& graphics);
+    static void renderKeyboardButton(GuiGraphics& graphics);
     [[nodiscard]] static bool onClose(double x, double y, int guiWidth);
+    [[nodiscard]] static bool onKeyboardButton(double x, double y, int guiWidth);
 
     [[nodiscard]] const Control& control(int id) const { return controls_[static_cast<std::size_t>(id)]; }
     [[nodiscard]] int controlAt(double x, double y, int guiWidth, int guiHeight) const;  // -1: none
@@ -62,6 +65,31 @@ private:
     int guiWidth_ = 0;
     int guiHeight_ = 0;
     bool sneaking_ = false;
+};
+
+// What one finger on a menu means: a tap clicks, a sideways drag holds the button (sliders), an up or down drag scrolls, and a finger held still is
+// the right button (taking half a stack).
+class MenuTouch {
+public:
+    struct Actions {
+        std::function<void(double x, double y)> point;        // where the cursor is now, in GUI units
+        std::function<void(int button, bool down)> button;
+        std::function<void(double notches)> scroll;          // > 0 is up
+    };
+    explicit MenuTouch(Actions actions) : actions_(std::move(actions)) {}
+
+    // `dragAtOnce`: the screen is one where every drag moves something (HUD Settings).
+    void down(double x, double y, double millis, bool dragAtOnce = false);
+    void move(double x, double y);
+    void up(double x, double y);
+    void tick(double millis);
+    void cancel();
+
+private:
+    enum class State { Idle, Undecided, Dragging, Scrolling, Done };
+    Actions actions_;
+    State state_ = State::Idle;
+    double startX_ = 0.0, startY_ = 0.0, lastY_ = 0.0, since_ = 0.0;
 };
 
 // Options > HUD Settings: drag each control to where the thumb wants it.

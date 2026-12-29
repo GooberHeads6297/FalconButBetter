@@ -374,6 +374,12 @@ int Client::run() {
         VideoSettingsScreen::applyPreset(gameOptions, GraphicsPreset::Fast);
         falcon::log::line("first start on a modest PC: using the Fast graphics preset (change it in Video Settings)\n");
     }
+#ifdef __ANDROID__
+    if (persistOptions && !optionsFile.contains("renderDistance")) {
+        VideoSettingsScreen::applyPreset(gameOptions, GraphicsPreset::Fast);
+        gameOptions.renderDistance = 6;
+    }
+#endif
     if (options_.language) gameOptions.language = *options_.language;
     std::string savedOptionsText = optionsFile.toString();
     const auto saveOptions = [&] {
@@ -894,6 +900,7 @@ int Client::run() {
     int guiWidth = 0;
     int guiHeight = 0;
     std::optional<std::pair<double, double>> fakeMouse = options_.mouse;  // debug override
+    std::optional<std::pair<double, double>> fingerPoint;  // where a finger points at a menu, in GUI units (it wins over the mouse)
     const auto guiMouse = [&](double& x, double& y) {
         double cx = 0.0;
         double cy = 0.0;
@@ -905,6 +912,11 @@ int Client::run() {
             cy = fakeMouse->second;
         }
         window.windowSize(ww, wh);
+        if (fingerPoint) {
+            x = fingerPoint->first;
+            y = fingerPoint->second;
+            return;
+        }
         x = cx * static_cast<double>(guiWidth) / static_cast<double>(std::max(ww, 1));
         y = cy * static_cast<double>(guiHeight) / static_cast<double>(std::max(wh, 1));
     };
@@ -921,8 +933,6 @@ int Client::run() {
         services.touch = touch.get();
         window.setTouchLook(true);
     }
-    bool mouseFinger = false;  // the mouse is standing in for a finger on the controls
-
     window.onWorldButton = [&](int button, int action) {
         constexpr int kRelease = 0;  // GLFW_RELEASE
         constexpr int kPress = 1;    // GLFW_PRESS
@@ -943,29 +953,67 @@ int Client::run() {
             screens.back()->mouseReleased(x, y, button);
         }
     };
-    // With a touch screen a finger (here the mouse) belongs to the controls while the world is being played, not to whatever button it sits on.
+    // With a touch screen a finger belongs to the controls while the world is being played, and to the menu otherwise. On a computer (FALCON_TOUCH) the
+    // mouse stands in for the first finger.
+    bool keyboardAsked = false, keyboardShown = false;
+    const Screen* keyboardScreen = nullptr;
+    int menuFinger = -1;
+    std::unique_ptr<MenuTouch> menuTouch;
+    if (touch != nullptr) {
+        menuTouch = std::make_unique<MenuTouch>(MenuTouch::Actions{
+            [&](double x, double y) { fingerPoint = std::pair{x, y}; },
+            [&](int button, bool down) { window.onWorldButton(button, down ? 1 : 0); },
+            [&](double notches) { window.onScroll(0.0, notches); }});
+    }
+    const auto onFinger = [&](int phase, int finger, double x, double y) {  // x, y in GUI units; phase 0 down, 1 moved, 2 up
+        const bool steering = session != nullptr && dynamic_cast<InGameScreen*>(screens.back().get()) != nullptr;
+        if (phase == 2) {
+            touch->up(finger);
+            if (finger == menuFinger) {
+                menuFinger = -1;
+                menuTouch->up(x, y);
+            }
+            return;
+        }
+        if (phase == 1) {
+            if (finger == menuFinger) menuTouch->move(x, y);
+            else touch->move(finger, x, y);
+            return;
+        }
+        if (nowMillis < ignoreInputUntilMillis) return;
+        if (steering) {
+            touch->down(finger, x, y, guiWidth, guiHeight);
+            return;
+        }
+        if (menuFinger >= 0) return;  // (a menu listens to one finger)
+        const bool layout = dynamic_cast<TouchLayoutScreen*>(screens.back().get()) != nullptr;
+        if (!layout && screens.back()->shouldCloseOnEsc() && TouchControls::onClose(x, y, guiWidth)) {
+            window.onKey(256, 1, 0);  // Escape
+            return;
+        }
+        if (!layout && screens.back()->shouldCloseOnEsc() && TouchControls::onKeyboardButton(x, y, guiWidth)) {
+            keyboardAsked = !keyboardAsked;
+            return;
+        }
+        menuFinger = finger;
+        menuTouch->down(x, y, nowMillis, layout);
+    };
+    window.onTouch = [&](int phase, int finger, double x, double y) {
+        if (touch == nullptr) return;
+        int ww = 1, wh = 1;
+        window.windowSize(ww, wh);
+        onFinger(phase, finger, x * guiWidth / std::max(ww, 1), y * guiHeight / std::max(wh, 1));
+    };
+    bool mouseFinger = false;  // the mouse is standing in for a finger
     window.onMouseButton = [&](int button, int action) {
-        if (touch != nullptr && button == 0) {
+        if (touch != nullptr && button == 0 && (action == 1 || mouseFinger)) {
             double x = 0.0;
             double y = 0.0;
+            fingerPoint.reset();
             guiMouse(x, y);
-            if (action != 1) {
-                if (mouseFinger) {
-                    mouseFinger = false;
-                    touch->up(0);
-                    return;
-                }
-            } else if (session != nullptr && nowMillis >= ignoreInputUntilMillis) {
-                if (dynamic_cast<InGameScreen*>(screens.back().get()) != nullptr) {
-                    mouseFinger = true;
-                    touch->down(0, x, y, guiWidth, guiHeight);
-                    return;
-                }
-                if (dynamic_cast<TouchLayoutScreen*>(screens.back().get()) == nullptr && screens.back()->shouldCloseOnEsc() && TouchControls::onClose(x, y, guiWidth)) {
-                    window.onKey(256, 1, 0);  // Escape
-                    return;
-                }
-            }
+            mouseFinger = action == 1;
+            onFinger(action == 1 ? 0 : 2, 0, x, y);
+            return;
         }
         window.onWorldButton(button, action);
     };
@@ -1490,8 +1538,16 @@ int Client::run() {
         double mouseX = 0.0;
         double mouseY = 0.0;
         guiMouse(mouseX, mouseY);
-        if (mouseFinger) touch->move(0, mouseX, mouseY);
-        else if (leftDown) screens.back()->mouseDragged(mouseX, mouseY);
+        if (mouseFinger) {
+            const auto kept = std::exchange(fingerPoint, std::nullopt);  // (the mouse is the finger: its own place)
+            double x = 0.0, y = 0.0;
+            guiMouse(x, y);
+            fingerPoint = kept;
+            onFinger(1, 0, x, y);
+            guiMouse(mouseX, mouseY);
+        }
+        if (menuTouch != nullptr) menuTouch->tick(nowMillis);
+        if (leftDown) screens.back()->mouseDragged(mouseX, mouseY);
 
         // The world first (3D, with depth), then everything else on top of it as 2D.
         if (services.mods && services.mods->hasActiveScreen() && dynamic_cast<ModScreen*>(screens.back().get()) == nullptr) {
@@ -1503,9 +1559,17 @@ int Client::run() {
         modScreens.frame(screens.back().get());
         const bool activeSteering = session != nullptr && dynamic_cast<InGameScreen*>(screens.back().get()) != nullptr;
         window.setCursorCaptured(activeSteering);
-        if (touch != nullptr && !activeSteering) {  // (a menu opened over the world: no control stays held behind it)
-            touch->releaseAll();
-            mouseFinger = false;
+        if (touch != nullptr) {
+            if (!activeSteering) touch->releaseAll();  // (a menu opened over the world: no control stays held behind it)
+            if (screens.back().get() != keyboardScreen) {
+                keyboardScreen = screens.back().get();
+                keyboardAsked = false;
+            }
+            const bool wanted = keyboardAsked || screens.back()->wantsKeyboard();
+            if (wanted != keyboardShown) {
+                keyboardShown = wanted;
+                Window::showKeyboard(wanted);
+            }
         }
         // How the frame is spent, for the Developer page of the video settings: the world's update, its drawing, the HUD and the menus; whatever is left of the frame
         // is the display (vsync) or the frame rate cap.
@@ -1739,9 +1803,13 @@ int Client::run() {
         screens.back()->render(graphics, static_cast<int>(std::floor(mouseX)),
                                static_cast<int>(std::floor(mouseY)),
                                FrameTime{millis, deltaTicks});
-        if (touch != nullptr && session != nullptr) {
-            if (dynamic_cast<InGameScreen*>(screens.back().get()) != nullptr) touch->render(graphics);
-            else if (dynamic_cast<TouchLayoutScreen*>(screens.back().get()) == nullptr && screens.back()->shouldCloseOnEsc()) touch->renderClose(graphics);
+        if (touch != nullptr) {
+            if (session != nullptr && dynamic_cast<InGameScreen*>(screens.back().get()) != nullptr) {
+                touch->render(graphics);
+            } else if (dynamic_cast<TouchLayoutScreen*>(screens.back().get()) == nullptr && screens.back()->shouldCloseOnEsc()) {
+                TouchControls::renderClose(graphics);
+                TouchControls::renderKeyboardButton(graphics);
+            }
         }
         nowPlayingToast.render(graphics, millis);  // toasts draw above every screen
         // (the Highest FPS Test draws its own frame and label above, in its own path: this one never runs while it is on)

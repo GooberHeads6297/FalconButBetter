@@ -86,6 +86,8 @@ public:
     // True while the screen is waiting for a key to bind (the Key Binds screen): then even F11 and F2 are the key being bound. Everywhere else, chat included, they work
     // (the game handles global keys before any screen hears them).
     [[nodiscard]] virtual bool bindingKey() const { return false; }
+    // True while typing is expected, so a phone shows its keyboard: a text box has the focus, or the screen takes every key to write with (the chat).
+    [[nodiscard]] virtual bool wantsKeyboard() const;
     // True for a screen drawn over a world that keeps running behind it (the inventory): the game goes on ticking while it is open,
     // only the player cannot steer. Menus that pause the game (every other screen) leave it false.
     [[nodiscard]] virtual bool keepsWorldTicking() const { return false; }

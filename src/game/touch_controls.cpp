@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cmath>
 #include <fstream>
 #include <string>
 
@@ -212,7 +213,78 @@ void TouchControls::render(GuiGraphics& graphics) const {
     }
 }
 
-void TouchControls::renderClose(GuiGraphics& graphics) const { drawButton(graphics, graphics.guiWidth() - 14, 14, 24, "X", false); }
+void TouchControls::renderClose(GuiGraphics& graphics) { drawButton(graphics, graphics.guiWidth() - 14, 14, 24, "X", false); }
+void TouchControls::renderKeyboardButton(GuiGraphics& graphics) { drawButton(graphics, graphics.guiWidth() - 14, 42, 24, "Aa", false); }
+bool TouchControls::onKeyboardButton(double x, double y, int guiWidth) { return x >= guiWidth - 26 && y > 28 && y <= 54; }
+
+namespace {
+constexpr double kSlop = 6.0;           // GUI units a finger may wander and still be a tap
+constexpr double kLongPressMillis = 450.0;
+constexpr double kUnitsPerNotch = 12.0;
+}  // namespace
+
+void MenuTouch::down(double x, double y, double millis, bool dragAtOnce) {
+    cancel();
+    startX_ = x;
+    startY_ = lastY_ = y;
+    since_ = millis;
+    actions_.point(x, y);
+    if (dragAtOnce) {
+        state_ = State::Dragging;
+        actions_.button(0, true);
+    } else {
+        state_ = State::Undecided;
+    }
+}
+
+void MenuTouch::move(double x, double y) {
+    if (state_ == State::Undecided) {
+        const double dx = std::abs(x - startX_), dy = std::abs(y - startY_);
+        if (dx <= kSlop && dy <= kSlop) return;
+        if (dx >= dy) {  // (pressed where the finger started: that is the slider it took hold of)
+            state_ = State::Dragging;
+            actions_.point(startX_, startY_);
+            actions_.button(0, true);
+        } else {
+            state_ = State::Scrolling;
+        }
+    }
+    if (state_ == State::Dragging) {
+        actions_.point(x, y);
+    } else if (state_ == State::Scrolling) {
+        actions_.point(x, y);
+        const double notches = std::trunc((y - lastY_) / kUnitsPerNotch);
+        if (notches != 0.0) {  // (the list follows the finger)
+            lastY_ += notches * kUnitsPerNotch;
+            actions_.scroll(notches);
+        }
+    }
+}
+
+void MenuTouch::up(double x, double y) {
+    if (state_ == State::Undecided) {
+        actions_.point(startX_, startY_);
+        actions_.button(0, true);
+        actions_.button(0, false);
+    } else if (state_ == State::Dragging) {
+        actions_.point(x, y);
+        actions_.button(0, false);
+    }
+    state_ = State::Idle;
+}
+
+void MenuTouch::tick(double millis) {
+    if (state_ != State::Undecided || millis - since_ < kLongPressMillis) return;
+    state_ = State::Done;
+    actions_.point(startX_, startY_);
+    actions_.button(1, true);
+    actions_.button(1, false);
+}
+
+void MenuTouch::cancel() {
+    if (state_ == State::Dragging) actions_.button(0, false);
+    state_ = State::Idle;
+}
 
 bool TouchControls::onClose(double x, double y, int guiWidth) { return x >= guiWidth - 26 && y <= 26; }
 
