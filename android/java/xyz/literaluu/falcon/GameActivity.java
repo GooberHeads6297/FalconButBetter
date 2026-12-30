@@ -169,6 +169,10 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             double seconds = Double.parseDouble(line[0]), speed = Double.parseDouble(line[1]);
             Os.setenv("FALCON_BENCH_SPEED", Double.toString(speed), true);
             if (speed == 0) Os.setenv("FALCON_BENCH_STILL", "1", true);
+            for (String more = in.readLine(); more != null; more = in.readLine()) {  // FALCON_NAME=value switches to compare
+                String[] pair = more.trim().split("=", 2);
+                if (pair.length == 2 && pair[0].startsWith("FALCON_")) Os.setenv(pair[0], pair[1], true);
+            }
             ArrayList<String> all = new ArrayList<>(Arrays.asList(words));
             Collections.addAll(all, "--bench", Double.toString(seconds), "--play", line[2]);
             return all.toArray(new String[0]);

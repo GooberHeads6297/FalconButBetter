@@ -50,7 +50,16 @@ constexpr unsigned kMostWorkers = 6;
 // PC, a dual core included: the frame thread and the Direct3D 9 driver need a whole one) takes jobs while the game is played. The rest is left to the frame thread, the driver and whatever
 // else runs; the workers are below-normal priority, so the frame thread takes its core back at once when it
 // needs it. The cap only keeps a very wide PC from oversubscribing memory bandwidth.
+// (FALCON_WORKERS=<n>: that many chunk workers at all times, to measure what they cost the frame thread; 0 = as below)
+inline unsigned forcedWorkers() {
+    static const unsigned forced = [] {
+        const char* text = std::getenv("FALCON_WORKERS");
+        return text != nullptr ? static_cast<unsigned>(std::clamp(std::atoi(text), 0, 32)) : 0u;
+    }();
+    return forced;
+}
 inline unsigned workerCount() {
+    if (forcedWorkers() != 0) return forcedWorkers();
     const unsigned cores = logicalCores();
     if (fps_test::useAllCores()) return std::clamp(cores, 3u, 32u);
     const unsigned leave = cores >= 6 ? 2u : (cores >= 2 ? 1u : 0u);
@@ -59,6 +68,7 @@ inline unsigned workerCount() {
 // ... and while the world loads (the loading screen: nothing else is going on) every processor but one,
 // at below-normal priority.
 inline unsigned loadWorkerCount() {
+    if (forcedWorkers() != 0) return forcedWorkers();
     const unsigned cores = logicalCores();
     if (fps_test::useAllCores()) return std::clamp(cores, 3u, 32u);
     return std::clamp(std::max(cores > 1 ? cores - 1 : 1u, std::min(cores, 2u)), workerCount(), kMostWorkers);
@@ -67,6 +77,7 @@ inline unsigned loadWorkerCount() {
 // threads (render/lod_renderer.cpp hands each a band of its rows), so the horizon fills in at the rate of the slowest band rather than of one tile. The threads run at
 // below-normal priority.
 inline unsigned lodWorkerCount() {
+    if (forcedWorkers() != 0) return forcedWorkers();
     const unsigned cores = logicalCores();
     if (fps_test::useAllCores()) return std::clamp(cores, 3u, 32u);
     return std::clamp(cores > 1 ? cores - 1 : 1u, workerCount(), kMostWorkers);

@@ -11,8 +11,13 @@
 #include "falcon/world/proto_window.hpp"
 #include "falcon/worldgen/java_math.hpp"
 
+#ifdef __ANDROID__
+#include <GLES3/gl3.h>  // (the mapping calls: only the phone uses them, so they are not in the gl:: table every backend fills)
+#endif
+
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -871,6 +876,7 @@ void WorldRenderer::arenaMaybeShrink() {
 }
 
 void WorldRenderer::arenaGrow(std::size_t needed) {
+    const auto started = std::chrono::steady_clock::now();
     // A quarter more each time (and at least what is needed, in steps of 40 MB), not twice as much: the buffer is a big part of the
     // game's memory and a doubled one is half empty.
     constexpr std::size_t kStep = 2u * 1024u * 1024u;
@@ -898,6 +904,8 @@ void WorldRenderer::arenaGrow(std::size_t needed) {
         idArenaBuffer_ = biggerId;
     }
     setupArenaVao();
+    falcon::log::line("mesh buffer grown to %zu MB in %.0f ms\n", newCapacity * sizeof(MeshVertex) >> 20,
+                      std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
 }
 
 // A bump allocator with compaction: sections are placed at the end; freed space is reclaimed in bulk when enough has piled up.
@@ -1428,7 +1436,14 @@ void WorldRenderer::uploadMesh(MeshResult&& result) {
     // smaller (a section that went far away lost its inner leaf faces) gives the extra room back too.
     // Direct3D 9: always append. A managed buffer remembers one single "dirty" range, from the lowest byte written to the highest: rewriting an old
     // region and appending at the end in the same frame sends everything in between to the card again (tens or hundreds of MB).
-    const bool appendOnly = gfxActiveApi() == GraphicsApi::Direct3D9;
+    // A phone's GPU: the same, and the new region is written through a mapping that waits for nothing (nothing drawn has ever read it). A copy or
+    // an upload into a buffer that frames in flight still draw from made the Mali driver copy the whole arena each time: freezes of a quarter second.
+#ifdef __ANDROID__
+    static const bool unsynchronised = std::getenv("FALCON_UPLOAD_MAP") != nullptr;  // (being measured: tools/android_bench.ps1)
+#else
+    constexpr bool unsynchronised = false;
+#endif
+    const bool appendOnly = unsynchronised || gfxActiveApi() == GraphicsApi::Direct3D9;
     if (appendOnly || s.arenaVerts < verts || (s.arenaVerts > 256 && verts + verts / 2 < s.arenaVerts)) {
         if (s.arenaVerts > 0) arenaFree(s.arenaBase, s.arenaVerts);
         s.arenaVerts = 0;  // (so that a compaction inside arenaAllocate() does not move the region just freed)
@@ -1441,7 +1456,17 @@ void WorldRenderer::uploadMesh(MeshResult&& result) {
     const auto bytes = static_cast<gl::GLsizeiptr>(verts) * static_cast<gl::GLsizeiptr>(sizeof(MeshVertex));
     static const bool directUpload = std::getenv("FALCON_DIRECT_UPLOAD") != nullptr;  // (the old way, to compare)
     gl::BindBuffer(gl::ARRAY_BUFFER, arenaBuffer_);
-    if (directUpload || appendOnly) {  // (Direct3D 9 has no GPU copy between buffers: a staging buffer only adds a CPU copy)
+    bool written = false;
+#ifdef __ANDROID__
+    if (void* mapped = glMapBufferRange(GL_ARRAY_BUFFER, static_cast<GLintptr>(s.arenaBase) * static_cast<GLintptr>(sizeof(MeshVertex)), bytes,
+                                        GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_UNSYNCHRONIZED_BIT)) {
+        std::memcpy(mapped, result.vertices.data(), static_cast<std::size_t>(bytes));
+        glUnmapBuffer(GL_ARRAY_BUFFER);
+        written = true;
+    }
+#endif
+    if (written) {
+    } else if (directUpload || appendOnly) {  // (Direct3D 9 has no GPU copy between buffers: a staging buffer only adds a CPU copy)
         gl::BufferSubData(gl::ARRAY_BUFFER, static_cast<gl::GLintptr>(s.arenaBase) * static_cast<gl::GLintptr>(sizeof(MeshVertex)), bytes, result.vertices.data());
     } else {
         if (stagingBuffer_ == 0) gl::GenBuffers(1, &stagingBuffer_);
