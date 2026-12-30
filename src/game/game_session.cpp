@@ -374,6 +374,7 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                     p.box = player_.boundingBox();
                     p.eyeY = player_.eyeY();
                     p.hurtable = survivalBars();
+                    p.flying = player_.flying || player_.fallFlying;  // SimpleExplosionDamageCalculator.getKnockbackMultiplier: a flying player is not thrown
                     return p;
                 };
                 host.hurtPlayer = [this](float amount) { hurt(amount, false, false, DamageKind::Explosion); };  // (what block_physics asks about is an explosion)
@@ -400,6 +401,19 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                     player_.vx += dx;
                     player_.vy += dy;
                     player_.vz += dz;
+                };
+                // ServerExplosion.hurtEntities' LivingEntity push (entity.push): the velocity of the blast adds to the mob's own.
+                host.pushEntity = [this](int id, double dx, double dy, double dz) {
+                    if (!mobSim_) return;
+                    if (Mob* mob = mobSim_->find(id); mob != nullptr && !mob->dead()) {
+                        mob->vx += dx;
+                        mob->vy += dy;
+                        mob->vz += dz;
+                    }
+                };
+                // ServerExplosion.interactWithBlocks: BlockBehaviour.onExplosionHit, the trigger blocks of Wind Burst and Wind Charge.
+                host.triggerBlock = [this](int x, int y, int z) {
+                    if (redstone_) redstone_->windCharge(x, y, z);
                 };
                 // Explosion.hurtEntities: the mobs a bang stands near are hurt by how much of it they caught, and thrown the way the player is.
                 // (Mobs::hurt takes no knockback here: the bang's push is a velocity of its own.)
@@ -588,6 +602,11 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
             std::string foodError;
             animalFoods_ = std::make_unique<AnimalFoods>(AnimalFoods::load(dataRoot_, itemRegistry(), foodError));
             if (!foodError.empty()) falcon::log::line("animal foods: %s (the foods of 26.3 are built in)\n", foodError.c_str());
+        }
+        {  // the item tags (data/minecraft/tags/item): which items are swords for the sweep, and whatever else asks
+            std::string itemTagError;
+            itemTags_ = std::make_unique<ItemTags>(ItemTags::load(dataRoot_, itemRegistry(), itemTagError));
+            if (!itemTagError.empty()) falcon::log::line("item tags: %s (no item is in a tag)\n", itemTagError.c_str());
         }
         {  // the mobs: what they need of the world
             MobsHost mobHost;
