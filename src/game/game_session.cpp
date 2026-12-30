@@ -1515,11 +1515,13 @@ void GameSession::update(double dt, bool active, int framebufferWidth, int frame
         }
         benchmark_.peakRss = std::max(benchmark_.peakRss, processWorkingSetBytes());
         static const bool still = std::getenv("FALCON_BENCH_STILL") != nullptr;  // (profiling aid: measure the loaded scene without flying)
+        // (FALCON_BENCH_SPEED=<blocks a second>: about 6 is a sprint, 22 creative flying)
+        static const double speed = std::getenv("FALCON_BENCH_SPEED") != nullptr ? std::atof(std::getenv("FALCON_BENCH_SPEED")) : 24.0;
         if (!still) {
             player_.yaw = player_.yawO = static_cast<float>(std::fmod(benchmark_.elapsed / benchmark_.seconds * 360.0, 360.0));
             player_.pitch = player_.pitchO = 20.0f;
             const double groundHeight = renderer_.surfaceHeight(static_cast<int>(std::floor(player_.x)), static_cast<int>(std::floor(player_.z)));
-            player_.setPosition(player_.x + 24.0 * dt, std::max(groundHeight, 63.0) + 25.0, player_.z);
+            player_.setPosition(player_.x + speed * dt, std::max(groundHeight, 63.0) + 25.0, player_.z);
         }
         if (benchmark_.elapsed >= benchmark_.seconds) {
             benchmark_.running = false;

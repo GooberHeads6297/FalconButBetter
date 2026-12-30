@@ -9,6 +9,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.text.InputType;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -21,8 +23,14 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 
 /** The game: a surface for it to draw on, the fingers and keys handed to it, and the thread it runs on (native/game_jni.cpp). It has a process of its own. */
 public final class GameActivity extends Activity implements SurfaceHolder.Callback {
@@ -130,6 +138,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             finish();  // started by anything but the launcher
             return;
         }
+        words = withBenchmark(words);
         byte[][] arguments = new byte[words.length][];
         for (int i = 0; i < words.length; ++i) arguments[i] = LauncherActivity.utf8(words[i]);
         final byte[] home = LauncherActivity.utf8(getFilesDir().getAbsolutePath());
@@ -145,6 +154,29 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             runOnUiThread(this::ended);
         }, "game", 16 * 1024 * 1024);  // (world generation recurses far deeper than a thread's usual megabyte)
         game.start();
+    }
+
+    /**
+     * An automated benchmark (tools/android_bench.ps1): a line "seconds speed world" left in the app's external files by adb makes the next
+     * game fly that long through that world, print its frame times to logcat and close, without saving anything. Used once.
+     */
+    private String[] withBenchmark(String[] words) {
+        File dir = getExternalFilesDir(null);
+        File file = dir == null ? null : new File(dir, "bench.txt");
+        if (file == null || !file.isFile()) return words;
+        try (BufferedReader in = new BufferedReader(new FileReader(file))) {
+            String[] line = in.readLine().trim().split(" ", 3);
+            double seconds = Double.parseDouble(line[0]), speed = Double.parseDouble(line[1]);
+            Os.setenv("FALCON_BENCH_SPEED", Double.toString(speed), true);
+            if (speed == 0) Os.setenv("FALCON_BENCH_STILL", "1", true);
+            ArrayList<String> all = new ArrayList<>(Arrays.asList(words));
+            Collections.addAll(all, "--bench", Double.toString(seconds), "--play", line[2]);
+            return all.toArray(new String[0]);
+        } catch (IOException | ErrnoException | RuntimeException e) {
+            return words;
+        } finally {
+            file.delete();
+        }
     }
 
     @Override
