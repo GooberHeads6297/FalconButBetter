@@ -240,6 +240,49 @@ void testFluidPredicates(const GameData& gd, const falcon::BlockRegistry& regist
     CHECK(!matches("minecraft:empty", "water"));
 }
 
+// Structure chests carry a loot table to roll (Chunk::pendingLoot): the templates that name one in their block entity NBT
+// (ruined portals, villages, trial chambers, ...) and the pieces that place a chest at a data marker (igloo, shipwreck,
+// ocean ruin, mansion, end city) all leave their containers' tables on the decorated chunk, each naming a real loot table.
+void testStructurePendingLoot(const GameData& gd, const falcon::BlockRegistry& registry) {
+    namespace fs = std::filesystem;
+    constexpr std::int64_t kSeed = 12345;
+    std::string error;
+    const std::shared_ptr<const OverworldGenerator> gen = OverworldGenerator::create(gd.root, registry, kSeed, error);
+    CHECK(gen != nullptr);
+    if (!gen) return;
+    const falcon::Decorator decorator(*gen, registry, kSeed, gd.root);
+    long chunksWithLoot = 0, entries = 0, missing = 0;
+    std::set<std::string> tables;
+    for (const char* name : {"ruined_portal", "desert_pyramid", "village_plains", "village_taiga", "abandoned_camp_taiga", "woodland_mansion", "jungle_pyramid",
+                             "shipwreck_beached", "igloo", "swamp_hut", "pillager_outpost"}) {
+        int ox = 0, oz = 0;
+        if (!decorator.structures()->nearestStructure(name, 0, 0, &ox, &oz)) continue;
+        const int sx = ox >> 4, sz = oz >> 4;
+        for (int dz = -2; dz <= 2; ++dz) {
+            for (int dx = -2; dx <= 2; ++dx) {
+                falcon::worldgen::ChunkExtras extras;
+                const std::shared_ptr<falcon::Chunk> chunk = gen->generate(sx + dx, sz + dz, extras);
+                decorator.build(*chunk, sx + dx, sz + dz);
+                if (chunk->pendingLoot.empty()) continue;
+                ++chunksWithLoot;
+                for (const falcon::PendingLoot& loot : chunk->pendingLoot) {
+                    ++entries;
+                    tables.insert(loot.table);
+                    const fs::path file = gd.root / "data" / "minecraft" / "loot_table" / (loot.table + ".json");
+                    if (!fs::exists(file)) {
+                        ++missing;
+                        std::printf("  pending loot: %s names a table that is not in the data (%s)\n", name, loot.table.c_str());
+                    }
+                }
+            }
+        }
+    }
+    std::printf("  pending loot: %ld chunks, %ld containers, %zu distinct tables, %ld missing tables\n", chunksWithLoot, entries, tables.size(), missing);
+    CHECK(chunksWithLoot > 0);
+    CHECK(entries > 0);
+    CHECK(missing == 0);
+}
+
 // The carvers and the ores: caves cut into the rock and join across chunk borders, lava lies at the bottom of them, and the ores (the game's own ore placed
 // features now, world/features.cpp) appear in their stone and deepslate variants, and a chunk is the same however often it is made.
 void testUnderground(const GameData& gd, const falcon::BlockRegistry& registry, const OverworldGenerator& plain) {
@@ -575,6 +618,7 @@ int main() {
                     std::printf("  generator created in %.0f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
                     testPrimitives(*gen, *registry);
                     testFluidPredicates(gd, *registry, *gen);
+                    testStructurePendingLoot(gd, *registry);
                     testJungleTrees(gd, *registry);
                     Truth truth;
                     if (!std::filesystem::exists(testDataPath("chunks_seed12345.bin"))) {

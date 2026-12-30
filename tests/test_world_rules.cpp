@@ -4,6 +4,7 @@
 #include "falcon/game/command_tree.hpp"
 #include "falcon/game/mining.hpp"
 #include "falcon/world/block_behaviours.hpp"
+#include "falcon/world/block_containers.hpp"
 #include "falcon/world/block_physics.hpp"
 #include "falcon/world/block_registry.hpp"
 #include "falcon/world/block_support.hpp"
@@ -1845,6 +1846,65 @@ void test_structure_template() {
     CHECK(sawNbt);  // (a chest's contents are the block entity's tag, which the placer must be able to see)
 }
 
+// Loot in the containers structures leave behind: the chest tables roll through the same BlockLoot the fishing table uses,
+// fillLootContainer spreads the stacks over the empty slots the way LootTable.fill does, and a storage keeps its pending
+// table and seed across a save.
+void test_chest_loot_real(const std::filesystem::path& dataDir, const BlockRegistry& blocks, const ItemRegistry& items) {
+    const BlockLoot loot(dataDir, blocks);
+    std::mt19937 rng(12345);
+    // The tables the structure pieces and code-built chests name all exist in the game's data and roll real items.
+    for (const char* table : {"chests/ruined_portal", "chests/desert_pyramid", "chests/shipwreck_treasure", "chests/underwater_ruin_small",
+                              "chests/underwater_ruin_big", "chests/woodland_mansion", "chests/end_city_treasure", "chests/nether_bridge",
+                              "chests/jungle_temple", "chests/abandoned_camp_common_chest", "barrels/abandoned_camp_barrel", "chests/buried_treasure",
+                              "chests/igloo_chest", "chests/simple_dungeon", "chests/shipwreck_map", "chests/shipwreck_supply"}) {
+        bool rolledAny = false;
+        for (int attempt = 0; attempt < 24 && !rolledAny; ++attempt) {
+            const std::vector<ItemStack> rolled = loot.roll(table, rng);
+            for (const ItemStack& stack : rolled) {
+                CHECK(!stack.isEmpty() && stack.count > 0);
+                rolledAny = rolledAny || !stack.isEmpty();
+            }
+        }
+        if (!rolledAny) std::printf("  chest loot: %s rolled nothing in 24 tries\n", table);
+        CHECK(rolledAny);
+    }
+    // LootTable.fill's split: 10 diamonds and 3 gold rolled into a 27-slot chest keep their total; the stacks are split and
+    // spread over several slots (shuffleAndSplitItems), never one merged pile, and every slot holds one of the two items.
+    const auto diamond = items.find("diamond"), gold = items.find("gold_ingot");
+    CHECK(diamond.has_value() && gold.has_value());
+    if (diamond && gold) {
+        for (std::uint32_t seed = 1; seed <= 20; ++seed) {
+            SimpleContainer chest(27);
+            std::mt19937 fillRng(seed);
+            fillLootContainer(chest, {ItemStack(*diamond, 10), ItemStack(*gold, 3)}, fillRng);
+            int total = 0, used = 0, diamonds = 0, golds = 0;
+            for (int i = 0; i < chest.size(); ++i) {
+                if (chest.item(i).isEmpty()) continue;
+                ++used;
+                total += chest.item(i).count;
+                if (chest.item(i).item == *diamond) diamonds += chest.item(i).count;
+                else if (chest.item(i).item == *gold) golds += chest.item(i).count;
+            }
+            CHECK(total == 13 && diamonds == 10 && golds == 3);
+            CHECK(used >= 2 && used <= 13);
+        }
+    }
+    // An unrolled structure chest saves and loads its loot table and seed.
+    BlockStorages storages;
+    BlockStorage& chest = storages.ensure({10, 64, -3}, StorageKind::Chest);
+    chest.lootTable = "chests/ruined_portal";
+    chest.lootSeed = 424242;
+    const NbtTag saved = storages.toNbt();
+    BlockStorages loaded;
+    loaded.fromNbt(saved);
+    BlockStorage* back = loaded.find({10, 64, -3});
+    CHECK(back != nullptr);
+    if (back != nullptr) {
+        CHECK(back->lootTable == "chests/ruined_portal" && back->lootSeed == 424242 && !back->lootRolled && back->items.item(0).isEmpty());
+    }
+    std::printf("  chest loot: tables roll, stacks split into empty slots, pending loot tables survive a save\n");
+}
+
 int main() {
     const auto assets = locateAssets(std::nullopt);
     if (!assets.location) {
@@ -1867,6 +1927,7 @@ int main() {
     installBlockRegistry(blocks);
     installItemRegistry(items);
     test_mining_real(dataDir, *blocks, *items);
+    test_chest_loot_real(dataDir, *blocks, *items);
     test_enchantments_real(dataDir, *items);
     test_fishing_loot_real(dataDir, *blocks, *items);
     test_block_physics_real(dataDir, *blocks);

@@ -564,6 +564,22 @@ JigsawPlacement Assembler::run(int minY, int maxY) {
             if (drape) y = spec_.firstFreeHeight(x, z) - 1 + (y - piece.y);
             out.blocks.push_back(PlacedStructureBlock{x, y, z, state});
         };
+        // A container's block entity NBT rides on the block just pushed: keep the loot table path (and its pinned seed)
+        // so the chunk's first play rolls it, as the game's LootTable.fill does.
+        target.setBlockEntity = [&out, &piece, drape, this](int x, int y, int z, const NbtTag& nbt) {
+            std::string table = nbt.getString("LootTable");
+            if (table.empty()) return;
+            if (table.rfind("minecraft:", 0) == 0) table.erase(0, 10);
+            if (drape) y = spec_.firstFreeHeight(x, z) - 1 + (y - piece.y);
+            for (auto it = out.blocks.rbegin(); it != out.blocks.rend(); ++it) {
+                if (it->x == x && it->y == y && it->z == z) {
+                    it->lootTable = std::move(table);
+                    it->lootSeed = nbt.getInt("LootTableSeed", 0);
+                    it->hasLootSeed = it->lootSeed != 0;
+                    break;
+                }
+            }
+        };
         for (const ElementPart& part : piece.element->parts) {
             if (part.templ) (void)placeTemplate(*part.templ, part.processors, registry_, tags_, piece.x, piece.y, piece.z, piece.rotation, target);
         }
