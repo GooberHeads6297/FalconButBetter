@@ -19,4 +19,4 @@ while ((Get-Date) -lt $limit) {
     $log = & $Adb logcat -d -s "falcon:*"
     if ($log -match "worker time|no frames were measured|crash:") { break }
 }
-$log | Select-String "benchmark|frame time|CPU work|GPU time|headroom|RAM \(|LOD CPU|chunks,|worker time|perf:|crash" | ForEach-Object { $_.Line -replace "^.*?falcon\s*:\s*", "" }
+$log | Select-String "benchmark|frame time|CPU work|GPU time|headroom|RAM \(|LOD CPU|chunks,|mesh buffer|frames over|worker time|perf:|crash" | ForEach-Object { $_.Line -replace "^.*?falcon\s*:\s*", "" }

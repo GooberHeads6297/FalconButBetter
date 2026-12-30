@@ -224,7 +224,14 @@ public:
         if (benchmark_.running && !benchmark_.frame.empty()) benchmark_.cpu.push_back(static_cast<float>(ms));  // (not the loading and warm-up frames)
     }
     // One frame, start to start: how long it took and how much of it went to each task (the Developer page of the video settings reads the last few hundred).
-    void noteFrame(double frameMs, const FramePhaseTimes& phases) { frameStats_.record(frameMs, phases); }
+    void noteFrame(double frameMs, const FramePhaseTimes& phases) {
+        frameStats_.record(frameMs, phases);
+        if (benchmark_.running && benchmark_.elapsed > 0.0 && frameMs > 30.0) {
+            ++benchmark_.slowFrames;
+            for (std::size_t i = 0; i < phases.size(); ++i) benchmark_.slowPhases[i] += phases[i];
+            benchmark_.slowTotal += frameMs;
+        }
+    }
     [[nodiscard]] const FrameStats& frameStats() const { return frameStats_; }
     void resetFrameStats() { frameStats_.reset(); }
     [[nodiscard]] double fps() const { return fps_; }
@@ -1352,6 +1359,9 @@ private:
         std::vector<float> frame;  // wall-clock ms between frames
         std::vector<float> lodDraw, lodUpdate;  // the LODs' CPU ms per frame
         double warmed = 0.0;       // FALCON_BENCH_WARMUP: seconds waited so far
+        std::size_t slowFrames = 0;  // frames over 30 ms, and where their time went
+        double slowTotal = 0.0;
+        FramePhaseTimes slowPhases{};
         std::size_t startRss = 0;
         std::size_t peakRss = 0;
         std::size_t endRss = 0;

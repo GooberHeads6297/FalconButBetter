@@ -1954,6 +1954,12 @@ std::vector<std::string> GameSession::benchmarkReport() const {
     lines.push_back(format("  frame time (wall clock, includes the pacing sleep): avg %.2f ms, p50 %.2f, p95 %.2f, p99 %.2f, max %.2f", static_cast<double>(avgFrame),
                            static_cast<double>(percentile(b.frame, 0.5)), static_cast<double>(percentile(b.frame, 0.95)),
                            static_cast<double>(percentile(b.frame, 0.99)), static_cast<double>(percentile(b.frame, 1.0))));
+    if (b.slowFrames > 0) {
+        const double n = static_cast<double>(b.slowFrames);
+        lines.push_back(format("  frame time of the %zu frames over 30 ms: avg %.1f ms = world update %.1f, world drawing %.1f, HUD and menus %.1f, showing it %.1f, other %.1f", b.slowFrames,
+                               b.slowTotal / n, b.slowPhases[kFrameUpdate] / n, b.slowPhases[kFrameDraw] / n, b.slowPhases[kFrameGui] / n, b.slowPhases[kFramePresent] / n,
+                               (b.slowTotal - b.slowPhases[kFrameUpdate] - b.slowPhases[kFrameDraw] - b.slowPhases[kFrameGui] - b.slowPhases[kFramePresent]) / n));
+    }
     lines.push_back(format("  CPU work per frame: avg %.2f ms, p50 %.2f, p95 %.2f, p99 %.2f, max %.2f", static_cast<double>(average(b.cpu)), static_cast<double>(percentile(b.cpu, 0.5)),
                            static_cast<double>(percentile(b.cpu, 0.95)), static_cast<double>(percentile(b.cpu, 0.99)), static_cast<double>(percentile(b.cpu, 1.0))));
     lines.push_back(format("  GPU time of the world pass: avg %.2f ms, p50 %.2f, p95 %.2f, max %.2f", static_cast<double>(average(b.gpu)), static_cast<double>(percentile(b.gpu, 0.5)),
