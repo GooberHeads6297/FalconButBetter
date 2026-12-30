@@ -38,9 +38,46 @@
 #include <dbghelp.h>
 #else
 #ifdef __ANDROID__
-// (backtrace() is from API 33 on: a crash report there has no stack, and the system's own tombstone has it)
-static inline int backtrace(void**, int) { return 0; }
-static inline char** backtrace_symbols(void* const*, int) { return nullptr; }
+#include <android/log.h>
+#include <dlfcn.h>
+#include <unwind.h>
+// backtrace() is from API 33 on, and an app cannot read the system's tombstone: the stack is walked with the unwinder. Each frame
+// carries its offset in its library, which the unstripped library of the same build turns into a file and a line.
+namespace {
+struct Frames {
+    void** out;
+    int count, most;
+};
+_Unwind_Reason_Code takeFrame(_Unwind_Context* context, void* data) {
+    auto& frames = *static_cast<Frames*>(data);
+    const auto pc = _Unwind_GetIP(context);
+    if (pc != 0 && frames.count < frames.most) frames.out[frames.count++] = reinterpret_cast<void*>(pc);
+    return frames.count < frames.most ? _URC_NO_REASON : _URC_END_OF_STACK;
+}
+}  // namespace
+static int backtrace(void** out, int most) {
+    Frames frames{out, 0, most};
+    _Unwind_Backtrace(takeFrame, &frames);
+    return frames.count;
+}
+static char** backtrace_symbols(void* const* frames, int n) {
+    constexpr std::size_t kLine = 320;
+    char** lines = static_cast<char**>(std::malloc(static_cast<std::size_t>(n) * (sizeof(char*) + kLine)));
+    if (lines == nullptr) return nullptr;
+    char* text = reinterpret_cast<char*>(lines + n);
+    for (int i = 0; i < n; ++i, text += kLine) {
+        Dl_info info{};
+        const bool found = dladdr(frames[i], &info) != 0 && info.dli_fname != nullptr;
+        const auto at = reinterpret_cast<std::uintptr_t>(frames[i]);
+        const char* slash = found ? std::strrchr(info.dli_fname, '/') : nullptr;
+        std::snprintf(text, kLine, "%s +0x%zx (%.240s)", slash != nullptr ? slash + 1 : found ? info.dli_fname : "?",
+                      static_cast<std::size_t>(found ? at - reinterpret_cast<std::uintptr_t>(info.dli_fbase) : at),
+                      found && info.dli_sname != nullptr ? info.dli_sname : "?");
+        lines[i] = text;
+        __android_log_print(ANDROID_LOG_ERROR, "falcon", "crash #%d %s", i, text);
+    }
+    return lines;
+}
 #else
 #include <execinfo.h>
 #endif

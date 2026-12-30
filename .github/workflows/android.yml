@@ -104,6 +104,12 @@ jobs:
           path: Falcon-*.apk
           if-no-files-found: error
 
+      # The libraries as built, not stripped: what turns a crash report's "+0x..." offsets back into functions and lines.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: falcon-android-${{ matrix.abi }}-symbols
+          path: build/**/libfalcon_*.so
+
       # The app on an Android 10 emulator: it installs, the launcher comes up and its page is drawn. (The game needs an account that owns Minecraft, so it
       # is not started here.)
       - name: Start it on an emulator
