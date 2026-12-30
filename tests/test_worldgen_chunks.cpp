@@ -5,6 +5,7 @@
 #include "falcon/world/decoration.hpp"
 #include "falcon/world/features.hpp"
 #include "../src/world/features_internal.hpp"
+#include "../src/world/feature_kinds_internal.hpp"
 #include "falcon/worldgen/lod_surface.hpp"
 #include "falcon/worldgen/structure_jigsaw.hpp"
 #include "falcon/worldgen/structure_template.hpp"
@@ -29,7 +30,8 @@ void testLodSurface(const GameData& gd, const falcon::BlockRegistry& registry) {
             const falcon::worldgen::LodGrid grid = lod.grid(cx * 16, cz * 16, 1, 16, falcon::worldgen::LodMode::Chunk);
             for (int j = 0; j < 16; ++j) {
                 for (int i = 0; i < 16; ++i) {
-                    const int real = extras.heightmaps.worldSurface[static_cast<std::size_t>(i + 16 * j)] - 1;  // the top block (the sea's surface over water)
+                    // Both heights are tops of blocks (one above the block's own y), so the sea's surface is kSeaLevel directly.
+                    const int real = extras.heightmaps.worldSurface[static_cast<std::size_t>(i + 16 * j)];
                     const falcon::worldgen::LodColumn& c = grid.at(i, j);
                     const int ground = std::max<int>(c.floor, falcon::worldgen::LodSurface::kSeaLevel);
                     const int off = std::abs(ground - real);
@@ -238,6 +240,66 @@ void testFluidPredicates(const GameData& gd, const falcon::BlockRegistry& regist
     CHECK(matches("minecraft:lava", "lava[level=0]"));
     CHECK(matches("minecraft:empty", "stone"));
     CHECK(!matches("minecraft:empty", "water"));
+}
+
+// VoidStartPlatformFeature (the_void): a 33 x 33 square at y = originY + 3, centred on (8, 8), cobblestone at the
+// centre and stone elsewhere. Each of the nine chunk origins within Chebyshev distance 1 of chunk (0, 0) writes its
+// own 16 x 16 slice; any further origin returns true without writing. The feature replaces what is there, air included.
+void testVoidStartPlatform(const GameData& gd, const falcon::BlockRegistry& registry, const OverworldGenerator& gen) {
+    using namespace falcon::features;
+    std::string error;
+    const auto features = falcon::Features::load(gen, registry, gd.root, error);
+    CHECK(features != nullptr);
+    if (!features) return;
+    const auto& names = features->unsupportedFeatureNames();
+    CHECK(std::find(names.begin(), names.end(), "minecraft:void_start_platform") == names.end());
+    const auto& impl = features->impl();
+    const falcon::Block stone = registry.parse("stone").value();
+    const falcon::Block cobblestone = registry.parse("cobblestone").value();
+    const falcon::Block air = falcon::Block::Air;
+    const int minY = impl.bounds.minY;
+
+    falcon::Features::Nine nine;
+    std::vector<falcon::Features::Write> writes;
+    FeatureWorld world(nine, 0, 0, gen, registry, *impl.tags, &writes);
+    DecorationRandom random(1234);
+    Context context{world, random, gen, registry, *impl.support, *impl.tags, impl};
+    context.bounds = impl.bounds;
+
+    for (int dz = -1; dz <= 1; ++dz) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            CHECK(placeVoidStartPlatform(context, dx * 16, minY, dz * 16));
+        }
+    }
+    CHECK(writes.size() == 33u * 33u);
+    int wrong = 0;
+    for (int z = -8; z <= 24; ++z) {
+        for (int x = -8; x <= 24; ++x) {
+            const falcon::Block expected = (x == 8 && z == 8) ? cobblestone : stone;
+            if (world.get(x, minY + 3, z) != expected) ++wrong;
+        }
+    }
+    CHECK(wrong == 0);
+    CHECK(world.get(-9, minY + 3, 8) == air);
+    CHECK(world.get(25, minY + 3, 8) == air);
+    CHECK(world.get(8, minY + 3, -9) == air);
+    CHECK(world.get(8, minY + 3, 25) == air);
+    CHECK(world.get(8, minY + 2, 8) == air);
+    CHECK(world.get(8, minY + 4, 8) == air);
+
+    // Origins in the chunks outside the 3 x 3 return the same "placed" answer the game's feature does, with no writes.
+    const std::size_t before = writes.size();
+    CHECK(placeVoidStartPlatform(context, 32, minY, 0));
+    CHECK(placeVoidStartPlatform(context, -32, minY, -32));
+    CHECK(writes.size() == before);
+
+    // The platform's height is the origin's y plus three, not the world bottom.
+    const int highY = -50;
+    CHECK(placeVoidStartPlatform(context, 0, highY, 0));
+    CHECK(world.get(8, highY + 3, 8) == cobblestone);
+    CHECK(world.get(0, highY + 3, 0) == stone);
+    CHECK(world.get(16, highY + 3, 0) == air);
+    std::printf("  void start platform: 1089 cells at y %d\n", minY + 3);
 }
 
 // The carvers and the ores: caves cut into the rock and join across chunk borders, lava lies at the bottom of them, and the ores (the game's own ore placed
@@ -576,6 +638,7 @@ int main() {
                     testPrimitives(*gen, *registry);
                     testFluidPredicates(gd, *registry, *gen);
                     testJungleTrees(gd, *registry);
+                    testVoidStartPlatform(gd, *registry, *gen);
                     Truth truth;
                     if (!std::filesystem::exists(testDataPath("chunks_seed12345.bin"))) {
                         // (The 40 real chunks are block data the game itself made, so the repository does not carry them: this check
