@@ -107,7 +107,7 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" emulator
           yes | "$sdk/sdkmanager" "emulator" "platform-tools" "system-images;android-29;default;x86_64" > /dev/null
           echo no | "$sdk/avdmanager" create avd -n test -k "system-images;android-29;default;x86_64" -d pixel
-          "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 > emulator/emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 -dns-server 8.8.8.8 > emulator/emulator.log 2>&1 &
           adb="$ANDROID_HOME/platform-tools/adb"
           timeout 420 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
             || { tail -40 emulator/emulator.log; echo "the emulator did not start"; exit 1; }
@@ -115,7 +115,7 @@ jobs:
           "$adb" push "$(find build -name falcon_tls_probe -type f | head -1)" /data/local/tmp/probe
           "$adb" push certs/cacert.pem /data/local/tmp/cacert.pem
           "$adb" shell "chmod 755 /data/local/tmp/probe && SSL_CERT_FILE=/data/local/tmp/cacert.pem /data/local/tmp/probe" | tee emulator/https.txt
-          grep -q "all reached" emulator/https.txt
+          grep -qx "all reached" emulator/https.txt
           "$adb" install Falcon-*.apk
           "$adb" shell settings put secure immersive_mode_confirmations confirmed
           "$adb" shell am start -W -n xyz.literaluu.falcon/.LauncherActivity

@@ -5,6 +5,7 @@
 #include <openssl/x509v3.h>
 
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
@@ -52,8 +53,19 @@ SSL_CTX* sharedContext() {
             if (access(bundle, R_OK) == 0 && SSL_CTX_load_verify_locations(made, bundle, nullptr) == 1) break;
         }
 #ifdef __ANDROID__
-        // The app carries its own bundle and names it in SSL_CERT_FILE. It is loaded by name: the default paths above did not find it on a phone.
+        // The app carries its own bundle and names it in SSL_CERT_FILE, and the phone's own roots are read too: a phone was served a chain the bundle
+        // alone did not accept, although its web view did. (One file each, named by a hash OpenSSL no longer uses, so they are loaded one by one.)
         if (const char* bundle = std::getenv("SSL_CERT_FILE")) SSL_CTX_load_verify_locations(made, bundle, nullptr);
+        for (const std::string directory : {"/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"}) {  // Android 14 on, before it
+            DIR* listing = opendir(directory.c_str());
+            if (listing == nullptr) continue;
+            while (const dirent* entry = readdir(listing)) {
+                if (entry->d_name[0] != '.') SSL_CTX_load_verify_locations(made, (directory + "/" + entry->d_name).c_str(), nullptr);
+            }
+            closedir(listing);
+            break;
+        }
+        ERR_clear_error();  // (a root both lists hold is reported as an error)
 #endif
         return made;
     }();
