@@ -1104,6 +1104,7 @@ bool GameSession::setBlock(int x, int y, int z, Block block) {
     // Portal construction changes a complete shape in one operation. Do not run the ordinary neighbour, fluid,
     // physics and redstone cascades for each of its nine blocks, which made the first End portal fill stall the game.
     if (portalEdit_) return true;
+    if (mobSim_) mobSim_->blockUpdated(x, y, z, old, block);  // (ServerLevel.sendBlockUpdated: navigators near a changed collision shape re-plan)
     storageBlockReplaced(old, block, x, y, z);  // (a chest that goes spills what it held)  // on a server what happens to the neighbours is the server's to say (it sends the changes)
     if (isBlockNamed(block, "hopper") && !isBlockNamed(old, "hopper")) storages_.ensure({x, y, z}, StorageKind::Hopper);  // (it works from the moment it is down)
     if (isBlockNamed(block, "spawner") && !isBlockNamed(old, "spawner")) {
@@ -1137,7 +1138,9 @@ bool GameSession::setBlock(int x, int y, int z, Block block) {
         // (Not a half of something two high: a door takes after its other half, which has yet to hear of this one.)
         if (support_ && !registry_->isAir(block) && !support_->isDoubleHalf(block)) {
             const Block placed = support_->afterNeighborChange(block, x, y, z, at, &light);
-            if (placed != block) renderer_.setBlock(x, y, z, placed);
+            if (placed != block && renderer_.setBlock(x, y, z, placed)) {
+                if (mobSim_) mobSim_->blockUpdated(x, y, z, block, placed);
+            }
         }
         std::vector<std::array<int, 3>> pending{{x, y, z}};
         for (int guard = 0; !pending.empty() && guard < 256; ++guard) {
@@ -1156,6 +1159,7 @@ bool GameSession::setBlock(int x, int y, int z, Block block) {
                     if (const auto water = registry_->find("water")) now = *water;
                 }
                 if (now != neighbour && renderer_.setBlock(nx, ny, nz, now)) {
+                    if (mobSim_) mobSim_->blockUpdated(nx, ny, nz, neighbour, now);
                     if (destroyed) dropUnsupported(neighbour, nx, ny, nz);
                     fluids_.blockChanged(renderer_.level(), nx, ny, nz);
                     lavaFluids_.blockChanged(renderer_.level(), nx, ny, nz);

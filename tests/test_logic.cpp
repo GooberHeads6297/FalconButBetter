@@ -13,6 +13,9 @@ int main() {
     testMobSpawning();
     testMobDespawn();
     testMobPathRules();
+    testMobPathVanilla();
+    testMobPath26();
+    testMobNavigationParity();
     testMobCreeper();
     testMobChase();
     testMobEquipment();
