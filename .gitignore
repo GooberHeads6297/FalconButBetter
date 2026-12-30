@@ -79,3 +79,10 @@ launcher/ui/dist/
 
 # (other build folders, such as a 32-bit tree)
 /build-*/
+
+# Signing keys and their passwords never go in the repository (CI has its own copy as a secret).
+*.p12
+*.pfx
+*.jks
+*.keystore
+falcon-signing.*
