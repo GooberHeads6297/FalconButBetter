@@ -478,6 +478,8 @@ bool GameSession::connectRemote(const std::string& host, int port, const std::st
     };
     h.velocity = [this](double vx, double vy, double vz) {  // set_entity_motion of the player's own entity (a knockback, a piston)
         if (pinnedPose_) return;
+        // (a blow or a blast, not the small motion of standing: kept in the log, to tell a knockback the server never sent from one not applied)
+        if (vx * vx + vz * vz > 0.01) log::line("net: the server sets your motion to %.2f %.2f %.2f\n", vx, vy, vz);
         player_.vx = vx;
         player_.vy = vy;
         player_.vz = vz;
@@ -528,6 +530,7 @@ bool GameSession::connectRemote(const std::string& host, int port, const std::st
             hurtTime_ = 10;
             hurtDirection_ = 0.0f;
         }
+        if (health != vitals_.health) log::line("net: the server says your health is %.1f (was %.1f)\n", static_cast<double>(health), static_cast<double>(vitals_.health));
         vitals_.health = health;
         vitals_.food = food;
         vitals_.saturation = saturation;
