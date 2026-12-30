@@ -557,11 +557,17 @@ JigsawPlacement Assembler::run(int minY, int maxY) {
         // (the world is not read: protected_blocks keeps a block that is already there, and the pieces are written into a
         // fresh chunk; a piece placed over another piece's block is not a case vanilla's protected blocks covers)
         target.existing = [](int, int, int) { return Block::Air; };
-        target.set = [&out](int x, int y, int z, Block state) { out.blocks.push_back(PlacedStructureBlock{x, y, z, state}); };
+        // GravityProcessor(WORLD_SURFACE_WG, -1), which a terrain_matching element carries: each block keeps its height in the template but
+        // over the ground of its own column, so a street climbs a hill instead of cutting through it.
+        const bool drape = !piece.element->rigid && spec_.firstFreeHeight;
+        target.set = [&out, &piece, drape, this](int x, int y, int z, Block state) {
+            if (drape) y = spec_.firstFreeHeight(x, z) - 1 + (y - piece.y);
+            out.blocks.push_back(PlacedStructureBlock{x, y, z, state});
+        };
         for (const ElementPart& part : piece.element->parts) {
             if (part.templ) (void)placeTemplate(*part.templ, part.processors, registry_, tags_, piece.x, piece.y, piece.z, piece.rotation, target);
         }
-        out.pieces.push_back(PlacedPiece{piece.box.x0, piece.box.y0, piece.box.z0, piece.box.x1, piece.box.y1, piece.box.z1, piece.groundDelta});
+        out.pieces.push_back(PlacedPiece{piece.box.x0, piece.box.y0, piece.box.z0, piece.box.x1, piece.box.y1, piece.box.z1, piece.groundDelta, piece.element->rigid});
     }
     return out;
 }
