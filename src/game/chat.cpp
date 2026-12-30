@@ -562,9 +562,9 @@ void ChatComponent::render(GuiGraphics& g, int guiWidth, int guiHeight, const Ga
         const double fade = focused ? 1.0 : timeFactor(clock_ - line.addedClock);
         if (fade <= 0.01) continue;
         const int top = lineTop(static_cast<int>(i), guiHeight);
-        // The bar behind the text: the text's own width, a little wider on each side (not the whole chat box).
-        const int textEnd = kIndent + lineWidth(measure, line.spans);
-        g.fill(kIndent - 2, top - 1, textEnd + 2, top + kLineHeight - 1, alphaBits(fade * bgOpacity));
+        // The bar behind a line runs the whole width of the chat, however short the text (ChatComponent: fill(-4, .., width + 8) with the
+        // text 4 in from the edge).
+        g.fill(0, top - 1, width(options) + 12, top + kLineHeight - 1, alphaBits(fade * bgOpacity));
 
         float x = static_cast<float>(kIndent);
         std::uint32_t seed = 0;
