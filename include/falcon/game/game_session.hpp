@@ -645,6 +645,12 @@ private:
     bool hopperCollect(int x, int y, int z, BlockStorage& hopper);
     [[nodiscard]] std::vector<std::pair<std::array<int, 3>, BlockStorage*>> hopperContainers(int x, int y, int z);
     void tickSpawners();  // BaseSpawner.serverTick for every spawner whose chunk is loaded
+    // Containers a structure left with a loot table (Chunk::pendingLoot): adopted into storages_ when their chunk loads,
+    // and rolled (BlockLoot::roll + fillLootContainer) the first time anything looks inside.
+    void adoptPendingLoot();
+    void adoptChunkLoot(const Chunk& chunk);
+    void prepareLootStorage(BlockStorage& storage);
+    BlockStorage& containerStorage(const std::array<int, 3>& pos, StorageKind kind);
     [[nodiscard]] std::string defaultSpawnerMob(int x, int y, int z) const;
     // ---- dispensers and droppers (game_session_dispensers.cpp) ----
     // DispenserBlock.tick -> DispenserBlockEntity.dispenseFrom: the firing that a rising redstone edge scheduled four ticks
@@ -1420,6 +1426,7 @@ private:
     };
     std::map<int, MapPicture> mapTextures_;
     std::unordered_set<ChunkPos, ChunkPosHash> spawnerScanned_;  // loaded chunks already searched for spawner blocks
+    std::unordered_set<ChunkPos, ChunkPosHash> lootScanned_;     // loaded chunks whose Chunk::pendingLoot has been moved into storages_
     Player player_;
 
     Inventory inventory_;

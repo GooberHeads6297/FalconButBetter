@@ -330,6 +330,12 @@ void testMineshaftPillars(const falcon::BlockRegistry& registry) {
 // Seed 4099478160489066051's lab igloo at 584,-472 (chunk 36,-30): a 7-deck shaft from the laboratory floor to the trapdoor.
 void testIglooBasement(const GameData& gd, const falcon::BlockRegistry& registry) {
     constexpr std::int64_t kSeed = 4099478160489066051LL;
+// Structure chests carry a loot table to roll (Chunk::pendingLoot): the templates that name one in their block entity NBT
+// (ruined portals, villages, trial chambers, ...) and the pieces that place a chest at a data marker (igloo, shipwreck,
+// ocean ruin, mansion, end city) all leave their containers' tables on the decorated chunk, each naming a real loot table.
+void testStructurePendingLoot(const GameData& gd, const falcon::BlockRegistry& registry) {
+    namespace fs = std::filesystem;
+    constexpr std::int64_t kSeed = 12345;
     std::string error;
     const std::shared_ptr<const OverworldGenerator> gen = OverworldGenerator::create(gd.root, registry, kSeed, error);
     CHECK(gen != nullptr);
@@ -519,6 +525,36 @@ void testVoidStartPlatform(const GameData& gd, const falcon::BlockRegistry& regi
     CHECK(world.get(0, highY + 3, 0) == stone);
     CHECK(world.get(16, highY + 3, 0) == air);
     std::printf("  void start platform: 1089 cells at y %d\n", minY + 3);
+    long chunksWithLoot = 0, entries = 0, missing = 0;
+    std::set<std::string> tables;
+    for (const char* name : {"ruined_portal", "desert_pyramid", "village_plains", "village_taiga", "abandoned_camp_taiga", "woodland_mansion", "jungle_pyramid",
+                             "shipwreck_beached", "igloo", "swamp_hut", "pillager_outpost"}) {
+        int ox = 0, oz = 0;
+        if (!decorator.structures()->nearestStructure(name, 0, 0, &ox, &oz)) continue;
+        const int sx = ox >> 4, sz = oz >> 4;
+        for (int dz = -2; dz <= 2; ++dz) {
+            for (int dx = -2; dx <= 2; ++dx) {
+                falcon::worldgen::ChunkExtras extras;
+                const std::shared_ptr<falcon::Chunk> chunk = gen->generate(sx + dx, sz + dz, extras);
+                decorator.build(*chunk, sx + dx, sz + dz);
+                if (chunk->pendingLoot.empty()) continue;
+                ++chunksWithLoot;
+                for (const falcon::PendingLoot& loot : chunk->pendingLoot) {
+                    ++entries;
+                    tables.insert(loot.table);
+                    const fs::path file = gd.root / "data" / "minecraft" / "loot_table" / (loot.table + ".json");
+                    if (!fs::exists(file)) {
+                        ++missing;
+                        std::printf("  pending loot: %s names a table that is not in the data (%s)\n", name, loot.table.c_str());
+                    }
+                }
+            }
+        }
+    }
+    std::printf("  pending loot: %ld chunks, %ld containers, %zu distinct tables, %ld missing tables\n", chunksWithLoot, entries, tables.size(), missing);
+    CHECK(chunksWithLoot > 0);
+    CHECK(entries > 0);
+    CHECK(missing == 0);
 }
 
 // The carvers and the ores: caves cut into the rock and join across chunk borders, lava lies at the bottom of them, and the ores (the game's own ore placed
@@ -859,6 +895,7 @@ int main() {
                     testMineshaftPillars(*registry);
                     testIglooBasement(gd, *registry);
                     testBlockBlob(gd, *registry, *gen);
+                    testStructurePendingLoot(gd, *registry);
                     testJungleTrees(gd, *registry);
                     testVoidStartPlatform(gd, *registry, *gen);
                     Truth truth;
