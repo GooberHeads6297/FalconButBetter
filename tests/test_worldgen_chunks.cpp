@@ -322,6 +322,32 @@ void testMineshaftPillars(const falcon::BlockRegistry& registry) {
     }
     CHECK(misplaced == 0);
     std::printf("  mineshaft pillars: %d logs under the floor, chains hung at their world heights\n", logs);
+// IglooPieces: the laboratory, its ladder shaft, and the igloo top are placed at their template y (the rotation pivots' y
+// is not added to the piece position) and the postProcess snow block never replaces the trapdoor/ladder that lids the shaft.
+// Seed 4099478160489066051's lab igloo at 584,-472 (chunk 36,-30): a 7-deck shaft from the laboratory floor to the trapdoor.
+void testIglooBasement(const GameData& gd, const falcon::BlockRegistry& registry) {
+    constexpr std::int64_t kSeed = 4099478160489066051LL;
+    std::string error;
+    const std::shared_ptr<const OverworldGenerator> gen = OverworldGenerator::create(gd.root, registry, kSeed, error);
+    CHECK(gen != nullptr);
+    if (!gen) return;
+    const falcon::Decorator decorator(*gen, registry, kSeed, gd.root);
+    constexpr int cx = 36, cz = -30;
+    falcon::worldgen::ChunkExtras extras;
+    const std::shared_ptr<falcon::Chunk> chunk = gen->generate(cx, cz, extras);
+    decorator.build(*chunk, cx, cz);
+    const auto atWorld = [&](int x, int y, int z) { return registry.type(chunk->at(x - cx * 16, y, z - cz * 16)).name; };
+    // The ladder shaft column x 579, z -475: ladder all the way from the laboratory (y 42) to the trapdoor (y 64), carpet over it.
+    int ladder = 0;
+    for (int y = 42; y <= 63; ++y) {
+        if (atWorld(579, y, -475) == "ladder") ++ladder;
+    }
+    CHECK(ladder == 22);
+    CHECK(atWorld(579, 64, -475) == "oak_trapdoor");
+    CHECK(atWorld(579, 65, -475) == "white_carpet");
+    // The laboratory room itself is at y 40..44, not six blocks higher (where the old pivot-y shift put it).
+    CHECK(atWorld(579, 40, -475) == "chiseled_stone_bricks");
+    std::printf("  igloo basement: %d ladder blocks to the trapdoor\n", ladder);
 }
 
 // The carvers and the ores: caves cut into the rock and join across chunk borders, lava lies at the bottom of them, and the ores (the game's own ore placed
@@ -660,6 +686,7 @@ int main() {
                     testPrimitives(*gen, *registry);
                     testFluidPredicates(gd, *registry, *gen);
                     testMineshaftPillars(*registry);
+                    testIglooBasement(gd, *registry);
                     testJungleTrees(gd, *registry);
                     Truth truth;
                     if (!std::filesystem::exists(testDataPath("chunks_seed12345.bin"))) {
