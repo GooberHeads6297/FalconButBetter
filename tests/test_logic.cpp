@@ -20,6 +20,7 @@ int main() {
     testLegacyRandom();
     testHangingPlacement();
     testEffectRules();
+    testPlayerClimbable();
     testFishingBobber();
     testBrewingPotions();
     testProjectileRules();
@@ -39,6 +40,8 @@ int main() {
     testDisplays();
     testModEntities();
     testParticles();
+    testGustParticles();
+    testSmashParticles();
     testParticlePhysics();
     testParticleBatch();
     testParticleEmitters();
