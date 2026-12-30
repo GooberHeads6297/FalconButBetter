@@ -33,6 +33,9 @@ constexpr std::array<Look, TouchControls::kCount> kLooks{{
     {"inventory", "Inv", "key.inventory", {0.94f, 0.09f, 26}},
     {"chat", "Chat", "key.chat", {0.43f, 0.08f, 26}},
     {"pause", "Menu", "", {0.53f, 0.08f, 26}},
+    {"debug", "F3", "key.debug.overlay", {0.06f, 0.08f, 26}},
+    {"view", "F5", "key.togglePerspective", {0.14f, 0.08f, 26}},
+    {"drop", "Drop", "key.drop", {0.86f, 0.09f, 26}},
 }};
 
 void drawButton(GuiGraphics& g, int cx, int cy, int size, const char* label, bool held) {
@@ -145,7 +148,7 @@ void TouchControls::down(int id, double x, double y, int guiWidth, int guiHeight
     if (finger.control == kSneak) {  // stays down until touched again: two thumbs are busy enough
         sneaking_ = !sneaking_;
         hold("key.sneak", sneaking_);
-    } else if (finger.control == kInventory || finger.control == kChat) {
+    } else if (finger.control == kInventory || finger.control == kChat || finger.control >= kDebug) {  // one press each
         tap(kLooks[static_cast<std::size_t>(finger.control)].action);
         return;
     } else if (finger.control >= 0) {
