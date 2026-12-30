@@ -325,17 +325,13 @@ void testMineshaftPillars(const falcon::BlockRegistry& registry) {
     }
     CHECK(misplaced == 0);
     std::printf("  mineshaft pillars: %d logs under the floor, chains hung at their world heights\n", logs);
+}
+
 // IglooPieces: the laboratory, its ladder shaft, and the igloo top are placed at their template y (the rotation pivots' y
 // is not added to the piece position) and the postProcess snow block never replaces the trapdoor/ladder that lids the shaft.
 // Seed 4099478160489066051's lab igloo at 584,-472 (chunk 36,-30): a 7-deck shaft from the laboratory floor to the trapdoor.
 void testIglooBasement(const GameData& gd, const falcon::BlockRegistry& registry) {
     constexpr std::int64_t kSeed = 4099478160489066051LL;
-// Structure chests carry a loot table to roll (Chunk::pendingLoot): the templates that name one in their block entity NBT
-// (ruined portals, villages, trial chambers, ...) and the pieces that place a chest at a data marker (igloo, shipwreck,
-// ocean ruin, mansion, end city) all leave their containers' tables on the decorated chunk, each naming a real loot table.
-void testStructurePendingLoot(const GameData& gd, const falcon::BlockRegistry& registry) {
-    namespace fs = std::filesystem;
-    constexpr std::int64_t kSeed = 12345;
     std::string error;
     const std::shared_ptr<const OverworldGenerator> gen = OverworldGenerator::create(gd.root, registry, kSeed, error);
     CHECK(gen != nullptr);
@@ -357,17 +353,14 @@ void testStructurePendingLoot(const GameData& gd, const falcon::BlockRegistry& r
     // The laboratory room itself is at y 40..44, not six blocks higher (where the old pivot-y shift put it).
     CHECK(atWorld(579, 40, -475) == "chiseled_stone_bricks");
     std::printf("  igloo basement: %d ladder blocks to the trapdoor\n", ladder);
+}
+
 // BlockBlobFeature (forest_rock): the origin walks down until the block below matches can_place_on (failing at minY+3), then
 // three drifting spheres are drawn, each with its own three nextInt(2) draws before the radius and three after the sphere.
 // Every block inside the sphere is overwritten with setBlockAndUpdate, whether replaceable or not.
 void testBlockBlob(const GameData& gd, const falcon::BlockRegistry& registry, const OverworldGenerator& gen) {
     using namespace falcon::features;
     using nlohmann::json;
-// VoidStartPlatformFeature (the_void): a 33 x 33 square at y = originY + 3, centred on (8, 8), cobblestone at the
-// centre and stone elsewhere. Each of the nine chunk origins within Chebyshev distance 1 of chunk (0, 0) writes its
-// own 16 x 16 slice; any further origin returns true without writing. The feature replaces what is there, air included.
-void testVoidStartPlatform(const GameData& gd, const falcon::BlockRegistry& registry, const OverworldGenerator& gen) {
-    using namespace falcon::features;
     std::string error;
     const auto features = falcon::Features::load(gen, registry, gd.root, error);
     CHECK(features != nullptr);
@@ -476,6 +469,60 @@ void testVoidStartPlatform(const GameData& gd, const falcon::BlockRegistry& regi
     CHECK(world.get(12, -60, 12) == air);
 
     std::printf("  block blob: %zu cells, near-bottom %zu cells\n", blob.size(), nearBlob.size());
+}
+
+// Structure chests carry a loot table to roll (Chunk::pendingLoot): the templates that name one in their block entity NBT
+// (ruined portals, villages, trial chambers, ...) and the pieces that place a chest at a data marker (igloo, shipwreck,
+// ocean ruin, mansion, end city) all leave their containers' tables on the decorated chunk, each naming a real loot table.
+void testStructurePendingLoot(const GameData& gd, const falcon::BlockRegistry& registry) {
+    namespace fs = std::filesystem;
+    constexpr std::int64_t kSeed = 12345;
+    std::string error;
+    const std::shared_ptr<const OverworldGenerator> gen = OverworldGenerator::create(gd.root, registry, kSeed, error);
+    CHECK(gen != nullptr);
+    if (!gen) return;
+    const falcon::Decorator decorator(*gen, registry, kSeed, gd.root);
+    long chunksWithLoot = 0, entries = 0, missing = 0;
+    std::set<std::string> tables;
+    for (const char* name : {"ruined_portal", "desert_pyramid", "village_plains", "village_taiga", "abandoned_camp_taiga", "woodland_mansion", "jungle_pyramid",
+                             "shipwreck_beached", "igloo", "swamp_hut", "pillager_outpost"}) {
+        int ox = 0, oz = 0;
+        if (!decorator.structures()->nearestStructure(name, 0, 0, &ox, &oz)) continue;
+        const int sx = ox >> 4, sz = oz >> 4;
+        for (int dz = -2; dz <= 2; ++dz) {
+            for (int dx = -2; dx <= 2; ++dx) {
+                falcon::worldgen::ChunkExtras extras;
+                const std::shared_ptr<falcon::Chunk> chunk = gen->generate(sx + dx, sz + dz, extras);
+                decorator.build(*chunk, sx + dx, sz + dz);
+                if (chunk->pendingLoot.empty()) continue;
+                ++chunksWithLoot;
+                for (const falcon::PendingLoot& loot : chunk->pendingLoot) {
+                    ++entries;
+                    tables.insert(loot.table);
+                    const fs::path file = gd.root / "data" / "minecraft" / "loot_table" / (loot.table + ".json");
+                    if (!fs::exists(file)) {
+                        ++missing;
+                        std::printf("  pending loot: %s names a table that is not in the data (%s)\n", name, loot.table.c_str());
+                    }
+                }
+            }
+        }
+    }
+    std::printf("  pending loot: %ld chunks, %ld containers, %zu distinct tables, %ld missing tables\n", chunksWithLoot, entries, tables.size(), missing);
+    CHECK(chunksWithLoot > 0);
+    CHECK(entries > 0);
+    CHECK(missing == 0);
+}
+
+// VoidStartPlatformFeature (the_void): a 33 x 33 square at y = originY + 3, centred on (8, 8), cobblestone at the
+// centre and stone elsewhere. Each of the nine chunk origins within Chebyshev distance 1 of chunk (0, 0) writes its
+// own 16 x 16 slice; any further origin returns true without writing. The feature replaces what is there, air included.
+void testVoidStartPlatform(const GameData& gd, const falcon::BlockRegistry& registry, const OverworldGenerator& gen) {
+    using namespace falcon::features;
+    std::string error;
+    const auto features = falcon::Features::load(gen, registry, gd.root, error);
+    CHECK(features != nullptr);
+    if (!features) return;
     const auto& names = features->unsupportedFeatureNames();
     CHECK(std::find(names.begin(), names.end(), "minecraft:void_start_platform") == names.end());
     const auto& impl = features->impl();
@@ -525,36 +572,6 @@ void testVoidStartPlatform(const GameData& gd, const falcon::BlockRegistry& regi
     CHECK(world.get(0, highY + 3, 0) == stone);
     CHECK(world.get(16, highY + 3, 0) == air);
     std::printf("  void start platform: 1089 cells at y %d\n", minY + 3);
-    long chunksWithLoot = 0, entries = 0, missing = 0;
-    std::set<std::string> tables;
-    for (const char* name : {"ruined_portal", "desert_pyramid", "village_plains", "village_taiga", "abandoned_camp_taiga", "woodland_mansion", "jungle_pyramid",
-                             "shipwreck_beached", "igloo", "swamp_hut", "pillager_outpost"}) {
-        int ox = 0, oz = 0;
-        if (!decorator.structures()->nearestStructure(name, 0, 0, &ox, &oz)) continue;
-        const int sx = ox >> 4, sz = oz >> 4;
-        for (int dz = -2; dz <= 2; ++dz) {
-            for (int dx = -2; dx <= 2; ++dx) {
-                falcon::worldgen::ChunkExtras extras;
-                const std::shared_ptr<falcon::Chunk> chunk = gen->generate(sx + dx, sz + dz, extras);
-                decorator.build(*chunk, sx + dx, sz + dz);
-                if (chunk->pendingLoot.empty()) continue;
-                ++chunksWithLoot;
-                for (const falcon::PendingLoot& loot : chunk->pendingLoot) {
-                    ++entries;
-                    tables.insert(loot.table);
-                    const fs::path file = gd.root / "data" / "minecraft" / "loot_table" / (loot.table + ".json");
-                    if (!fs::exists(file)) {
-                        ++missing;
-                        std::printf("  pending loot: %s names a table that is not in the data (%s)\n", name, loot.table.c_str());
-                    }
-                }
-            }
-        }
-    }
-    std::printf("  pending loot: %ld chunks, %ld containers, %zu distinct tables, %ld missing tables\n", chunksWithLoot, entries, tables.size(), missing);
-    CHECK(chunksWithLoot > 0);
-    CHECK(entries > 0);
-    CHECK(missing == 0);
 }
 
 // The carvers and the ores: caves cut into the rock and join across chunk borders, lava lies at the bottom of them, and the ores (the game's own ore placed
