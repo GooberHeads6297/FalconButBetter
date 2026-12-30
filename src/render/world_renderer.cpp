@@ -1227,7 +1227,7 @@ void WorldRenderer::requestSectionMesh(const SectionKey& key, float priority, bo
     ++meshing_;
     meshPending_.insert(key);  // until its result is applied (uploadMesh): what sectionReady() looks at
     const bool keepFar = keep || remote_;  // server-pushed chunks may arrive before playerChunkX_/Z_ catches up to a teleport
-    auto job = [this, key, gen, keepFar, merge = iris_ == nullptr, stamp = stampOf({key.x, key.z}), around = snapshotNeighborhood(level_, key.x, key.y, key.z)] {
+    auto job = [this, key, gen, keepFar, merge = iris_ == nullptr, stamp = stampOf({key.x, key.z}), around = meshSnapshot(key)] {
         MeshResult result{key, stamp, {}, 0, 0, 0, gen, {}, {}, kVisibilityOpen, {}, false};
         const int ddx = key.x - playerChunkX_.load();
         const int ddz = key.z - playerChunkZ_.load();
