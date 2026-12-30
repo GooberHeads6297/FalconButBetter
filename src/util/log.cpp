@@ -434,6 +434,9 @@ void finishCrash(const std::string& what, const std::string& where, const std::v
         s.mutex.unlock();
         if (echo) std::printf("[falcon] crash: %s\n", text.c_str());
     }
+#ifdef __ANDROID__
+    __android_log_print(ANDROID_LOG_ERROR, "falcon", "crash: %s", text.c_str());  // (printf goes nowhere in an app)
+#endif
     archive("-crash");  // (the log of the run that crashed is kept under its start time, marked)
     if (s.notify && !report.empty()) {
         try {
@@ -605,6 +608,10 @@ void signalHandler(int signal) {
 #else
 
 void signalHandler(int signal) {
+#ifdef __ANDROID__
+    // Before anything that can itself crash or be cut short by a second crashing thread.
+    __android_log_print(ANDROID_LOG_ERROR, "falcon", "crash: signal %d on thread %d", signal, static_cast<int>(gettid()));
+#endif
     if (state().crashing.exchange(true)) _exit(3);
     const char* name = signal == SIGABRT ? "abort() was called (a failed check, or the runtime gave up)" : signal == SIGSEGV ? "invalid memory access (segmentation fault)"
                        : signal == SIGBUS ? "bus error" : signal == SIGFPE ? "arithmetic error" : "illegal instruction";
@@ -644,6 +651,9 @@ void terminateHandler() {
             what = "uncaught C++ exception of a type that is not std::exception";
         }
     }
+#ifdef __ANDROID__
+    __android_log_print(ANDROID_LOG_ERROR, "falcon", "crash: %s", what.c_str());
+#endif
 #ifdef _WIN32
     finishCrash(what, "", stackHere(), "");
 #else
