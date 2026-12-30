@@ -264,6 +264,8 @@ public:
         pool_.waitIdle();
     }
     void reloadChunks() { remeshAll(); }  // F3 + A: every section is built again
+    // Main thread, between frames, after the resource packs changed: the block pictures and models, the sky and the weather, and every section.
+    void reloadResources();
     // The Leaves video option: true draws leaves see-through (Cutout), false solid (Opaque). Re-meshes the world on a change.
     void setCutoutLeaves(bool on);
     // Ground plants are drawn out to this many chunks only; 0: as far as everything else.
@@ -458,7 +460,8 @@ private:
     void requestLight(ChunkPos pos, bool force);
     void applyLight(LightResult&& result);
     void applyServerLight(ChunkPos pos, const ChunkLightPatch& patch);
-    void requestSectionMesh(const SectionKey& key, float priority);
+    void requestSectionMesh(const SectionKey& key, float priority, bool keep = false);  // keep: built even out of range
+    void loadPictures();  // the pictures of the sky, the clouds, the weather and the End, out of the packs in use
     void remeshAll();  // re-mesh every section on the GPU (after a change to smooth lighting or the leaves option)
     void acceptChunk(ChunkPos pos, std::shared_ptr<Chunk> chunk, std::shared_ptr<worldgen::LodChunkSummary> summary = nullptr);
     // Replace the real summary of a chunk (its light changed, or an edit changed its blocks) and hand it to the LODs.

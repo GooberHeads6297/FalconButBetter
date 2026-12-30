@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstring>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace falcon {
 using nlohmann::json;
@@ -19,7 +20,8 @@ public:
 
     void loadDefinition(const std::string& name, int depth) {
         if (depth > 8) throw std::runtime_error("font reference nesting is too deep at " + name);
-        const ResourceLocation loc("minecraft", "font/" + name + ".json");
+        const ResourceLocation id = ResourceLocation::parse(name);  // ("shogun:menu" is assets/shogun/font/menu.json)
+        const ResourceLocation loc(id.ns, "font/" + id.path + ".json");
         const auto text = resources_.readText(loc);
         if (!text) throw std::runtime_error("missing font definition " + loc.toString());
         const json def = json::parse(*text, nullptr, /*allow_exceptions=*/false);
@@ -31,7 +33,7 @@ public:
             if (!filterAllows(provider)) continue;
             const std::string type = provider.value("type", "");
             if (type == "reference") {
-                loadDefinition(ResourceLocation::parse(provider.at("id").get<std::string>()).path,
+                loadDefinition(provider.at("id").get<std::string>(),
                                depth + 1);
             } else if (type == "space") {
                 loadSpace(provider);
@@ -346,6 +348,28 @@ Font Font::fromData(FontData data) {
 
 Font Font::load(const ResourceManager& resources, const std::string& name) {
     return fromData(prepare(resources, name));
+}
+
+namespace {
+const ResourceManager* namedSource = nullptr;
+std::unordered_map<std::string, std::unique_ptr<Font>> namedFonts;  // by id; null for one that cannot be read
+}  // namespace
+
+void Font::setNamedSource(const ResourceManager* resources) {
+    namedSource = resources;
+    namedFonts.clear();
+}
+
+const Font* Font::named(const std::string& id) {
+    if (namedSource == nullptr || id.empty() || id == "default" || id == "minecraft:default") return nullptr;
+    const auto [it, added] = namedFonts.try_emplace(id);
+    if (added) {
+        try {
+            it->second = std::make_unique<Font>(load(*namedSource, id));
+        } catch (const std::exception&) {  // (no such font in the packs: the text is drawn with the default one)
+        }
+    }
+    return it->second.get();
 }
 
 int Font::width(std::string_view utf8, bool bold) const {

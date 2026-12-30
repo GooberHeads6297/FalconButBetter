@@ -125,7 +125,11 @@ inline int carriedLightLevel(const ItemStack& stack) {
 // and styles of its own spans, `alpha` in the top byte of every colour.
 inline int styledWidth(const GuiGraphics& g, const StyledText& text) {
     int width = 0;
-    for (const TextSpan& span : text) width += g.textWidth(span.text, span.bold);
+    for (const TextSpan& span : text) {
+        g.useFont(span.font);
+        width += g.textWidth(span.text, span.bold);
+    }
+    g.useFont({});
     return width;
 }
 
@@ -133,6 +137,7 @@ inline void drawStyled(GuiGraphics& g, const StyledText& text, float x, float y,
     for (const TextSpan& span : text) {
         const std::uint32_t argb = alpha | (span.hasColor ? span.rgb : defaultRgb);
         const float pen = span.italic ? 1.8f : 0.0f;
+        g.useFont(span.font);
         if (span.italic) {
             g.pushPose();
             g.pose().translate(x + pen, y);
@@ -149,6 +154,7 @@ inline void drawStyled(GuiGraphics& g, const StyledText& text, float x, float y,
         }
         x += static_cast<float>(width);
     }
+    g.useFont({});
 }
 
 }  // namespace session

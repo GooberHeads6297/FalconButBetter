@@ -198,6 +198,16 @@ private:
     Texture2D skin_;
 public:
     // The arm in a skin of the player's own (wide arms: the hand is drawn with the wide arm).
+    // After the resource packs changed: the models and pictures read so far are forgotten (the skin stays: it may be the player's own).
+    void reload() {
+        displayModels_.clear();
+        blockQuads_.clear();
+        entityModels_.clear();
+        entitySheets_.clear();
+        specialScans_.clear();
+        mapBackground_.reset();
+        mapBackgroundTried_ = false;
+    }
     void setSkin(const Image& skin) { skin_ = Texture2D(skin, FilterMode::Nearest); }
 private:
     ShaderProgram armShader_;

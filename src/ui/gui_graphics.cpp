@@ -184,7 +184,7 @@ void GuiGraphics::drawTextPass(std::string_view text, float x, float y, std::uin
                                bool bold) {
     float pen = x;
     for (const char32_t cp : decodeUtf8(text)) {
-        const Glyph& g = font_.glyph(cp);
+        const Glyph& g = activeFont().glyph(cp);
         if (g.texture != nullptr) {
             renderer_.quad(*g.texture, pen + g.x0, y + g.y0, pen + g.x1, y + g.y1, g.u0, g.v0,
                            g.u1, g.v1, argb);
@@ -348,7 +348,7 @@ void GuiGraphics::text(std::string_view text, float x, float y, std::uint32_t ar
     if (shadow) drawTextPass(text, x + 1.0f, y + 1.0f, shadowColor(argb), bold);
     drawTextPass(text, x, y, argb, bold);
     if (underline) {
-        const auto w = static_cast<float>(font_.width(text, bold));
+        const auto w = static_cast<float>(activeFont().width(text, bold));
         // The underline is a 1px bar on the line below the baseline.
         if (shadow) {
             renderer_.fill(x + 1.0f, y + 9.0f, x + 1.0f + w, y + 10.0f, shadowColor(argb));

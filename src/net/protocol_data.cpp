@@ -313,6 +313,7 @@ void flatten(const NbtTag& c, TextSpan style, StyledText& out, int depth) {
     flag("italic", style.italic);
     flag("underlined", style.underlined);
     flag("strikethrough", style.strikethrough);
+    if (const NbtTag* font = field(c, "font"); font != nullptr && font->type == NbtTag::Type::String) style.font = font->text;
     if (const NbtTag* text = field(c, "text"); text != nullptr && text->type == NbtTag::Type::String) {
         appendLegacy(text->text, style, out);
     } else if (const NbtTag* tr = field(c, "translate"); tr != nullptr && tr->type == NbtTag::Type::String) {
@@ -876,6 +877,12 @@ bool readComponentValueDepth(Reader& r, int type, const ComponentIds& ids, ItemS
     if (type == ids.enchantments) return readComponentKind(r, ComponentKind::Enchantments, ids, stack, depth);
     if (type == ids.glintOverride) {
         r.boolean();
+        return r.ok;
+    }
+    if (type == ids.itemModel) {
+        std::string name = r.string();
+        if (name.rfind("minecraft:", 0) == 0) name.erase(0, 10);
+        if (stack != nullptr) stack->itemModel = std::move(name);
         return r.ok;
     }
     if (type == ids.tooltipDisplay) return readComponentKind(r, ComponentKind::TooltipDisplay, ids, stack, depth);
