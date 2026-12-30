@@ -180,6 +180,7 @@ void GameSession::storageBlockReplaced(Block old, Block now, int x, int y, int z
             if (registry_->state(partner).block == registry_->state(old).block && registry_->get(partner, "type") != "single") setBlock(px, y, pz, registry_->with(partner, "type", "single"));
         }
     }
+    if (registry_ && storages_.find({x, y, z}) != nullptr) prepareLootStorage(*storages_.find({x, y, z}));  // (a chest broken unopened still spills its loot)
     const auto storage = storages_.take({x, y, z});
     // JukeboxBlockEntity.preRemoveSideEffects: the song stops with the box.
     if (storage && kind == StorageKind::Jukebox && !storage->items.item(0).isEmpty()) services_.sounds.stopWhere("music_disc." + storage->items.item(0).type().name.substr(11), "");
