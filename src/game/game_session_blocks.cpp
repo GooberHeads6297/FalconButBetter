@@ -1075,11 +1075,10 @@ void GameSession::interact(double dt, bool active) {
 
     if (attack && creative() && breakCooldown_ <= 0.0) {  // creative: every block goes at once, five ticks apart
         breakCooldown_ = kRepeatDelay;
-        if (target_->y > kMinY) {  // the floor of the world stays
-            if (remote_) remote_->sendDig(net::kActionStartDestroy, target_->x, target_->y, target_->z, target_->face);
-            breakBlockAt(target_->x, target_->y, target_->z, false);
-            target_ = raycastBlocks(renderer_.level(), eye, look, kReach);
-        }
+        // (the bedrock floor too: under it is the void)
+        if (remote_) remote_->sendDig(net::kActionStartDestroy, target_->x, target_->y, target_->z, target_->face);
+        breakBlockAt(target_->x, target_->y, target_->z, false);
+        target_ = raycastBlocks(renderer_.level(), eye, look, kReach);
     }
     if (attack && !creative()) target_ = raycastBlocks(renderer_.level(), eye, look, kReach);  // (a block that was dug is gone: aim past it)
     if (use && placeCooldown_ <= 0.0 && target_) {
