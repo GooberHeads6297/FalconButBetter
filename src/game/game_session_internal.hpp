@@ -62,6 +62,11 @@ inline unsigned workerCount() {
     if (forcedWorkers() != 0) return forcedWorkers();
     const unsigned cores = logicalCores();
     if (fps_test::useAllCores()) return std::clamp(cores, 3u, 32u);
+#ifdef __ANDROID__
+    // A phone's processors are not alike (four fast, four slow on the one measured): six workers took the fast ones from the frame thread. Three made
+    // flying smoother (99th percentile 29 ms to 20 ms) and each chunk cheaper, with the world arriving as before.
+    if (cores >= 4) return std::min(cores / 2 - 1, 4u);
+#endif
     const unsigned leave = cores >= 6 ? 2u : (cores >= 2 ? 1u : 0u);
     return std::clamp(cores - leave, 1u, kMostWorkers);
 }

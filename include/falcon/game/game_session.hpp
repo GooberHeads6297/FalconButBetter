@@ -228,9 +228,10 @@ public:
         frameStats_.record(frameMs, phases);
         if (benchmark_.running && benchmark_.elapsed > 0.0 && frameMs > 30.0) {
             ++benchmark_.slowFrames;
-            for (std::size_t i = 0; i < phases.size(); ++i) benchmark_.slowPhases[i] += phases[i];
+            for (std::size_t i = 0; i < phases.size(); ++i) benchmark_.slowPhases[i] += benchmark_.lastPhases[i];
             benchmark_.slowTotal += frameMs;
         }
+        benchmark_.lastPhases = phases;  // (frameMs is how long the frame before this one took)
     }
     [[nodiscard]] const FrameStats& frameStats() const { return frameStats_; }
     void resetFrameStats() { frameStats_.reset(); }
@@ -1362,6 +1363,7 @@ private:
         std::size_t slowFrames = 0;  // frames over 30 ms, and where their time went
         double slowTotal = 0.0;
         FramePhaseTimes slowPhases{};
+        FramePhaseTimes lastPhases{};
         std::size_t startRss = 0;
         std::size_t peakRss = 0;
         std::size_t endRss = 0;
