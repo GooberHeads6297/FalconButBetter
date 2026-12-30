@@ -7,6 +7,7 @@
 #include "../src/world/features_internal.hpp"
 #include "falcon/worldgen/lod_surface.hpp"
 #include "falcon/worldgen/structure_jigsaw.hpp"
+#include "falcon/worldgen/structure_mineshaft.hpp"
 #include "falcon/worldgen/structure_template.hpp"
 
 // The surface the levels of detail are drawn from (worldgen/lod_surface.hpp), against the chunks the generator really makes: the ground read from whole chunks is the
@@ -238,6 +239,89 @@ void testFluidPredicates(const GameData& gd, const falcon::BlockRegistry& regist
     CHECK(matches("minecraft:lava", "lava[level=0]"));
     CHECK(matches("minecraft:empty", "stone"));
     CHECK(!matches("minecraft:empty", "water"));
+}
+
+// A mineshaft corridor's support pillars are in world coordinates: fillColumnBetween receives a world y span from
+// fillPillarDownOrChainUp, not a piece-local one. A 26.4.1 corridor at y0 40 with rock at y 35 gets three logs under the
+// floor (36..38); a corridor at y0 100 with its roof at y 104 hangs a fence and three chains into the corridor. Both used
+// to be shifted up a second time by the piece's y0, leaving the logs and chains hanging in midair far above the corridor.
+void testMineshaftPillars(const falcon::BlockRegistry& registry) {
+    using falcon::Block;
+    using namespace falcon::worldgen;
+    struct TestTarget final : MineshaftTarget {
+        const falcon::BlockRegistry& registry;
+        Block stone, ironChain;
+        std::map<std::array<int, 3>, Block> cells;
+        TestTarget(const falcon::BlockRegistry& r, Block s, Block c) : registry(r), stone(s), ironChain(c) {}
+        [[nodiscard]] Block block(int x, int y, int z) const override {
+            const auto it = cells.find({x, y, z});
+            if (it != cells.end()) return it->second;
+            if (y <= 35 || y == 104) return stone;
+            return Block::Air;
+        }
+        [[nodiscard]] int oceanFloor(int, int) const override { return 250; }
+        [[nodiscard]] bool mineshaftBlocking(int, int, int) const override { return false; }
+        void set(int x, int y, int z, Block state) override { cells[{x, y, z}] = state; }
+    };
+    const Block stone = registry.find("stone").value_or(Block::Air);
+    const Block planks = registry.find("oak_planks").value_or(Block::Air);
+    const Block wood = registry.find("oak_log").value_or(Block::Air);
+    const Block fence = registry.find("oak_fence").value_or(Block::Air);
+    const Block chain = registry.find("iron_chain").value_or(Block::Air);
+    CHECK(stone != Block::Air && planks != Block::Air && wood != Block::Air && fence != Block::Air && chain != Block::Air);
+    if (planks == Block::Air || wood == Block::Air || fence == Block::Air || chain == Block::Air) return;
+
+    TestTarget target(registry, stone, chain);
+    const MineshaftBlocks blocks{planks, wood, fence};
+    const MineshaftBox chunk{-16, -63, -16, 32, 319, 32};
+    auto dice = [] {
+        MineshaftDice d;
+        d.nextInt = [](int bound) { return bound > 0 ? bound - 1 : 0; };
+        d.nextFloat = [] { return 1.0f; };
+        d.nextBoolean = [] { return false; };
+        return d;
+    }();
+
+    MineshaftPiece pillar;
+    pillar.kind = MineshaftPiece::Kind::Corridor;
+    pillar.orientation = 3;  // SOUTH: worldX = x0 + x, worldZ = z0 + z, worldY = y0 + y
+    pillar.direction = 3;
+    pillar.x0 = 0, pillar.y0 = 40, pillar.z0 = 0;
+    pillar.x1 = 2, pillar.y1 = 42, pillar.z1 = 4;
+    pillar.numSections = 1;
+    placeMineshaftPiece(pillar, MineshaftType::Normal, blocks, registry, chunk, target, dice);
+    CHECK(target.block(0, 39, 2) == planks);
+    CHECK(target.block(2, 39, 2) == planks);
+    int logs = 0;
+    for (int y = 36; y <= 38; ++y) {
+        if (target.block(0, y, 2) == wood) ++logs;
+        if (target.block(2, y, 2) == wood) ++logs;
+    }
+    CHECK(logs == 6);
+    CHECK(target.block(0, 76, 2) == Block::Air);
+    CHECK(target.block(2, 78, 2) == Block::Air);
+
+    MineshaftPiece hanging = pillar;
+    hanging.x0 = 10, hanging.x1 = 12;
+    hanging.y0 = 100, hanging.y1 = 102;
+    hanging.z0 = 0, hanging.z1 = 4;
+    hanging.numSections = 1;
+    placeMineshaftPiece(hanging, MineshaftType::Normal, blocks, registry, chunk, target, dice);
+    CHECK(target.block(10, 99, 2) == planks);
+    CHECK(target.block(12, 99, 2) == planks);
+    CHECK(target.block(10, 100, 2) == fence);
+    CHECK(target.block(10, 101, 2) == chain);
+    CHECK(target.block(10, 102, 2) == chain);
+    CHECK(target.block(10, 103, 2) == chain);
+    CHECK(target.block(10, 104, 2) == stone);
+    CHECK(target.block(10, 201, 2) == Block::Air);
+    CHECK(target.block(10, 203, 2) == Block::Air);
+    int misplaced = 0;
+    for (const auto& [pos, state] : target.cells) {
+        if ((state == wood || state == chain) && pos[1] > 110) ++misplaced;
+    }
+    CHECK(misplaced == 0);
+    std::printf("  mineshaft pillars: %d logs under the floor, chains hung at their world heights\n", logs);
 }
 
 // The carvers and the ores: caves cut into the rock and join across chunk borders, lava lies at the bottom of them, and the ores (the game's own ore placed
@@ -575,6 +659,7 @@ int main() {
                     std::printf("  generator created in %.0f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
                     testPrimitives(*gen, *registry);
                     testFluidPredicates(gd, *registry, *gen);
+                    testMineshaftPillars(*registry);
                     testJungleTrees(gd, *registry);
                     Truth truth;
                     if (!std::filesystem::exists(testDataPath("chunks_seed12345.bin"))) {
