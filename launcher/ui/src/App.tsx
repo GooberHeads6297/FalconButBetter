@@ -52,7 +52,7 @@ export default function App() {
   if (phase === 'home') {
     return (
       <div className="app">
-        <TitleBar />
+        <TitleBar controls={state.app.platform !== 'android'} />
         <div className="body">
           <Sidebar page={page} onPage={setPage} account={state.account} running={state.game.status === 'running'} shaders={state.app.platform !== 'android'} />
           <div className="content" ref={content}>
@@ -69,7 +69,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <TitleBar />
+      <TitleBar controls={state.app.platform !== 'android'} />
       {phase === 'setup' ? <Setup state={state} /> : <SignIn state={state} />}
     </div>
   );

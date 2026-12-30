@@ -115,6 +115,9 @@ if(ANDROID)
     # The app's launcher half: the same logic, behind the Java activity that shows the UI (android/).
     add_library(falcon_launcher SHARED "${CMAKE_SOURCE_DIR}/android/native/launcher_jni.cpp")
     target_link_libraries(falcon_launcher PRIVATE falcon_launcher_core)
+    # CI runs this on an emulator: can the launcher's own HTTPS reach the servers signing in needs?
+    add_executable(falcon_tls_probe EXCLUDE_FROM_ALL "${CMAKE_SOURCE_DIR}/android/native/tls_probe.cpp")
+    target_link_libraries(falcon_tls_probe PRIVATE falcon_launcher_core)
     return()
 endif()
 

@@ -19,6 +19,7 @@
 #include <csignal>
 #include <cstdint>
 #include <cstdlib>
+#include <cstdlib>
 #include <mutex>
 
 namespace falcon {
@@ -50,6 +51,10 @@ SSL_CTX* sharedContext() {
         for (const char* bundle : {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/pki/tls/cacert.pem", "/etc/ssl/cert.pem"}) {
             if (access(bundle, R_OK) == 0 && SSL_CTX_load_verify_locations(made, bundle, nullptr) == 1) break;
         }
+#ifdef __ANDROID__
+        // The app carries its own bundle and names it in SSL_CERT_FILE. It is loaded by name: the default paths above did not find it on a phone.
+        if (const char* bundle = std::getenv("SSL_CERT_FILE")) SSL_CTX_load_verify_locations(made, bundle, nullptr);
+#endif
         return made;
     }();
     return context;
@@ -146,7 +151,13 @@ bool TlsStream::connect(const std::string& host, int port, int connectTimeoutMs,
     }
     if (SSL_connect(impl_->ssl) != 1) {
         const long verify = SSL_get_verify_result(impl_->ssl);
-        error = verify != X509_V_OK ? "the certificate of " + host + " is not accepted (" + X509_verify_cert_error_string(verify) + "; check the PC's date and time)"
+#ifdef __ANDROID__
+        // (how many roots were read says whether the bundle or the server is at fault)
+        const std::string hint = "check the phone's date and time; " + std::to_string(sk_X509_OBJECT_num(X509_STORE_get0_objects(SSL_CTX_get_cert_store(context)))) + " root certificates loaded";
+#else
+        const std::string hint = "check the PC's date and time";
+#endif
+        error = verify != X509_V_OK ? "the certificate of " + host + " is not accepted (" + X509_verify_cert_error_string(verify) + "; " + hint + ")"
                                     : "the secure connection to " + host + " failed (" + sslProblem() + ")";
         close();
         return false;

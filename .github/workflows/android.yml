@@ -80,6 +80,10 @@ jobs:
       - name: Build
         run: cmake --build build --target falcon_client falcon_launcher -j 4 -- -k 0
 
+      - name: Build the HTTPS check
+        if: matrix.abi == 'x86_64'
+        run: cmake --build build --target falcon_tls_probe -j 4
+
       - name: Package the APK
         run: |
           version=$(sed -n 's/^ *VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt | head -1)
@@ -107,6 +111,11 @@ jobs:
           adb="$ANDROID_HOME/platform-tools/adb"
           timeout 420 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
             || { tail -40 emulator/emulator.log; echo "the emulator did not start"; exit 1; }
+          # The launcher's HTTPS, with the bundle the app carries, against the servers signing in and downloading go to.
+          "$adb" push "$(find build -name falcon_tls_probe -type f | head -1)" /data/local/tmp/probe
+          "$adb" push certs/cacert.pem /data/local/tmp/cacert.pem
+          "$adb" shell "chmod 755 /data/local/tmp/probe && SSL_CERT_FILE=/data/local/tmp/cacert.pem /data/local/tmp/probe" | tee emulator/https.txt
+          grep -q "all reached" emulator/https.txt
           "$adb" install Falcon-*.apk
           "$adb" shell settings put secure immersive_mode_confirmations confirmed
           "$adb" shell am start -W -n xyz.literaluu.falcon/.LauncherActivity
