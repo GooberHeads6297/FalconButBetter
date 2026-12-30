@@ -84,8 +84,17 @@ jobs:
         if: matrix.abi == 'x86_64'
         run: cmake --build build --target falcon_tls_probe -j 4
 
+      # Signed with the repository's own key, so that a phone installs one build over the last and keeps the player's files. Without the secret (a fork) the
+      # script makes a key for the one build.
       - name: Package the APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export ANDROID_KEYSTORE="$RUNNER_TEMP/key.p12"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE"
+          fi
           version=$(sed -n 's/^ *VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt | head -1)
           bash android/build_apk.sh build ui-dist/index.html "Falcon-$version-$ANDROID_ABI.apk" "$version" "$GITHUB_RUN_NUMBER"
 
