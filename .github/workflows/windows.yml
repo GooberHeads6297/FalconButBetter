@@ -1,0 +1,60 @@
+# The 64-bit Windows client and launcher, the one most players run, and the unit tests.
+# Built with WinLibs' x86_64 MinGW on msvcrt, the compiler the releases are built with.
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['website/**', 'docs/**', '**.md', '.github/workflows/discord.yml']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      TOOLCHAIN: https://github.com/brechtsanders/winlibs_mingw/releases/download/14.2.0posix-19.1.1-12.0.0-msvcrt-r2/winlibs-x86_64-posix-seh-gcc-14.2.0-mingw-w64msvcrt-12.0.0-r2.zip
+      TOOLCHAIN_SHA256: 9ad9d80bc744b7d78d37e26ea680d09f1308b137b0c96c366c63af2e5c225e1e
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: MinGW
+        shell: pwsh
+        run: |
+          curl.exe -sSfL -o "$env:RUNNER_TEMP\mingw.zip" $env:TOOLCHAIN
+          $hash = (Get-FileHash "$env:RUNNER_TEMP\mingw.zip" -Algorithm SHA256).Hash
+          if ($hash -ne $env:TOOLCHAIN_SHA256) { throw "toolchain checksum mismatch: $hash" }
+          7z x "$env:RUNNER_TEMP\mingw.zip" "-o$env:RUNNER_TEMP\tc" | Out-Null
+          "$env:RUNNER_TEMP\tc\mingw64\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          & "$env:ProgramFiles\CMake\bin\cmake.exe" --preset release -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+
+      - name: Build the client and the launcher
+        shell: pwsh
+        run: |
+          & "$env:ProgramFiles\CMake\bin\cmake.exe" --build --preset release -j 4 -- -k 0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:ProgramFiles\CMake\bin\cmake.exe" --build --preset launcher -j 4 -- -k 0
+
+      - name: Test
+        shell: pwsh
+        run: |
+          & "$env:ProgramFiles\CMake\bin\cmake.exe" --build --preset check -j 4
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: falcon-win64
+          path: |
+            dist/Falcon.exe
+            dist-launcher/FalconLauncher.exe
