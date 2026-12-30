@@ -737,6 +737,97 @@ void testJungleTrees(const GameData& gd, const falcon::BlockRegistry& registry) 
     CHECK(bestVines > 0);  // (a jungle tree that has none is fine; a whole jungle chunk of them is the bug)
 }
 
+// Dappled Forest (26.4's poplar biome): a single-biome world of the game's own generator grows the poplars -- tall
+// rhombus crowns with a cross of sideways logs in the wide bottom row, side branches, leaf litter under them and
+// shelf mushrooms on the trunks -- and nothing else, so the biome's own feature list is what is checked.
+void testDappledForestTrees(const GameData& gd, const falcon::BlockRegistry& registry) {
+    GeneratorOptions options;
+    options.singleBiome = "minecraft:dappled_forest";
+    std::string error;
+    const std::shared_ptr<const OverworldGenerator> gen = OverworldGenerator::create(gd.root, registry, 2026, error, options);
+    CHECK(gen != nullptr);
+    if (!gen) return;
+    const falcon::Decorator decorator(*gen, registry, 2026);
+    long poplarLogs = 0, poplarLeaves = 0, leafLitter = 0, shelfMushrooms = 0, trees = 0, branched = 0, crossed = 0;
+    long shelfMushroomsChecked = 0;
+    std::map<std::string, long> leafNames;
+    for (int cz = 0; cz < 2; ++cz) {
+        for (int cx = 0; cx < 2; ++cx) {
+            falcon::worldgen::ChunkExtras extras;
+            auto chunk = gen->generate(cx, cz, extras);
+            decorator.decorate(*chunk, cx, cz, extras);
+            const auto nameAt = [&](int x, int y, int z) -> const std::string& { return registry.type(chunk->at(x, y, z)).name; };
+            for (int y = falcon::kMinY; y < falcon::kMaxY; ++y) {
+                for (int z = 0; z < 16; ++z) {
+                    for (int x = 0; x < 16; ++x) {
+                        const falcon::Block block = chunk->at(x, y, z);
+                        const std::string& name = registry.type(block).name;
+                        if (name == "poplar_log") ++poplarLogs;
+                        else if (name == "shelf_mushroom") {
+                            ++shelfMushrooms;
+                            // ShelfMushroomDecorator: age 0/1 and the facing is the step from its log to it.
+                            const std::string age(registry.get(block, "age"));
+                            const std::string facing(registry.get(block, "facing"));
+                            int fx = 0, fz = 0;
+                            if (facing == "north") fz = -1;
+                            else if (facing == "east") fx = 1;
+                            else if (facing == "south") fz = 1;
+                            else if (facing == "west") fx = -1;
+                            const int lx = x - fx, lz = z - fz;
+                            const bool attached = (fx != 0 || fz != 0) && lx >= 0 && lx < 16 && lz >= 0 && lz < 16 &&
+                                                  registry.type(chunk->at(lx, y, lz)).name == "poplar_log";
+                            if ((age == "0" || age == "1") && attached) ++shelfMushroomsChecked;
+                        } else if (name == "leaf_litter") ++leafLitter;
+                        else if (name.find("poplar_leaves") != std::string::npos) {
+                            ++poplarLeaves;
+                            ++leafNames[name];
+                        }
+                    }
+                }
+            }
+            for (int z = 0; z < 16; ++z) {
+                for (int x = 0; x < 16; ++x) {
+                    for (int y = falcon::kMinY + 1; y + 1 < falcon::kMaxY; ++y) {
+                        const falcon::Block block = chunk->at(x, y, z);
+                        if (registry.type(block).name != "poplar_log" || registry.get(block, "axis") != "y") continue;
+                        const falcon::Block below = chunk->at(x, y - 1, z);
+                        if (registry.type(below).name == "poplar_log" && registry.get(below, "axis") == "y") continue;
+                        ++trees;
+                        bool branch = false, cross = false;
+                        for (int wy = y; wy < y + 24 && wy < falcon::kMaxY; ++wy) {
+                            for (int dz = -9; dz <= 9; ++dz) {
+                                for (int dx = -9; dx <= 9; ++dx) {
+                                    const int px = x + dx, pz = z + dz;
+                                    if (px < 0 || px >= 16 || pz < 0 || pz >= 16) continue;
+                                    const falcon::Block b = chunk->at(px, wy, pz);
+                                    if (registry.type(b).name != "poplar_log") continue;
+                                    if (registry.get(b, "axis") == "y") continue;
+                                    const int dist = std::abs(dx) + std::abs(dz);
+                                    if (dist == 1 && wy < y + 7) branch = true;
+                                    if (dist >= 2) cross = true;
+                                }
+                            }
+                        }
+                        if (branch) ++branched;
+                        if (cross) ++crossed;
+                    }
+                }
+            }
+        }
+    }
+    std::printf("  dappled forest (4 chunks): %ld poplar trees, %ld poplar logs, %ld poplar leaves, %ld leaf litter, %ld shelf mushrooms (%ld valid age/facing on a poplar log); %ld branched, %ld with crown cross logs\n",
+                trees, poplarLogs, poplarLeaves, leafLitter, shelfMushrooms, shelfMushroomsChecked, branched, crossed);
+    for (const auto& [n, c] : leafNames) std::printf("    leaves %-28s %6ld\n", n.c_str(), c);
+    CHECK(trees > 0);
+    CHECK(poplarLeaves > 4 * poplarLogs);  // a poplar is a crown of leaves, not a bare stick
+    CHECK(leafNames.size() == 3);          // red, orange and yellow poplars all grow in the biome
+    CHECK(leafLitter > 0);
+    CHECK(shelfMushrooms > 0);
+    CHECK(shelfMushroomsChecked == shelfMushrooms);
+    CHECK(branched > 0);
+    CHECK(crossed > 0);
+}
+
 void performanceReport(const GameData& gd, const falcon::BlockRegistry& registry) {
     const std::size_t before = falcon::processWorkingSetBytes();
     std::string error;
@@ -898,6 +989,7 @@ int main() {
                     testStructurePendingLoot(gd, *registry);
                     testJungleTrees(gd, *registry);
                     testVoidStartPlatform(gd, *registry, *gen);
+                    testDappledForestTrees(gd, *registry);
                     Truth truth;
                     if (!std::filesystem::exists(testDataPath("chunks_seed12345.bin"))) {
                         // (The 40 real chunks are block data the game itself made, so the repository does not carry them: this check
