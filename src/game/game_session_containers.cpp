@@ -535,6 +535,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
         case StorageKind::BlastFurnace:
         case StorageKind::Smoker: {
             const RemoteMenuKind menuKind = kind == StorageKind::Furnace ? RemoteMenuKind::Furnace : kind == StorageKind::BlastFurnace ? RemoteMenuKind::BlastFurnace : RemoteMenuKind::Smoker;
+            addStat(kind == StorageKind::Furnace ? "custom/interact_with_furnace" : kind == StorageKind::BlastFurnace ? "custom/interact_with_blast_furnace" : "custom/interact_with_smoker");
             openLocalMenu(menuKind, 0, &containerStorage(pos, kind).items, false, text(kind == StorageKind::Furnace ? "container.furnace" : kind == StorageKind::BlastFurnace ? "container.blast_furnace" : "container.smoker"),
                           kind, &pos);
             return true;
