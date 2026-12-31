@@ -244,7 +244,7 @@ Block blockStateForPlacement(const PlacementContext& context) {
         }
         return state;
     }
-    if (name == "end_rod" || name == "lightning_rod") {
+    if (name == "end_rod" || endsWith(name, "lightning_rod")) {
         set("facing", kFaceName[clicked]);
         return state;
     }

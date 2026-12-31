@@ -19,7 +19,7 @@ constexpr double kHalfTurn = 3.14159265358979323846;
 enum Ambient : std::uint8_t {
     kUnknown, kNone, kTorch, kSoulTorch, kCopperTorch, kWallTorch, kSoulWallTorch, kCopperWallTorch, kRedstoneTorch, kRedstoneWallTorch, kFurnace, kBlastFurnace, kSmoker,
     kCampfire, kSoulCampfire, kCandle, kCandleCake, kPortal, kFire, kEndRod, kCryingObsidian, kMycelium, kLeaves, kCherryLeaves, kPaleLeaves, kAzaleaLeaves,
-    kBrewingStand, kEnchantingTable, kLava, kRedstoneWire, kWater, kSporeBlossom, kFireflyBush, kRedstoneOre, kRepeater, kBeehive, kWetSponge, kEnderChest, kBubbleUp, kRespawnAnchor,
+    kBrewingStand, kEnchantingTable, kLava, kRedstoneWire, kWater, kSporeBlossom, kFireflyBush, kRedstoneOre, kRepeater, kBeehive, kWetSponge, kEnderChest, kBubbleUp, kRespawnAnchor, kLightningRod,
     kWitherRose, kLever, kSand, kDeadBush, kDryGrass, kCreakingHeart, kEyeblossom, kHangingMoss, kDriedGhast,
 };
 
@@ -62,6 +62,7 @@ Ambient ambientOf(const std::string& n) {
     if (n == "bubble_column") return kBubbleUp;
     if (n == "ender_chest") return kEnderChest;
     if (n == "respawn_anchor") return kRespawnAnchor;
+    if (n.ends_with("lightning_rod")) return kLightningRod;
     if (n == "wither_rose") return kWitherRose;
     if (n == "lever") return kLever;
     if (n == "sand" || n == "red_sand") return kSand;
@@ -383,6 +384,10 @@ void GameSession::animateBlock(std::uint8_t kind, Block block, int x, int y, int
                 put("portal", x + 0.5 + 0.25 * sx, y + r(), z + 0.5 + 0.25 * sz, r() * sx, (r() - 0.5) * 0.125, r() * sz);
             }
             break;
+        case kLightningRod:  // LightningRodBlock.animateTick: a rod on top of its column crackles now and then in a thunderstorm
+            if (!weather_.thundering || static_cast<int>(gameTime_ % 200) > randomInt(200) || weatherTopAt(x, z) != y) break;
+            rodSparks(x, y, z, 1 + randomInt(2));
+            break;
         case kRespawnAnchor:  // RespawnAnchorBlock.animateTick: a charged anchor gives off tears of light
             if (registry_->get(block, "charges") == "0") break;
             if (randomInt(100) == 0) say("block.respawn_anchor.ambient", 1.0f, 1.0f);
@@ -683,6 +688,22 @@ void GameSession::breakItem(const ItemType& item) {
     playWorldSound("entity.item.break", SoundSource::Players, 0.8f, 0.8f + 0.4f * randomFloat());
 }
 
+// ParticleUtils.spawnParticlesAlongAxis: within half a block along the rod and an eighth across it, moving along the rod.
+void GameSession::rodSparks(int x, int y, int z, int count) {
+    const std::string_view facing = registry_->get(renderer_.level().block(x, y, z), "facing");
+    const int axis = facing == "east" || facing == "west" ? 0 : facing == "north" || facing == "south" ? 2 : 1;
+    const std::array<int, 3> pos{x, y, z};
+    for (int i = 0; i < count; ++i) {
+        std::array<double, 3> at{}, speed{};
+        for (int a = 0; a < 3; ++a) {
+            const double spread = a == axis ? 1.0 : 0.25;
+            at[static_cast<std::size_t>(a)] = pos[static_cast<std::size_t>(a)] + 0.5 + (randomFloat() - 0.5) * spread;
+            speed[static_cast<std::size_t>(a)] = a == axis ? randomFloat() * 2.0 - 1.0 : 0.0;
+        }
+        particles_.spawnNamed("electric_spark", at[0], at[1], at[2], speed[0], speed[1], speed[2]);
+    }
+}
+
 void GameSession::levelEventParticles(int type, int x, int y, int z, int data) {
     const auto puffs = [&](const char* name, int count, double ox, double oy, double oz, double wide, double tall) {
         for (int i = 0; i < count; ++i) {
@@ -710,7 +731,10 @@ void GameSession::levelEventParticles(int type, int x, int y, int z, int data) {
                 particles_.spawnNamed("flame", sx, sy, sz, 0.0, 0.0, 0.0);
             }
             break;
-        case 3002: sparkleFaces("electric_spark", x, y, z); break;
+        case 3002:  // a struck lightning rod (sparks along it), or copper a bolt cleaned (over its faces)
+            if (registry_->type(renderer_.level().block(x, y, z)).name.ends_with("lightning_rod")) rodSparks(x, y, z, 10 + randomInt(10));
+            else sparkleFaces("electric_spark", x, y, z);
+            break;
         case 3003: sparkleFaces("wax_on", x, y, z); break;
         case 3004: sparkleFaces("wax_off", x, y, z); break;
         case 3005: sparkleFaces("scrape", x, y, z); break;

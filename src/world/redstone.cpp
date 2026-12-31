@@ -276,7 +276,7 @@ Redstone::Redstone(const Level& level, Host host, std::uint32_t seed, std::share
         else if (n == "sculk_sensor") k = kSculkSensor;
         else if (n == "calibrated_sculk_sensor") k = kCalibratedSculkSensor;
         else if (n == "jukebox") k = kJukebox;
-        else if (n == "lightning_rod") k = kLightningRod;
+        else if (endsWith(n, "lightning_rod")) k = kLightningRod;  // (every weathering stage, waxed or not)
         else if (n == "trapped_chest") k = kTrappedChest;
         else if (n == "hopper") k = kHopper;
         else if (n == "bell") k = kBell;

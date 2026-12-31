@@ -137,6 +137,7 @@ void GameSession::strikeLightning(int x, int y, int z) {
         redstone_->lightningStrike(x, y, z);
         redstone_->vibrate(x, y, z, vibration::lightningStrike);
     }
+    if (registry_->type(renderer_.level().block(x, y, z)).name.ends_with("lightning_rod")) levelEventParticles(3002, x, y, z, 0);
     if (physics_) physics_->lightningCleansCopper(x, y, z);
     // The fire: the block the bolt hit and a third of the eight round it, where the ground can hold a flame.
     if (physics_ && difficulty_ >= 2 && gameRuleValue("fire_spread_radius_around_player") != "0") {  // (LightningBolt: fire on normal and hard only)

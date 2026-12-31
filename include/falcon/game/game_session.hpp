@@ -1331,6 +1331,7 @@ private:
     // The y of the highest block of a column that is not air (kMinY - 1 for a column of nothing, or one that is not loaded): where a bolt comes
     // down, and the ground a strike sets fire to.
     [[nodiscard]] int weatherTopAt(int x, int z) const;
+    void rodSparks(int x, int y, int z, int count);
     void pumpRemote();
     // What is sent to the server each tick. A rider (`riding`) sends how it looks round and nothing of its position; one who steers a boat also sends the boat's place.
     void sendRemoteTick(const PlayerInput& input, bool riding = false, const BoatBody* steered = nullptr);
