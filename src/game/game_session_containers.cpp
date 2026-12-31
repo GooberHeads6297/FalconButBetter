@@ -524,6 +524,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
             openLocalMenu(RemoteMenuKind::Shulker, 3, &containerStorage(pos, kind).items, false, text("block.minecraft." + name), kind, &pos);
             return true;
         case StorageKind::Hopper:
+            addStat("custom/inspect_hopper");
             openLocalMenu(RemoteMenuKind::Hopper, 0, &containerStorage(pos, kind).items, false, text("container.hopper"), kind, &pos);
             return true;
         case StorageKind::Dispenser:
