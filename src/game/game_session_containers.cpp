@@ -441,6 +441,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
     }
     // The work stations (game_session_stations.cpp): each opens the game's own window for it.
     if (name == "stonecutter") {  // StonecutterBlock.useWithoutItem
+        addStat("custom/interact_with_stonecutter");
         if (!openStonecutter(x, y, z)) addChatMessage("\xC2\xA7" "7The game's recipe files are missing: this stonecutter has nothing to cut.");
         return true;
     }
