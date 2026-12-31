@@ -841,6 +841,10 @@ bool isChest(const std::string& name) { return name == "chest" || name == "trapp
 // halves as models with elements (template_bed_head / template_bed_foot), so they are drawn like any model block.
 bool isBed(const std::string& name) { return name.ends_with("_bed"); }
 
+// Signs (standing, wall, hanging, attached) are ENTITYBLOCK_ANIMATED too, and their blockstates have the board and chain
+// models with elements (template_sign_rot_N, template_hanging_sign_rot_N). Their text is not drawn yet.
+bool isSign(const std::string& name) { return name.ends_with("_sign"); }
+
 }  // namespace
 
 // The data has no geometry for a chest: the game draws it with ChestRenderer. The closed chest is made here from the same
@@ -1031,7 +1035,7 @@ const StateRender* BlockModels::bake(Block block) const {
         out->particleLayer = out->fluidStill;
         out->type = out->isLava ? RenderType::Opaque : RenderType::Translucent;
         out->tintSource = static_cast<std::uint8_t>(out->isLava ? TintSource::None : TintSource::Water);
-    } else if (!info.has(kStateHasModel) && type.name != "end_portal" && !isChest(type.name) && !isBed(type.name)) {
+    } else if (!info.has(kStateHasModel) && type.name != "end_portal" && !isChest(type.name) && !isBed(type.name) && !isSign(type.name)) {
         out->kind = RenderKind::Nothing;
     } else if (info.has(kStateAir)) {
         out->kind = RenderKind::Nothing;
