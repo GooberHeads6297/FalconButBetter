@@ -134,7 +134,10 @@ struct Element {
     std::vector<ElementPart> parts;
     bool rigid = true;
     int weight = 1;
-    [[nodiscard]] bool hasParts() const { return !parts.empty(); }
+    // A FeaturePoolElement: no template, a 1 x 1 x 1 piece with one connector of its own. It is a piece like any other (it
+    // takes its place and its rotations are drawn), so leaving it out moves every draw after it.
+    std::string feature;
+    [[nodiscard]] bool hasParts() const { return !parts.empty() || !feature.empty(); }
 };
 
 struct Pool {
@@ -220,6 +223,12 @@ private:
 
 Box Assembler::elementBox(const Element& element, int x, int y, int z, int rotation) const {
     Box box;
+    if (!element.feature.empty()) {
+        box.x0 = box.x1 = x;
+        box.y0 = box.y1 = y;
+        box.z0 = box.z1 = z;
+        return box;
+    }
     for (const ElementPart& part : element.parts) {
         const Box one = part.templ ? templateBox(*part.templ, x, y, z, rotation) : Box{};
         if (!one.valid()) continue;
@@ -272,7 +281,8 @@ const Pool& Assembler::pool(const std::string& name) {
         element.rigid = one.value("projection", std::string("rigid")) != "terrain_matching";
         if (!empty) {
             ElementPart part = makePart(one);
-            if (!part.templ) return;
+            // (A pool may name a template the game does not ship: ancient_city/walls/intact_horizontal_wall_stairs_5. The game
+            //  keeps it as a choice with no blocks and no connectors, so it still counts in every shuffle of the pool.)
             element.parts.push_back(std::move(part));
         }
         const int index = static_cast<int>(loaded.elements.size());
@@ -300,9 +310,14 @@ const Pool& Assembler::pool(const std::string& name) {
             loaded.elements.push_back(std::move(element));
             for (int i = 0; i < weight; ++i) loaded.flat.push_back(index);
         } else if (type == "feature_pool_element") {
-            // (a feature and no template: it places no blocks here, and it is not the empty element either -- the list
-            // treats it as a candidate with nothing in it)
-            addElement(elementJson, weight, true);
+            Element element;
+            element.weight = weight;
+            element.rigid = elementJson.value("projection", std::string("rigid")) != "terrain_matching";
+            element.feature = elementJson.value("feature", std::string{});
+            if (element.feature.empty()) continue;
+            const int index = static_cast<int>(loaded.elements.size());
+            loaded.elements.push_back(std::move(element));
+            for (int i = 0; i < weight; ++i) loaded.flat.push_back(index);
         } else if (type == "single_pool_element" || type == "legacy_single_pool_element") {
             addElement(elementJson, weight, false);
         }
@@ -370,6 +385,9 @@ const std::vector<Assembler::RawJig>& Assembler::rawJigs(const StructureTemplate
         }
         list.push_back(std::move(jig));
     }
+    // StructureTemplate.buildInfoList: a loaded template's blocks with a tag are sorted by y, then x, then z, whatever order
+    // the file has them in; the shuffle of the connectors starts from that order.
+    std::stable_sort(list.begin(), list.end(), [](const RawJig& a, const RawJig& b) { return a.y != b.y ? a.y < b.y : a.x != b.x ? a.x < b.x : a.z < b.z; });
     return jigCache_.emplace(&templ, std::move(list)).first->second;
 }
 
@@ -399,7 +417,21 @@ std::vector<Jig> Assembler::jigsawsOf(const StructureTemplate& templ, int px, in
 
 std::vector<Jig> Assembler::shuffledJigsaws(const Element& element, int px, int py, int pz, int rotation) {
     std::vector<Jig> list;
-    if (element.hasParts() && element.parts.front().templ) list = jigsawsOf(*element.parts.front().templ, px, py, pz, rotation);
+    if (!element.parts.empty() && element.parts.front().templ) list = jigsawsOf(*element.parts.front().templ, px, py, pz, rotation);
+    if (!element.feature.empty()) {
+        // FeaturePoolElement.getShuffledJigsawBlocks: facing down, whatever the rotation, to hang on a "bottom" connector.
+        Jig jig;
+        jig.x = px;
+        jig.y = py;
+        jig.z = pz;
+        jig.front = directionOfName("down");
+        jig.top = directionOfName("south");
+        jig.name = "minecraft:bottom";
+        jig.hasName = true;
+        jig.target = jig.pool = "minecraft:empty";
+        jig.rollable = true;
+        list.push_back(std::move(jig));
+    }
     shuffle(list, random_);
     // sortBySelectionPriority: stable, highest first.
     std::stable_sort(list.begin(), list.end(), [](const Jig& a, const Jig& b) { return a.selectionPriority > b.selectionPriority; });
