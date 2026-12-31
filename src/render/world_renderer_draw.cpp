@@ -124,6 +124,8 @@ void WorldRenderer::render(const Camera& camera, int framebufferWidth, int frame
         gl::Uniform4f(skyGlow_, skyState_.glow[0], skyState_.glow[1], skyState_.glow[2], skyState_.glow[3]);
         gl::Uniform1f(skyMoon_, skyState_.moonPhase);
     }
+    const bool voidBelow = !underwater_ && camera.y < 63.0 && (skyState_.sunDir[0] != 0.0f || skyState_.sunDir[1] != 0.0f);  // (only where there is a day)
+    gl::Uniform1f(skyVoid_, voidBelow ? 1.0f : 0.0f);
     // (stars below nothing marks the End: the shader draws the game's sky picture, which stands where the sun and moon's does elsewhere)
     if (skyState_.endSky && !underwater_ && endSky_.id() != 0) {
         gl::Uniform1f(skyStars_, -1.0f);
@@ -1312,7 +1314,7 @@ void WorldRenderer::drawSelection(const Camera& camera, int framebufferWidth, in
                 const float pushed = p > center[a] + 1.0e-4f ? p + e : p < center[a] - 1.0e-4f ? p - e : p;
                 lines.push_back(static_cast<float>(origin[a] + static_cast<double>(pushed)));
             }
-            for (const float c : {0.0f, 0.0f, 0.0f, 0.6f}) lines.push_back(c);  // (the outline is black, a little see-through)
+            for (const float c : {0.0f, 0.0f, 0.0f, 0.4f}) lines.push_back(c);  // (the outline is black at the game's alpha of 102)
         }
     }
     gl::Enable(gl::DEPTH_TEST);

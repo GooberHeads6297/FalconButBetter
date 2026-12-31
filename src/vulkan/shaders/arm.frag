@@ -16,7 +16,7 @@ void main() {
     vec4 c = texture(uSkin, vUv);
     if (c.a < 0.1) discard;
     frag = vec4(c.rgb * vShade * u.uLight, 1.0);
-    float fog = max(clamp((vDist - u.uFogRange.x) / (u.uFogRange.y - u.uFogRange.x), 0.0, 1.0),
+    float fog = max(clamp((vDist - u.uFogRange.x) / max(u.uFogRange.y - u.uFogRange.x, 1.0e-4), 0.0, 1.0),
                     clamp((vDist - u.uEnvFog.x) / (u.uEnvFog.y - u.uEnvFog.x), 0.0, 1.0));
     frag = vec4(mix(frag.rgb, u.uFogColor, fog), frag.a);
 }

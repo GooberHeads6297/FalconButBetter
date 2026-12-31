@@ -257,7 +257,32 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
         const float vision = waterVision(waterVisionTicks_, true);
         renderer_.setUnderwater(true, underwaterFogColor(fog.color, vision), kWaterFogStart, underwaterFogEnd(fog.endFactor, vision));
     } else {
-        renderer_.setUnderwater(false);
+        // LavaFogEnvironment and PowderedSnowFogEnvironment: with the eyes inside, nothing but their own fog, a block or two deep.
+        const int ex = static_cast<int>(std::floor(cam.x)), ey = static_cast<int>(std::floor(cam.y)), ez = static_cast<int>(std::floor(cam.z));
+        std::string_view inside;
+        if (ready_) {
+            const Block at = renderer_.level().block(ex, ey, ez);
+            inside = registry_->type(at).name;
+            if (inside == "lava" && registry_->type(renderer_.level().block(ex, ey + 1, ez)).name != "lava") {
+                const int level = registry_->state(at).fluidLevel;
+                if (cam.y - ey > (level >= 8 ? 1.0 : (8 - level) / 9.0)) inside = {};  // (above its surface)
+            }
+        }
+        if (inside == "lava" || inside == "powder_snow") {
+            const bool lava = inside == "lava";
+            const std::array<float, 3> color = lava ? std::array<float, 3>{0.6f, 0.098f, 0.0f} : std::array<float, 3>{0.624f, 0.733f, 0.784f};
+            float start = lava ? 0.25f : 0.0f, end = lava ? 1.0f : 2.0f;
+            if (info_.gameType == 3) {
+                start = -8.0f;
+                end = static_cast<float>(renderDistance()) * 8.0f;
+            } else if (lava && hasEffect("fire_resistance")) {
+                start = 0.0f;
+                end = 5.0f;
+            }
+            renderer_.setUnderwater(true, color, start, end);
+        } else {
+            renderer_.setUnderwater(false);
+        }
     }
     // The sky of the time of day (a tick and the part of it that has passed, while the clock runs), with the weather over it: a storm dims it
     // and a bolt turns it white for the ticks of its flash.
@@ -270,9 +295,9 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
     if (hasEffect("blindness")) {
         fogStart = 1.0f;
         fogEnd = 5.0f;
-    } else if (hasEffect("darkness")) {
-        fogStart = 2.0f;
-        fogEnd = 8.0f;
+    } else if (hasEffect("darkness")) {  // DarknessFogEnvironment: out to 15 blocks, from three quarters of that
+        fogStart = 15.0f * 0.75f;
+        fogEnd = 15.0f;
     }
     renderer_.setEnvironmentFog(fogStart, fogEnd);
     renderer_.setSky(skyNow);
@@ -789,7 +814,7 @@ void GameSession::renderHud(GuiGraphics& g, int guiWidth, int guiHeight, bool ch
 
     if (sleeping_) {  // the sleep fade: in over the first second, held, out over the last
         const float t = static_cast<float>(sleepTicks_) / 20.0f;
-        const float fade = t < 1.0f ? t : (t < 2.0f ? 1.0f : std::max(0.0f, 3.0f - t));
+        const float fade = t < 1.0f ? t : (t < 4.0f ? 1.0f : std::max(0.0f, 5.0f - t));
         const auto alpha = static_cast<std::uint32_t>(std::lround(std::clamp(fade, 0.0f, 1.0f) * 255.0f));
         if (alpha > 0) g.fill(0, 0, guiWidth, guiHeight, alpha << 24);
     }
@@ -855,7 +880,7 @@ void GameSession::drawFireOverlay(GuiGraphics& g, int guiWidth, int guiHeight) {
     if (fire.width() <= 0 || fire.height() < fire.width()) return;
     const int frames = fire.height() / fire.width();
     const int frame = static_cast<int>(static_cast<long long>(playerAgeTicks_ + partialTick_)) % frames;
-    const double tanHalf = std::tan(static_cast<double>(services_.options.fov) * 0.5 * 3.14159265358979 / 180.0);
+    const double tanHalf = std::tan(static_cast<double>(services_.options.fov) * fovModifier_ * 0.5 * 3.14159265358979 / 180.0);
     const double aspect = static_cast<double>(guiWidth) / static_cast<double>(guiHeight);
     for (int i = 0; i < 2; ++i) {
         const double side = i * 2 - 1, angle = side * 10.0 * 3.14159265358979 / 180.0;

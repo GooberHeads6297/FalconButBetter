@@ -12,6 +12,7 @@ layout(std140, set = 0, binding = 0) uniform Block {
     float uStars;
     vec4 uGlow;
     float uMoon;
+    float uVoid;
 } u;
 layout(set = 1, binding = 0) uniform sampler2D uCelestial;
 layout(location = 0) in vec2 vNdc;
@@ -27,6 +28,10 @@ void main() {
         vec3 a = abs(d);
         vec2 uv = a.x > a.y && a.x > a.z ? d.zy / a.x : (a.y > a.z ? d.xz / a.y : d.xy / a.z);
         frag = vec4(textureLod(uCelestial, fract((uv * 0.5 + 0.5) * 16.0), 0.0).rgb * (40.0 / 255.0), 1.0);
+        return;
+    }
+    if (u.uVoid > 0.5 && d.y < 0.0) {  // SkyRenderer.renderDarkDisc
+        frag = vec4(u.uHorizon * (1.0 - clamp(-d.y * 16.0, 0.0, 1.0)), 1.0);
         return;
     }
     float t = clamp(d.y, 0.0, 1.0);
@@ -56,7 +61,7 @@ void main() {
         // The sun and the moon are the game's own pictures on squares in the sky (see the OpenGL shader).
         vec3 across = vec3(0.0, 0.0, 1.0);
         float toSun = dot(d, u.uSunDir);
-        if (toSun > 0.0) {
+        if (toSun > 0.0 && d.y > 0.0) {  // (neither shows below the horizon)
             vec2 q = vec2(dot(d, across), dot(d, cross(across, u.uSunDir))) * (100.0 / toSun) / 30.0;
             if (abs(q.x) < 1.0 && abs(q.y) < 1.0) {
                 vec4 t = textureLod(uCelestial, vec2(q.x * 0.5 + 0.5, (q.y * 0.5 + 0.5) / 9.0), 0.0);
@@ -64,7 +69,7 @@ void main() {
             }
         }
         float toMoon = -toSun;
-        if (toMoon > 0.0) {
+        if (toMoon > 0.0 && d.y > 0.0) {
             vec2 q = vec2(dot(d, across), dot(d, cross(across, -u.uSunDir))) * (100.0 / toMoon) / 20.0;
             if (abs(q.x) < 1.0 && abs(q.y) < 1.0) {
                 vec4 t = textureLod(uCelestial, vec2(0.5 - q.x * 0.5, (0.5 - q.y * 0.5 + 1.0 + u.uMoon) / 9.0), 0.0);

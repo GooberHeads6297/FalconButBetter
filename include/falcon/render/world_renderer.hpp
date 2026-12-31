@@ -562,7 +562,7 @@ private:
     int heldLightAge_ = 0;          // frames since it was last made (chunks load and change around the player)
     unsigned blockEdits_ = 0;       // counts setBlock calls
     gl::GLint skyForward_ = -1, skyRight_ = -1, skyUp_ = -1, skyTan_ = -1, skyHorizon_ = -1, skyZenith_ = -1;
-    gl::GLint skySunDir_ = -1, skyAngle_ = -1, skyStars_ = -1, skyGlow_ = -1, skyMoon_ = -1, skyCelestial_ = -1;
+    gl::GLint skySunDir_ = -1, skyAngle_ = -1, skyStars_ = -1, skyGlow_ = -1, skyMoon_ = -1, skyVoid_ = -1, skyCelestial_ = -1;
     daycycle::Sky skyState_;
     // The clouds and the world's little quads (a broken block's bits): the game's own cloud picture and, drawing the clouds, the cells of it that
     // are cloud (alpha 10 and over, as CloudRenderer reads it) and a white texel to shade the faces of each cell with.

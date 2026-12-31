@@ -312,6 +312,7 @@ uniform vec2 uAngle;                   // sin and cos of the sun's angle: the st
 uniform float uStars;                  // how bright the stars are, 0..1
 uniform vec4 uGlow;                    // the sunrise or sunset at the horizon: colour, strength
 uniform float uMoon;                   // phase: 0 full ... 4 new
+uniform float uVoid;                   // 1 with the eye under the horizon's height: the game's dark disc below
 uniform sampler2D uCelestial;          // the sun (slot 0) and the moon's eight faces (slots 1..8, by phase), 32 x 32 each, one under another
 out vec4 frag;
 float hash13(vec3 p) {
@@ -325,6 +326,10 @@ void main() {
         vec3 a = abs(d);
         vec2 uv = a.x > a.y && a.x > a.z ? d.zy / a.x : (a.y > a.z ? d.xz / a.y : d.xy / a.z);
         frag = vec4(textureLod(uCelestial, fract((uv * 0.5 + 0.5) * 16.0), 0.0).rgb * (40.0 / 255.0), 1.0);
+        return;
+    }
+    if (uVoid > 0.5 && d.y < 0.0) {  // SkyRenderer.renderDarkDisc
+        frag = vec4(uHorizon * (1.0 - clamp(-d.y * 16.0, 0.0, 1.0)), 1.0);
         return;
     }
     float t = clamp(d.y, 0.0, 1.0);
@@ -361,7 +366,7 @@ void main() {
         // is x cross y with y towards the body, and the moon's picture is turned half round (so is its uv).
         vec3 across = vec3(0.0, 0.0, 1.0);
         float toSun = dot(d, uSunDir);
-        if (toSun > 0.9) {
+        if (toSun > 0.9 && d.y > 0.0) {  // (neither shows below the horizon)
             vec2 q = vec2(dot(d, across), dot(d, cross(across, uSunDir))) * (100.0 / toSun) / 30.0;
             if (abs(q.x) < 1.0 && abs(q.y) < 1.0) {
                 vec4 t = textureLod(uCelestial, vec2(q.x * 0.5 + 0.5, (q.y * 0.5 + 0.5) / 9.0), 0.0);  // (inside an if: no derivatives wanted)
@@ -369,7 +374,7 @@ void main() {
             }
         }
         float toMoon = -toSun;
-        if (toMoon > 0.95) {
+        if (toMoon > 0.95 && d.y > 0.0) {
             vec2 q = vec2(dot(d, across), dot(d, cross(across, -uSunDir))) * (100.0 / toMoon) / 20.0;
             if (abs(q.x) < 1.0 && abs(q.y) < 1.0) {
                 vec4 t = textureLod(uCelestial, vec2(0.5 - q.x * 0.5, (0.5 - q.y * 0.5 + 1.0 + uMoon) / 9.0), 0.0);
@@ -566,6 +571,7 @@ WorldRenderer::WorldRenderer(BlockModels& models, std::int64_t seed, TerrainStyl
     skySunDir_ = sky_.uniform("uSunDir");
     skyAngle_ = sky_.uniform("uAngle");
     skyStars_ = sky_.uniform("uStars");
+    skyVoid_ = sky_.uniform("uVoid");
     skyGlow_ = sky_.uniform("uGlow");
     skyMoon_ = sky_.uniform("uMoon");
     skyCelestial_ = sky_.uniform("uCelestial");
@@ -744,8 +750,10 @@ void WorldRenderer::ensurePackCelestial() {
 }
 
 void WorldRenderer::setGameTime(double ticks) {
-    double phase = std::fmod(ticks, 24000.0);
-    if (phase < 0.0) phase += 24000.0;
+    // The game wraps this every day, and the portal's layers jump as it does; a longer lap keeps them scrolling on.
+    constexpr double kLap = 24000.0 * 64.0;
+    double phase = std::fmod(ticks, kLap);
+    if (phase < 0.0) phase += kLap;
     endPortalTime_ = static_cast<float>(phase / 24000.0);
 }
 
