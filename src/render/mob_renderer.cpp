@@ -43,6 +43,7 @@ constexpr MobSpec kMobs[] = {
     {"skeleton", "skeleton", "skeleton/skeleton", 'b', 1.0f, 0.6f, 1.99f},
     {"stray", "stray", "skeleton/stray", 'b', 1.0f, 0.6f, 1.99f},
     {"bogged", "bogged", "skeleton/bogged", 'b', 1.0f, 0.6f, 1.99f},
+    {"parched", "parched", "skeleton/parched", 'b', 1.0f, 0.6f, 1.99f},
     {"wither_skeleton", "wither_skeleton", "skeleton/wither_skeleton", 'b', 1.2f, 0.7f, 2.4f},
     {"piglin", "piglin", "piglin/piglin", 'b', 1.0f, 0.6f, 1.95f},
     {"piglin_brute", "piglin_brute", "piglin/piglin_brute", 'b', 1.0f, 0.6f, 1.95f},
