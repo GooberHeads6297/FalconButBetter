@@ -256,11 +256,15 @@ void GameSession::animateBlock(std::uint8_t kind, Block block, int x, int y, int
                 put("end_rod", x + 0.55 - r() * 0.1 + sx * off, y + 0.55 - r() * 0.1 + sy * off, z + 0.55 - r() * 0.1 + sz * off, gaussian() * 0.005, gaussian() * 0.005, gaussian() * 0.005);
             }
             break;
-        case kCryingObsidian:
-            if (randomInt(5) == 0 && registry_->isAir(renderer_.level().block(x, y - 1, z))) {
-                particles_.spawnTinted("dripping_water", x + r(), y - 0.05, z + r(), 0.0, 0.0, 0.0, {2.6f, 0.2f, 0.8f});
-            }
+        case kCryingObsidian: {  // CryingObsidianBlock.animateTick: one time in five, a tear drips out of a random face that is not sealed (never the top)
+            if (randomInt(5) != 0) break;
+            const int face = randomInt(6);
+            if (face == 1) break;
+            const int sx = face == 4 ? -1 : face == 5 ? 1 : 0, sy = face == 0 ? -1 : 0, sz = face == 2 ? -1 : face == 3 ? 1 : 0;
+            if (registry_->state(renderer_.level().block(x + sx, y + sy, z + sz)).has(kStateOpaqueCube)) break;  // (a full cube seals its face)
+            put("dripping_obsidian_tear", x + (sx != 0 ? 0.5 + 0.6 * sx : r()), y + (sy != 0 ? 0.5 + 0.6 * sy : r()), z + (sz != 0 ? 0.5 + 0.6 * sz : r()));
             break;
+        }
         case kMycelium:
             if (randomInt(10) == 0) put("mycelium", x + r(), y + 1.1, z + r());
             break;
