@@ -64,6 +64,7 @@ struct MobDrop {
     const char* item = nullptr;  // null ends the list
     int min = 0, max = 0;
     float chance = 1.0f;
+    bool playerOnly = false;  // the table's killed_by_player
 };
 
 // One node's block path type (26.4.1 PathType in declaration order, the worst type wins in a footprint).

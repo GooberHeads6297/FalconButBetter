@@ -97,7 +97,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"armadillo", MobKind::Passive, 12.0f, 0.14f, 0.0f, 16.0f, 0, 1, {{}}},
         {"sniffer", MobKind::Passive, 14.0f, 0.1f, 0.0f, 16.0f, 0, 1, {{}}},
         {"allay", MobKind::Passive, 20.0f, 0.1f, 0.0f, 16.0f, kMobFlies | kMobNoFallDamage, 0, {{}}, 48.0f},
-        {"breeze", MobKind::Hostile, 30.0f, 0.63f, 3.0f, 24.0f, kMobNoFallDamage, 10, {{{"breeze_rod", 1, 2, 1.0f}}}},
+        {"breeze", MobKind::Hostile, 30.0f, 0.63f, 3.0f, 24.0f, kMobNoFallDamage, 10, {{{"breeze_rod", 1, 2, 1.0f, true}}}},
         {"creaking", MobKind::Hostile, 1.0f, 0.4f, 3.0f, 32.0f, 0, 0, {{}}},
         {"tadpole", MobKind::Passive, 6.0f, 0.2f, 0.0f, 16.0f, kMobSwims | kMobWaterBound, 0, {{}}},
         {"turtle", MobKind::Passive, 30.0f, 0.1f, 0.0f, 16.0f, 0, 1, {{{"seagrass", 0, 2, 1.0f}}}},
@@ -887,7 +887,7 @@ void Mobs::die(Mob& m) {
             if (drop.item == nullptr || !loot) break;
             std::string_view name = drop.item;
             // killed_by_player in the tables: a blaze's rod, a spider's eye and the undead's rare iron only come of the player's own kill.
-            if (!byPlayer && (name == "blaze_rod" || name == "spider_eye" || drop.chance < 0.2f)) continue;
+            if (!byPlayer && (drop.playerOnly || name == "blaze_rod" || name == "spider_eye" || drop.chance < 0.2f)) continue;
             if (random() >= drop.chance) continue;
             // Sheep's loot goes by its colour, and a shorn one has none to leave.
             std::string wool;
