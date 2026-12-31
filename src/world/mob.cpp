@@ -651,7 +651,7 @@ Mob* Mobs::spawn(const std::string& type, double x, double y, double z, bool per
     m.health = species->health;
     rollMountAttributes(m, [this] { return equipUniform_(equipRng_); });
     m.persistent = persistent || type == "elder_guardian" || type == "shulker" || type == "wither";  // (the ones that never go away)
-    m.ambientTimer = -randomInt(80);
+    m.ambientTimer = 0;  // (LivingEntity.ambientSoundTime has no initialiser: it starts at 0, not at a random time)
     m.eggTimer = 6000 + randomInt(6000);
     m.flyAngle = random() * 6.28318f;
     if (type == "axolotl") m.variant = randomInt(4);  // (the four common colours; the blue one only comes of breeding)
