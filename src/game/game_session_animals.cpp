@@ -121,6 +121,7 @@ bool GameSession::interactAnimal(int mobId, bool offhand) {
         if (mob->baby() || mob->stateTicks > 0 || mob->angry > 0) return false;
         mob->stateTicks = 120;
         if (!creative()) held.shrink(1);
+        advancementEvent("player_interacted_with_entity", "piglin", "gold_ingot");
         if (held.isEmpty()) held = ItemStack();
         const std::array<double, 3> at = {mob->x, mob->y + 1.0, mob->z};
         playWorldSound("entity.piglin.admiring_item", SoundSource::Neutral, 1.0f, 1.0f, &at);
