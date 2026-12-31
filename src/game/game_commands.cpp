@@ -2159,12 +2159,16 @@ void GameSession::composeDeathMessage() {
     if (remote_) return;
     const bool recent = !attackerName_.empty() && gameTime_ - attackerTick_ < 100;
     const bool byMob = hurtCause_ == "mob" || hurtCause_ == "arrow" || hurtCause_ == "fireball" || hurtCause_ == "indirectMagic";
+    // An explosion names whoever set it off only when that blast is what recorded the attacker. A skeleton hit a few seconds
+    // earlier must not become "blown up by Skeleton".
+    const bool byBlast = hurtCause_ == "explosion" || hurtCause_ == "explosion.player";
+    const bool credit = recent && (byMob || byBlast);
     std::string key = "death.attack." + hurtCause_;
     if (hurtCause_ == "fall" && lastHurt_ > 5.0f) key = "death.fell.accident.generic";
     if (byMob && !recent) key = "death.attack.generic";
-    else if (!byMob && recent && services_.language.get(key + ".player") != key + ".player") key += ".player";
+    else if (!byMob && credit && services_.language.get(key + ".player") != key + ".player") key += ".player";
     if (services_.language.get(key) == key) key = "death.attack.generic";
-    deathMessage_ = fill(services_.language.get(key), {teamedName(services_.playerName), recent ? attackerName_ : std::string()});
+    deathMessage_ = fill(services_.language.get(key), {teamedName(services_.playerName), credit ? attackerName_ : std::string()});
     // PlayerTeam.Visibility: a team may keep its deaths to itself; the only reader here is the one who died.
     const auto team = teams_.find(teamOf(services_.playerName));
     const bool hidden = team != teams_.end() && (team->second.deathMessageVisibility == "never" || team->second.deathMessageVisibility == "hideForOwnTeam");

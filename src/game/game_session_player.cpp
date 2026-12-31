@@ -452,11 +452,16 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
         if (kind == DamageKind::Generic) {
             double reach = 4.0;
             for (const Mob& m : mobSim_->mobs()) {
-                if (m.dead()) continue;
+                const bool blasted = m.species != nullptr && (m.species->traits & kMobCreeper) != 0 && (m.fuse >= 30 || (m.dead() && m.deathTime >= 100));
+                if (m.dead() && !blasted) continue;
                 const double distance = std::hypot(m.x - fromX, m.z - fromZ);
                 if (distance > reach) continue;
                 reach = distance;
                 source = &m;
+                if (blasted) {
+                    kind = DamageKind::Explosion;
+                    cause = "explosion";
+                }
             }
         }
     }

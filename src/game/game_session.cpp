@@ -385,6 +385,19 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                         for (int i = projectiles::shieldWear(amount); i > 0 && shield.isDamageable(); --i) wearTool(shield, 1);
                         return;
                     }
+                    // A blast is its own death, unless a creeper that just went off is the one who set it. An earlier skeleton hit must not stick.
+                    attackerName_.clear();
+                    if (mobSim_) {
+                        for (const Mob& m : mobSim_->mobs()) {
+                            if (m.species == nullptr || (m.species->traits & kMobCreeper) == 0) continue;
+                            if (m.fuse < 30 && !(m.dead() && m.deathTime >= 100)) continue;
+                            const double dx = m.x - player_.x, dz = m.z - player_.z;
+                            if (dx * dx + dz * dz > 36.0) continue;
+                            attackerName_ = services_.language.get("entity.minecraft.creeper");
+                            attackerTick_ = gameTime_;
+                            break;
+                        }
+                    }
                     hurt(amount, false, false, DamageKind::Explosion);
                 };
                 host.light = [this](int lx, int ly, int lz, int& sky, int& blockLight) { renderer_.lightAt(lx, ly, lz, sky, blockLight); };
