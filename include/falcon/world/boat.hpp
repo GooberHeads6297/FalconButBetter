@@ -39,6 +39,13 @@ public:
     int hurtTime = 0;
     int hurtDir = 1;
 
+    int underwaterTicks = 0;         // AbstractBoat.outOfControlTicks: at 60 it throws its riders out
+    bool playerAboard = false;       // (a bubble column throws a boat with a player in it higher)
+    bool ejectRiders = false;        // set by a tick in which a bubble column dragged the boat under
+
+    // Whether the last tick's stroke of a paddle (0 left, 1 right) is one that is heard: once a turn, as it passes a quarter of the way round.
+    [[nodiscard]] bool stroke(int paddle) const { return stroke_[paddle == 0 ? 0 : 1]; }
+
     // VehicleEntity.hurtServer: a blow lands (the boat rocks, its damage grows). The caller breaks it when the damage passes 40.
     void hurt(float amount);
 
@@ -51,7 +58,7 @@ public:
 
     // Where a rider sits (AbstractBoat.getPassengerAttachmentPoint and Entity.positionRider): above the boat's floor by a third of its height (0.889 of it for a raft), the first of
     // two a little forward and the second back, turned with the boat; less the player's own attachment of 0.6. `index` is the rider's place, `riders` how many there are.
-    [[nodiscard]] std::array<double, 3> seat(bool raft, int index, int riders) const;
+    [[nodiscard]] std::array<double, 3> seat(bool raft, int index, int riders, bool chest = false) const;
 
     // How far a paddle has rowed (radians), between the last two ticks as AbstractBoat.getRowingTime gives it: 0 while the paddle is still. `paddle` is 0 for the left, 1 for the
     // right. The renderer turns the paddles by this.
@@ -66,12 +73,16 @@ private:
     void floatBoat(const Level& level);
     void controlBoat(const BoatInput& input);
     void move(const Level& level);
+    void bubbleColumn(const Level& level);
 
     BoatStatus status_ = BoatStatus::InAir;
     BoatStatus oldStatus_ = BoatStatus::InAir;
     double waterLevel_ = 0.0;
     float landFriction_ = 0.0f;
     double lastYd_ = 0.0;
+    int bubbleTicks_ = 0;
+    bool bubbleDown_ = false;
+    bool stroke_[2] = {false, false};
     float paddlePositions_[2] = {0.0f, 0.0f};  // radians each paddle has rowed (AbstractBoat.paddlePositions; PADDLE_SPEED a tick while it rows)
 };
 

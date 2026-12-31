@@ -243,15 +243,52 @@ void BoatBody::move(const Level& level) {
 void BoatBody::tick(const Level& level, const BoatInput& input) {
     oldStatus_ = status_;
     status_ = findStatus(level);
+    underwaterTicks = status_ == BoatStatus::UnderWater || status_ == BoatStatus::UnderFlowingWater ? underwaterTicks + 1 : 0;
+    ejectRiders = false;
     floatBoat(level);
     controlBoat(input);
     move(level);
     // AbstractBoat.tick: the shake of a blow counts down, and the damage heals a point a tick.
     if (hurtTime > 0) --hurtTime;
     if (damage > 0.0f) damage = std::max(0.0f, damage - 1.0f);
+    bubbleColumn(level);
+    for (int i = 0; i < 2; ++i) {
+        constexpr float kTurn = 6.2831855f, kHeard = 0.7853982f;
+        const bool rowing = i == 0 ? paddleLeft : paddleRight;
+        stroke_[i] = rowing && std::fmod(paddlePositions_[i], kTurn) <= kHeard && std::fmod(paddlePositions_[i] + kPaddleSpeed, kTurn) >= kHeard;
+    }
     // AbstractBoat.tick: a paddle that rows moves on an eighth of a turn a tick; one that rests is set back to nothing.
     paddlePositions_[0] = paddleLeft ? paddlePositions_[0] + kPaddleSpeed : 0.0f;
     paddlePositions_[1] = paddleRight ? paddlePositions_[1] + kPaddleSpeed : 0.0f;
+}
+
+// BubbleColumnBlock.entityInside and AbstractBoat.tickBubbleColumn: three seconds on an open column, then it is thrown up, or pulled down and emptied.
+void BoatBody::bubbleColumn(const Level& level) {
+    const BlockRegistry& registry = blockRegistry();
+    const Aabb box = boundingBox();
+    bool above = false, down = false;
+    for (int bx = mthFloor(box.minX); bx < mthCeil(box.maxX); ++bx) {
+        for (int bz = mthFloor(box.minZ); bz < mthCeil(box.maxZ); ++bz) {
+            const int by = mthFloor(box.minY);
+            const Block block = level.block(bx, by, bz);
+            if (registry.type(block).name != "bubble_column" || !registry.isAir(level.block(bx, by + 1, bz))) continue;
+            above = true;
+            down = registry.get(block, "drag") == "true";
+        }
+    }
+    if (above && bubbleTicks_ == 0) {
+        bubbleTicks_ = 60;
+        bubbleDown_ = down;
+        return;
+    }
+    if (bubbleTicks_ > 0 && --bubbleTicks_ == 0 && above) {
+        if (bubbleDown_) {
+            vy -= 0.7;
+            ejectRiders = true;
+        } else {
+            vy = playerAboard ? 2.7 : 0.6;
+        }
+    }
 }
 
 // VehicleEntity.hurtServer: the way it is hit flips, it rocks for ten ticks, and the blow counts ten times its damage.
@@ -271,8 +308,8 @@ float BoatBody::rowingTime(int paddle, float partialTick) const {
     return from + (position - from) * t;
 }
 
-std::array<double, 3> BoatBody::seat(bool raft, int index, int riders) const {
-    float along = 0.0f;
+std::array<double, 3> BoatBody::seat(bool raft, int index, int riders, bool chest) const {
+    float along = chest ? 0.15f : 0.0f;  // (AbstractChestBoat.getSinglePassengerXOffset: forward of the chest)
     if (riders > 1) along = index == 0 ? 0.2f : -0.6f;
     const float rideHeight = raft ? kHeightF * 0.8888889f : kHeightF / 3.0f;
     const double angle = static_cast<double>(-yaw * kDegToRad);

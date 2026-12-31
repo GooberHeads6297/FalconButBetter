@@ -329,6 +329,18 @@ void test_boat() {
         CHECK(boat.vz < 0.4 * std::pow(0.9, 39));
         CHECK(boat.rowingTime(0, 0.5f) == 0.0f && boat.rowingTime(1, 0.5f) == 0.0f);  // (still oars rest)
     }
+    {  // a stroke is heard once a turn of the paddle (16 ticks); a chest boat's rider sits forward of the chest
+        BoatBody boat = settled();
+        BoatInput forward;
+        forward.up = true;
+        int strokes = 0;
+        for (int i = 0; i < 160; ++i) {
+            boat.tick(level, forward);
+            if (boat.stroke(0)) ++strokes;
+        }
+        CHECK(strokes >= 10 && strokes <= 20);  // (two when a tick lands exactly on the quarter, as in the game)
+        CHECK(closeTo(boat.seat(false, 0, 1, true)[2], boat.z + 0.15, 0.001));
+    }
     {  // turning right (D) adds a degree a tick to the rate, which the water holds down to 10 a tick; one side alone also gives a little way (0.005) and only that paddle moves
         BoatBody boat = settled();
         BoatInput right;
