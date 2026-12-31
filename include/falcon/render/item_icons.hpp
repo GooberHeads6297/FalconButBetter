@@ -9,6 +9,7 @@
 
 #include <nlohmann/json_fwd.hpp>
 
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -42,6 +43,8 @@ struct IconPart {
     std::string special;
     std::string specialDetail;         // the banner's colour, the head's kind
     std::string specialTexture;        // a chest's texture ("normal", "ender" ...)
+    // Composite item models (a bed's head and foot) place each piece with this translation, in block units.
+    std::array<float, 3> translation{0.0f, 0.0f, 0.0f};
 };
 
 struct ResolvedItemModel {
@@ -108,6 +111,24 @@ struct ItemUseState {
 // CompassAngleState.getRotationTowardsCompassTarget: the angle to the target less the way the player faces (the wobble is skipped).
 [[nodiscard]] float compassAngleFor(double px, double pz, double tx, double tz, float yawDegrees);
 
+// The item the inventory figure holds: the same 3D mesh the hand draws (a generated item pushed out one pixel, a block as its
+// cube), with the third-person display transform that places it in the fist.
+struct HeldItemInHand {
+    struct Piece {
+        std::vector<ModelQuad> quads;
+        Image picture;
+        std::array<float, 3> translation{0.0f, 0.0f, 0.0f};
+    };
+    std::vector<Piece> pieces;
+    DisplayTransform transform;
+    [[nodiscard]] bool empty() const {
+        for (const Piece& piece : pieces) {
+            if (!piece.quads.empty() && !piece.picture.empty()) return false;
+        }
+        return true;
+    }
+};
+
 // The pictures of items that menus and the hotbar show. Flat items (the "generated" models) are their layer textures put on top
 // of each other and tinted; block models are rasterised like the game's "gui" display transform says (30 degrees tilt, 225 turn,
 // 0.625 scale for a block), on the CPU, from the same baked models the world uses; models the game draws with code (banners,
@@ -154,6 +175,10 @@ public:
     // The picture itself, `size` x `size`, transparent around the item (no GL needed). Drawn for the local player: a bow they
     // are drawing shows the frame of its draw, as it does in the game's own GUI.
     [[nodiscard]] Image render(const ItemStack& stack, int size);
+    // The item as it sits in a hand: the third-person model and display transform, not the flat GUI icon.
+    [[nodiscard]] Image renderHeld(const ItemStack& stack, int size);
+    // The same item as geometry the inventory figure can draw in the hand, sharing the player's depth.
+    [[nodiscard]] HeldItemInHand heldInHand(const ItemStack& stack);
     // The same for an item drawn out in the world, where the player is not its owner: an item frame's contents (ItemFrameRenderer
     // resolves with no entity, so what it holds is never in a state the player is in — a shield is not raised, a bow not drawn).
     [[nodiscard]] Image renderInWorld(const ItemStack& stack, int size);
@@ -178,12 +203,12 @@ public:
 
 private:
     struct Rendered;
-    [[nodiscard]] Rendered renderPart(const IconPart& part, int size, int stackColor = -1);
+    [[nodiscard]] Rendered renderPart(const IconPart& part, int size, int stackColor = -1, const std::string& context = "gui");
     // A picture is kept under the model it resolves to rather than under the numbers that picked it: two states that come to
     // the same model (a crossbow's wind-up either side of a threshold's neighbour) are one picture.
     [[nodiscard]] std::string pictureKey(const ItemStack& stack, const ItemModelProperties& properties);
     [[nodiscard]] Image renderWith(const ItemStack& stack, int size, const ItemModelProperties& properties);
-    [[nodiscard]] Image renderModelWith(const std::string& itemModel, int size, int stackColor, const ItemModelProperties& properties);
+    [[nodiscard]] Image renderModelWith(const std::string& itemModel, int size, int stackColor, const ItemModelProperties& properties, const std::string& context = "gui");
     // One picture asked for in the background: the stack and the state it was asked for in.
     struct Queued {
         ItemStack stack;

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <map>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -80,6 +81,11 @@ void resolveNode(const json& node, const BlockModels* colors, ResolvedItemModel&
         IconPart part;
         part.model = stripNamespace(node.value("model", std::string()));
         part.tints = readTints(node, colors, part.fromStack);
+        if (const auto xf = node.find("transformation"); xf != node.end() && xf->is_object()) {
+            if (const auto t = xf->find("translation"); t != xf->end() && t->is_array() && t->size() >= 3) {
+                part.translation = {t->at(0).get<float>(), t->at(1).get<float>(), t->at(2).get<float>()};
+            }
+        }
         if (!part.model.empty()) out.parts.push_back(std::move(part));
     } else if (type == "condition") {
         // A condition takes on_true or on_false by what one property says of the stack and the player holding it
@@ -686,7 +692,7 @@ struct ItemIcons::Rendered {
     std::string kind;  // "flat", "block", "stand-in", "missing"
 };
 
-ItemIcons::Rendered ItemIcons::renderPart(const IconPart& part, int size, int stackColor) {
+ItemIcons::Rendered ItemIcons::renderPart(const IconPart& part, int size, int stackColor, const std::string& context) {
     const std::vector<std::uint32_t> tints = part.tintsFor(stackColor);
     Rendered r;
     r.image = blankImage(size);
@@ -718,6 +724,63 @@ ItemIcons::Rendered ItemIcons::renderPart(const IconPart& part, int size, int st
             Image layer = resizeNearest(it->second, size);
             if (i < tints.size()) tintImage(layer, tints[i]);
             drawOver(r.image, layer);
+        }
+        if (context != "gui") {
+            // ItemModelGenerator: the picture pushed out one pixel, with a front, a back and a thin face on every edge.
+            constexpr float z0 = 7.5f / 16.0f, z1 = 8.5f / 16.0f;
+            DisplayTransform shown;
+            shown.rotation = {18.0f, 32.0f, 28.0f};  // face and a side edge, so the thickness reads in the hand
+            shown.scale = {0.95f, 0.95f, 0.95f};
+            shown.present = true;
+            Image composed = blankImage(size);
+            for (std::size_t li = 0; li < info->layers.size(); ++li) {
+                const std::string& name = info->layers[li];
+                auto it = textures_.find(name);
+                if (it == textures_.end() || it->second.empty()) continue;
+                Image tile = it->second;
+                if (li < tints.size()) tintImage(tile, tints[li]);
+                const int n = std::max(tile.width, 1);
+                const float step = 1.0f / static_cast<float>(n);
+                const auto opaque = [&](int x, int y) {
+                    return x >= 0 && y >= 0 && x < tile.width && y < tile.height && tile.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(tile.width) + static_cast<std::size_t>(x)) * 4 + 3] > 25;
+                };
+                std::vector<ModelQuad> quads;
+                ModelQuad front;
+                front.pos = {{{0.0f, 1.0f, z1}, {0.0f, 0.0f, z1}, {1.0f, 0.0f, z1}, {1.0f, 1.0f, z1}}};
+                front.uv = {{{0.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.0f}}};
+                front.type = RenderType::Cutout;
+                front.shade = false;
+                quads.push_back(front);
+                ModelQuad back;
+                back.pos = {{{1.0f, 1.0f, z0}, {1.0f, 0.0f, z0}, {0.0f, 0.0f, z0}, {0.0f, 1.0f, z0}}};
+                back.uv = {{{1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f}}};
+                back.type = RenderType::Cutout;
+                back.shade = false;
+                quads.push_back(back);
+                for (int py = 0; py < tile.height; ++py) {
+                    for (int px = 0; px < tile.width; ++px) {
+                        if (!opaque(px, py)) continue;
+                        const float x0 = static_cast<float>(px) * step, x1 = x0 + step;
+                        const float yTop = 1.0f - static_cast<float>(py) * step, yBottom = yTop - step;
+                        const float cu = (static_cast<float>(px) + 0.5f) * step, cv = (static_cast<float>(py) + 0.5f) * step;
+                        const std::array<std::array<float, 2>, 4> centre = {{{cu, cv}, {cu, cv}, {cu, cv}, {cu, cv}}};
+                        const auto edge = [&](std::array<std::array<float, 3>, 4> pos) {
+                            ModelQuad q;
+                            q.pos = pos;
+                            q.uv = centre;
+                            q.type = RenderType::Cutout;
+                            q.shade = true;
+                            quads.push_back(q);
+                        };
+                        if (!opaque(px - 1, py)) edge({{{x0, yTop, z0}, {x0, yBottom, z0}, {x0, yBottom, z1}, {x0, yTop, z1}}});
+                        if (!opaque(px + 1, py)) edge({{{x1, yTop, z1}, {x1, yBottom, z1}, {x1, yBottom, z0}, {x1, yTop, z0}}});
+                        if (!opaque(px, py - 1)) edge({{{x0, yTop, z0}, {x0, yTop, z1}, {x1, yTop, z1}, {x1, yTop, z0}}});
+                        if (!opaque(px, py + 1)) edge({{{x0, yBottom, z1}, {x0, yBottom, z0}, {x1, yBottom, z0}, {x1, yBottom, z1}}});
+                    }
+                }
+                drawOver(composed, rasterize(models_, quads, shown, true, {}, size, &tile));
+            }
+            r.image = std::move(composed);
         }
         return r;
     }
@@ -914,8 +977,10 @@ ItemIcons::Rendered ItemIcons::renderPart(const IconPart& part, int size, int st
         return r;
     }
     r.kind = "block";
-    const DisplayTransform gui = info->display.count("gui") != 0 ? info->display.at("gui") : DisplayTransform{};
-    r.image = rasterize(models_, *info->quads, gui, info->guiLight != "front", tints, size);
+    // The inventory hand wants the block as the 3D cube the slot already shows, not the tiny third-person scale.
+    const std::string blockContext = context == "thirdperson_righthand" ? "gui" : context;
+    const DisplayTransform shown = info->display.count(blockContext) != 0 ? info->display.at(blockContext) : (info->display.count("gui") != 0 ? info->display.at("gui") : DisplayTransform{});
+    r.image = rasterize(models_, *info->quads, shown, info->guiLight != "front", tints, size);
     return r;
 }
 
@@ -973,6 +1038,164 @@ Image ItemIcons::render(const ItemStack& stack, int size) {
     return renderWith(stack, size, propertiesFor(stack));
 }
 
+Image ItemIcons::renderHeld(const ItemStack& stack, int size) {
+    if (stack.isEmpty()) return blankImage(size);
+    return renderModelWith(stack.modelName(), size, stack.tintColor, propertiesFor(stack), "thirdperson_righthand");
+}
+
+namespace {
+
+// ItemModelGenerator: the picture pushed out one pixel, a front, a back, and a thin face on every edge.
+void extrudeGenerated(const Image& tile, std::vector<ModelQuad>& quads) {
+    constexpr float z0 = 7.5f / 16.0f, z1 = 8.5f / 16.0f;
+    ModelQuad front;
+    front.pos = {{{0.0f, 1.0f, z1}, {0.0f, 0.0f, z1}, {1.0f, 0.0f, z1}, {1.0f, 1.0f, z1}}};
+    front.uv = {{{0.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.0f}}};
+    front.type = RenderType::Cutout;
+    front.shade = false;
+    quads.push_back(front);
+    ModelQuad back;
+    back.pos = {{{1.0f, 1.0f, z0}, {1.0f, 0.0f, z0}, {0.0f, 0.0f, z0}, {0.0f, 1.0f, z0}}};
+    back.uv = {{{1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f}}};
+    back.type = RenderType::Cutout;
+    back.shade = false;
+    quads.push_back(back);
+    const int n = std::max(tile.width, 1);
+    const float step = 1.0f / static_cast<float>(n);
+    const auto opaque = [&](int x, int y) {
+        return x >= 0 && y >= 0 && x < tile.width && y < tile.height && tile.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(tile.width) + static_cast<std::size_t>(x)) * 4 + 3] > 25;
+    };
+    for (int py = 0; py < tile.height; ++py) {
+        for (int px = 0; px < tile.width; ++px) {
+            if (!opaque(px, py)) continue;
+            const float x0 = static_cast<float>(px) * step, x1 = x0 + step;
+            const float yTop = 1.0f - static_cast<float>(py) * step, yBottom = yTop - step;
+            const float cu = (static_cast<float>(px) + 0.5f) * step, cv = (static_cast<float>(py) + 0.5f) * step;
+            const std::array<std::array<float, 2>, 4> centre = {{{cu, cv}, {cu, cv}, {cu, cv}, {cu, cv}}};
+            const auto edge = [&](std::array<std::array<float, 3>, 4> pos) {
+                ModelQuad q;
+                q.pos = pos;
+                q.uv = centre;
+                q.type = RenderType::Cutout;
+                q.shade = true;
+                quads.push_back(q);
+            };
+            if (!opaque(px - 1, py)) edge({{{x0, yTop, z0}, {x0, yBottom, z0}, {x0, yBottom, z1}, {x0, yTop, z1}}});
+            if (!opaque(px + 1, py)) edge({{{x1, yTop, z1}, {x1, yBottom, z1}, {x1, yBottom, z0}, {x1, yTop, z0}}});
+            if (!opaque(px, py - 1)) edge({{{x0, yTop, z0}, {x0, yTop, z1}, {x1, yTop, z1}, {x1, yTop, z0}}});
+            if (!opaque(px, py + 1)) edge({{{x0, yBottom, z1}, {x0, yBottom, z0}, {x1, yBottom, z0}, {x1, yBottom, z1}}});
+        }
+    }
+}
+
+DisplayTransform heldTransform(const ItemModelInfo& info) {
+    DisplayTransform t = info.transform("thirdperson_righthand");
+    if (!t.present) t = info.transform("thirdperson_lefthand");
+    return t;
+}
+
+}  // namespace
+
+HeldItemInHand ItemIcons::heldInHand(const ItemStack& stack) {
+    HeldItemInHand out;
+    if (stack.isEmpty()) return out;
+    std::lock_guard<std::mutex> lock(renderMutex_);
+    const ResolvedItemModel& model = resolved(stack.modelName(), "thirdperson_righthand", propertiesFor(stack));
+    if (model.missing || model.parts.empty()) {
+        HeldItemInHand::Piece piece;
+        piece.picture = models_.layerImage(models_.layerFor("missingno"));
+        piece.quads = cubeQuads(0);
+        out.pieces.push_back(std::move(piece));
+        return out;
+    }
+    const auto layerPicture = [this](const std::string& name) -> Image {
+        auto it = textures_.find(name);
+        if (it == textures_.end()) {
+            Image image;
+            const std::size_t layerColon = name.find(':');
+            const ResourceLocation layerLocation = layerColon == std::string::npos ? ResourceLocation("minecraft", "textures/" + name + ".png")
+                                                                                  : ResourceLocation(name.substr(0, layerColon), "textures/" + name.substr(layerColon + 1) + ".png");
+            if (const auto bytes = models_.resources().readBytes(layerLocation)) {
+                if (auto decoded = decodePng(*bytes); decoded && !decoded->empty()) image = firstFrame(*decoded);
+            }
+            if (image.empty()) image = models_.layerImage(models_.layerFor(name));
+            if (image.empty()) image = models_.layerImage(models_.layerFor("missingno"));
+            it = textures_.emplace(name, std::move(image)).first;
+        }
+        return it->second;
+    };
+    bool haveTransform = false;
+    for (const IconPart& part : model.parts) {
+        const auto info = models_.itemModelInfo(part.model);
+        if (info && !haveTransform) {
+            out.transform = heldTransform(*info);
+            haveTransform = out.transform.present || info->generated || (info->quads && !info->quads->empty());
+        }
+        const std::vector<std::uint32_t> tints = part.tintsFor(stack.tintColor);
+        if (info && info->generated) {
+            for (std::size_t li = 0; li < info->layers.size(); ++li) {
+                HeldItemInHand::Piece piece;
+                piece.picture = layerPicture(info->layers[li]);
+                if (li < tints.size()) tintImage(piece.picture, tints[li]);
+                piece.translation = part.translation;
+                extrudeGenerated(piece.picture, piece.quads);
+                out.pieces.push_back(std::move(piece));
+            }
+            continue;
+        }
+        if (info && info->quads && !info->quads->empty() && part.special.empty()) {
+            std::map<std::uint16_t, HeldItemInHand::Piece> byLayer;
+            for (ModelQuad quad : *info->quads) {
+                auto& piece = byLayer[quad.layer];
+                if (piece.picture.empty()) {
+                    piece.picture = models_.layerImage(quad.layer);
+                    if (quad.tint >= 0 && static_cast<std::size_t>(quad.tint) < tints.size()) tintImage(piece.picture, tints[static_cast<std::size_t>(quad.tint)]);
+                    piece.translation = part.translation;
+                }
+                piece.quads.push_back(quad);
+            }
+            for (auto& entry : byLayer) out.pieces.push_back(std::move(entry.second));
+            continue;
+        }
+        if (part.special == "chest") {
+            if (!chestModelTried_) {
+                chestModelTried_ = true;
+                std::string error;
+                chestModel_ = loadEntityModel(models_.resources().dataRoot(), "minecraft:chest#main", error);
+                if (!chestModel_) falcon::log::line("chest icon: %s\n", error.c_str());
+            }
+            const std::string textureName = "entity/chest/" + (part.specialTexture.empty() ? std::string("normal") : part.specialTexture);
+            if (chestModel_) {
+                HeldItemInHand::Piece piece;
+                piece.picture = layerPicture(textureName);
+                piece.translation = part.translation;
+                const auto addPart = [&](const auto& self, const EntityPart& p, float ox, float oy, float oz) -> void {
+                    const float px = ox + p.offset[0], py = oy + p.offset[1], pz = oz + p.offset[2];
+                    for (const EntityPolygon& poly : p.polygons) {
+                        ModelQuad q;
+                        for (std::size_t i = 0; i < 4; ++i) {
+                            q.pos[i] = {(poly.vertex[i][0] + px) / 16.0f, (poly.vertex[i][1] + py) / 16.0f, (poly.vertex[i][2] + pz) / 16.0f};
+                            q.uv[i] = {poly.vertex[i][3], poly.vertex[i][4]};
+                        }
+                        piece.quads.push_back(q);
+                    }
+                    for (const EntityPart& c : p.children) self(self, c, px, py, pz);
+                };
+                addPart(addPart, *chestModel_, 0.0f, 0.0f, 0.0f);
+                out.pieces.push_back(std::move(piece));
+                continue;
+            }
+        }
+        // A model the game draws with code still sits in the hand as its stand-in picture, pushed out like a generated item.
+        HeldItemInHand::Piece piece;
+        piece.picture = renderPart(part, 16, stack.tintColor, "gui").image;
+        piece.translation = part.translation;
+        if (!piece.picture.empty()) extrudeGenerated(piece.picture, piece.quads);
+        if (!piece.quads.empty()) out.pieces.push_back(std::move(piece));
+    }
+    return out;
+}
+
 Image ItemIcons::renderInWorld(const ItemStack& stack, int size) {
     if (stack.isEmpty()) return blankImage(size);
     return renderWith(stack, size, stackProperties(stack));
@@ -985,16 +1208,16 @@ Image ItemIcons::renderWith(const ItemStack& stack, int size, const ItemModelPro
 
 Image ItemIcons::renderModel(const std::string& itemModel, int size, int stackColor) { return renderModelWith(itemModel, size, stackColor, ItemModelProperties{}); }
 
-Image ItemIcons::renderModelWith(const std::string& itemModel, int size, int stackColor, const ItemModelProperties& properties) {
+Image ItemIcons::renderModelWith(const std::string& itemModel, int size, int stackColor, const ItemModelProperties& properties, const std::string& context) {
     Image out = blankImage(size);
     std::lock_guard<std::mutex> lock(renderMutex_);
-    const ResolvedItemModel& model = resolved(itemModel, "gui", properties);
+    const ResolvedItemModel& model = resolved(itemModel, context, properties);
     if (model.missing) {
         IconPart part;
         part.model = "builtin/missing";
         return renderPart(part, size).image;
     }
-    for (const IconPart& part : model.parts) drawOver(out, renderPart(part, size, stackColor).image);
+    for (const IconPart& part : model.parts) drawOver(out, renderPart(part, size, stackColor, context).image);
     return out;
 }
 

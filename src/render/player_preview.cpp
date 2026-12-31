@@ -1,7 +1,7 @@
 #include "falcon/render/player_preview.hpp"
 
-
 #include "falcon/assets/resource_manager.hpp"
+#include "falcon/render/item_icons.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -87,15 +87,39 @@ Xf partTransform(const EntityPart& p) {
                mul(rotZ(p.rotation[2]), mul(rotY(p.rotation[1]), mul(rotX(p.rotation[0]), scaling({p.scale[0], p.scale[1], p.scale[2]})))));
 }
 
+// The pose of a named part, walking the parent chain the way ModelPart.translateAndRotate does.
+bool partChain(const EntityPart& part, const Xf& parent, const std::string& name, Xf& out) {
+    const Xf here = mul(parent, partTransform(part));
+    if (part.name == name) {
+        out = here;
+        return true;
+    }
+    for (const EntityPart& child : part.children) {
+        if (partChain(child, here, name, out)) return true;
+    }
+    return false;
+}
+
+// ItemTransform.apply: translate, rotate X then Y then Z, scale. The item is then centred with -0.5.
+Xf itemDisplay(const DisplayTransform& t) {
+    const float degrees = kPi / 180.0f;
+    Xf f = translation({t.translation[0] / 16.0f, t.translation[1] / 16.0f, t.translation[2] / 16.0f});
+    f = mul(f, rotX(t.rotation[0] * degrees));
+    f = mul(f, rotY(t.rotation[1] * degrees));
+    f = mul(f, rotZ(t.rotation[2] * degrees));
+    f = mul(f, scaling({t.scale[0], t.scale[1], t.scale[2]}));
+    return mul(f, translation({-0.5f, -0.5f, -0.5f}));
+}
+
 // A face ready to be filled: corners in pixels (and a depth, larger = nearer the viewer), the picture's corners and its brightness.
-struct Face {
+struct PreviewFace {
     std::array<float, 4> x{}, y{}, z{}, u{}, v{};
     float shade = 1.0f;
     const Image* picture = nullptr;  // what it is painted with (null: the player's skin)
 };
 
 void collect(const EntityPart& part, const Xf& parent, const Xf& toView, const std::array<bool, 7>& parts, float originX, float originY, float pixelsPerBlock,
-             std::vector<Face>& out) {
+             std::vector<PreviewFace>& out) {
     // The overlay layers answer to the Skin Customization options.
     if (part.name == "jacket" && !parts[1]) return;
     if (part.name == "left_sleeve" && !parts[2]) return;
@@ -106,7 +130,7 @@ void collect(const EntityPart& part, const Xf& parent, const Xf& toView, const s
     const Xf here = mul(parent, partTransform(part));
     const Xf full = mul(toView, here);
     for (const EntityPolygon& poly : part.polygons) {
-        Face f;
+        PreviewFace f;
         for (std::size_t i = 0; i < 4; ++i) {
             const V3 p = apply(full, {poly.vertex[i][0] / 16.0f, poly.vertex[i][1] / 16.0f, poly.vertex[i][2] / 16.0f});
             f.x[i] = originX + pixelsPerBlock * p.x;
@@ -132,15 +156,14 @@ void collect(const EntityPart& part, const Xf& parent, const Xf& toView, const s
 }
 
 // Fills the faces with a depth test, no culling, nearest texels and the picture's transparency cut out.
-void fill(Image& image, const std::vector<Face>& faces, const Image& fallback) {
-    std::vector<float> depth(static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height), -1e30f);
+void fill(Image& image, const std::vector<PreviewFace>& faces, const Image& fallback, std::vector<float>& depth) {
     const auto texel = [](const Image& skin, float u, float v, unsigned char out[4]) {
         const int tx = std::clamp(static_cast<int>(std::floor(u * static_cast<float>(skin.width))), 0, skin.width - 1);
         const int ty = std::clamp(static_cast<int>(std::floor(v * static_cast<float>(skin.height))), 0, skin.height - 1);
         const unsigned char* p = &skin.rgba[(static_cast<std::size_t>(ty) * static_cast<std::size_t>(skin.width) + static_cast<std::size_t>(tx)) * 4];
         for (int i = 0; i < 4; ++i) out[i] = p[i];
     };
-    const auto triangle = [&](const Face& f, int a, int b, int c) {
+    const auto triangle = [&](const PreviewFace& f, int a, int b, int c) {
         const Image& skin = f.picture != nullptr ? *f.picture : fallback;
         const float det = (f.x[b] - f.x[a]) * (f.y[c] - f.y[a]) - (f.y[b] - f.y[a]) * (f.x[c] - f.x[a]);
         if (std::abs(det) < 1e-6f) return;
@@ -168,7 +191,7 @@ void fill(Image& image, const std::vector<Face>& faces, const Image& fallback) {
             }
         }
     };
-    for (const Face& f : faces) {
+    for (const PreviewFace& f : faces) {
         triangle(f, 0, 1, 2);
         triangle(f, 0, 2, 3);
     }
@@ -267,10 +290,13 @@ Image PlayerPreview::render(const View& view) const {
     const Xf pose = mul(rotZ(kPi), rotX(yAngle * 20.0f * degrees));
     const Xf toView = mul(translation({0.0f, 1.8f / 2.0f + view.offsetY, 0.0f}), mul(pose, mul(bodyTurn, entity)));
 
-    std::vector<Face> faces;
+    std::vector<PreviewFace> faces;
     const float pixelsPerBlock = view.scale * static_cast<float>(gs);
     collect(model, Xf{}, toView, view.parts, (cx - static_cast<float>(view.x0)) * static_cast<float>(gs), (cy - static_cast<float>(view.y0)) * static_cast<float>(gs),
             pixelsPerBlock, faces);
+
+    std::vector<float> depth(static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height), -1e30f);
+    fill(image, faces, view.skin != nullptr && !view.skin->empty() ? *view.skin : skin_, depth);
 
     // HumanoidArmorLayer: each worn piece's model in the figure's pose, with its material's picture.
     const auto copyPose = [&model](const auto& self, EntityPart& part) -> void {
@@ -283,6 +309,7 @@ Image PlayerPreview::render(const View& view) const {
     };
     for (std::size_t slot = 0; slot < 4; ++slot) {
         const std::string& item = view.armor[slot];
+        if (item.empty()) continue;
         const std::size_t cut = item.rfind('_');
         if (cut == std::string::npos) continue;
         std::string material = item.substr(0, cut);
@@ -294,17 +321,64 @@ Image PlayerPreview::render(const View& view) const {
         EntityPart worn = view.slim && hasSlim_ ? armorModelsSlim_[slot] : armorModels_[slot];
         copyPose(copyPose, worn);
         static constexpr std::array<bool, 7> kAll = {true, true, true, true, true, true, true};  // (armor's parts share the skin layers' names)
-        std::vector<Face> pieces;
+        std::vector<PreviewFace> pieces;
         collect(worn, Xf{}, toView, kAll, (cx - static_cast<float>(view.x0)) * static_cast<float>(gs), (cy - static_cast<float>(view.y0)) * static_cast<float>(gs), pixelsPerBlock, pieces);
         const Image* overlay = material == "leather" ? armorImage(layer, "leather_overlay", false) : nullptr;
         for (const Image* paint : {picture, overlay}) {
             if (paint == nullptr) continue;
-            for (Face& face : pieces) face.picture = paint;
-            faces.insert(faces.end(), pieces.begin(), pieces.end());
+            for (PreviewFace& face : pieces) face.picture = paint;
+            fill(image, pieces, *paint, depth);
         }
     }
-
-    fill(image, faces, view.skin != nullptr && !view.skin->empty() ? *view.skin : skin_);
+    if (view.held != nullptr && !view.held->empty()) {
+        // ItemInHandLayer: the arm, X -90, Y 180, a sixteenth sideways, an eighth down, ten sixteenths forward, then the
+        // item's third-person display transform. The mesh is drawn into the same depth as the figure, so the hand can cover it.
+        Xf armModel;
+        if (!partChain(model, Xf{}, "right_arm", armModel)) armModel = Xf{};
+        const float handDegrees = kPi / 180.0f;
+        Xf hand = mul(armModel, rotX(-90.0f * handDegrees));
+        hand = mul(hand, rotY(180.0f * handDegrees));
+        hand = mul(hand, translation({1.0f / 16.0f, 0.125f, -0.625f}));
+        hand = mul(hand, itemDisplay(view.held->transform));
+        const Xf full = mul(toView, hand);
+        const float originX = (cx - static_cast<float>(view.x0)) * static_cast<float>(gs);
+        const float originY = (cy - static_cast<float>(view.y0)) * static_cast<float>(gs);
+        std::vector<PreviewFace> heldPreviewFaces;
+        for (const HeldItemInHand::Piece& piece : view.held->pieces) {
+            if (piece.picture.empty()) continue;
+            for (const ModelQuad& quad : piece.quads) {
+                PreviewFace f;
+                V3 corners[4];
+                for (int i = 0; i < 4; ++i) {
+                    corners[i] = apply(full, {quad.pos[static_cast<std::size_t>(i)][0] + piece.translation[0],
+                                              quad.pos[static_cast<std::size_t>(i)][1] + piece.translation[1],
+                                              quad.pos[static_cast<std::size_t>(i)][2] + piece.translation[2]});
+                    f.x[static_cast<std::size_t>(i)] = originX + pixelsPerBlock * corners[i].x;
+                    f.y[static_cast<std::size_t>(i)] = originY + pixelsPerBlock * corners[i].y;
+                    f.z[static_cast<std::size_t>(i)] = -pixelsPerBlock * corners[i].z;
+                    f.u[static_cast<std::size_t>(i)] = quad.uv[static_cast<std::size_t>(i)][0];
+                    f.v[static_cast<std::size_t>(i)] = quad.uv[static_cast<std::size_t>(i)][1];
+                }
+                f.picture = &piece.picture;
+                f.shade = 1.0f;
+                if (quad.shade) {
+                    const V3 e1{corners[1].x - corners[0].x, corners[1].y - corners[0].y, corners[1].z - corners[0].z};
+                    const V3 e2{corners[2].x - corners[0].x, corners[2].y - corners[0].y, corners[2].z - corners[0].z};
+                    V3 n{e1.y * e2.z - e1.z * e2.y, e1.z * e2.x - e1.x * e2.z, e1.x * e2.y - e1.y * e2.x};
+                    const float len = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+                    if (len > 1e-6f) {
+                        n = {n.x / len, n.y / len, -n.z / len};
+                        constexpr float k0 = 1.0f / 1.42828568f, k1 = 1.0f / 1.01980390f;
+                        const float d0 = std::max(0.0f, (0.2f * n.x - 1.0f * n.y + 1.0f * n.z) * k0);
+                        const float d1 = std::max(0.0f, (-0.2f * n.x - 1.0f * n.y + 0.0f * n.z) * k1);
+                        f.shade = std::min(1.0f, (d0 + d1) * 0.6f + 0.4f);
+                    }
+                }
+                heldPreviewFaces.push_back(f);
+            }
+        }
+        if (!heldPreviewFaces.empty()) fill(image, heldPreviewFaces, view.held->pieces.front().picture, depth);
+    }
     return image;
 }
 
@@ -351,7 +425,7 @@ Image PlayerPreview::renderMount(const View& view, const Mount& mount) {
     const Xf toView = mul(translation({0.0f, mount.height / 2.0f + view.offsetY, 0.0f}), mul(pose, mul(bodyTurn, entity)));
     const float pixelsPerBlock = view.scale * static_cast<float>(gs);
     const float originX = (cx - static_cast<float>(view.x0)) * static_cast<float>(gs), originY = (cy - static_cast<float>(view.y0)) * static_cast<float>(gs);
-    std::vector<Face> faces;
+    std::vector<PreviewFace> faces;
     const auto add = [&](EntityPart part, const Image* with) {
         if (with == nullptr) return;
         turnHead(part);
@@ -373,7 +447,8 @@ Image PlayerPreview::renderMount(const View& view, const Mount& mount) {
             add(std::move(saddle), picture("equipment/" + mount.type + "_saddle/saddle"));
         }
     }
-    fill(image, faces, *coat);
+    std::vector<float> depth(static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height), -1e30f);
+    fill(image, faces, *coat, depth);
     return image;
 }
 

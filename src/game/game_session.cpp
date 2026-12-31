@@ -1724,6 +1724,9 @@ void GameSession::drawPlayerPreview(GuiGraphics& g, int x0, int y0, int x1, int 
         view.skin = &found->second;
         view.slim = skinSlim_[localSkinHash_];
     }
+    HeldItemInHand held;
+    if (!inventory_.selectedItem().isEmpty()) held = itemIcons_.heldInHand(inventory_.selectedItem());
+    if (!held.empty()) view.held = &held;
     const Image picture = playerPreview_->render(view);
     // The picture goes through a texture of its own, replaced every frame (it is small), and is drawn 1:1 over the box.
     g.textures().add("falcon:player_preview", picture);
