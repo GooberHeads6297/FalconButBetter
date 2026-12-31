@@ -55,7 +55,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"wandering_trader", MobKind::Passive, 20.0f, 0.7f, 0.0f, 16.0f, 0, 1, {{}}},  // (WanderingTrader leaves Attributes.MOVEMENT_SPEED at its default 0.7)
         {"pillager", MobKind::Hostile, 24.0f, 0.35f, 5.0f, 32.0f, kMobArcher, 5, {{{"arrow", 0, 2, 1.0f}, {"emerald", 0, 1, 1.0f}}}},
         {"vindicator", MobKind::Hostile, 24.0f, 0.35f, 5.0f, 12.0f, 0, 5, {{{"emerald", 0, 1, 1.0f}}}},
-        {"evoker", MobKind::Hostile, 24.0f, 0.5f, 5.0f, 35.0f, kMobFangs, 10, {{{"emerald", 0, 1, 1.0f}}}},
+        {"evoker", MobKind::Hostile, 24.0f, 0.5f, 5.0f, 12.0f, kMobFangs, 10, {{{"emerald", 0, 1, 1.0f}}}},
         {"illusioner", MobKind::Hostile, 32.0f, 0.5f, 5.0f, 35.0f, 0, 5, {{}}},
         {"witch", MobKind::Hostile, 26.0f, 0.25f, 0.0f, 35.0f, 0, 5, {{{"glowstone_dust", 0, 1, 0.5f}, {"redstone", 0, 1, 0.5f}}}},
         {"mooshroom", MobKind::Passive, 10.0f, 0.2f, 0.0f, 16.0f, 0, 1, {{{"beef", 1, 3, 1.0f}, {"leather", 0, 2, 1.0f}}}},
