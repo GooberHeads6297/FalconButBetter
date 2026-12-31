@@ -24,7 +24,7 @@ float compostChance(const std::string& item) {
     if (any({"apple", "azalea", "beetroot", "big_dripleaf", "carrot", "cocoa_beans", "crimson_fungus", "warped_fungus", "crimson_roots", "warped_roots", "fern", "large_fern",
              "lily_pad", "melon", "moss_block", "brown_mushroom", "red_mushroom", "nether_wart", "potato", "pumpkin", "carved_pumpkin", "sea_pickle", "shroomlight",
              "spore_blossom", "wheat", "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "red_tulip", "orange_tulip", "white_tulip", "pink_tulip", "oxeye_daisy",
-             "cornflower", "lily_of_the_valley", "wither_rose", "sunflower", "lilac", "rose_bush", "peony", "mushroom_stem"})) return 0.65f;
+             "cornflower", "lily_of_the_valley", "wither_rose", "sunflower", "lilac", "rose_bush", "peony", "mushroom_stem", "closed_eyeblossom", "open_eyeblossom", "pale_moss_block", "shelf_mushroom"})) return 0.65f;
     if (any({"cactus", "dried_kelp_block", "flowering_azalea_leaves", "glow_lichen", "melon_slice", "nether_sprouts", "sugar_cane", "tall_grass", "twisting_vines", "vine",
              "weeping_vines"})) return 0.5f;
     if (item.ends_with("_leaves") || item.ends_with("_sapling") || item.ends_with("_seeds") ||
