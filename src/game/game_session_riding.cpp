@@ -131,6 +131,7 @@ void GameSession::boardMob(int mobId) {
     ridingBoatId_ = -1;
     ridingMinecartId_ = -1;
     ridingMobId_ = mobId;
+    advancementEvent("started_riding");
     jumpRidingTicks_ = 0;
     jumpRidingScale_ = 0.0f;
     jumpRidingHeld_ = false;
