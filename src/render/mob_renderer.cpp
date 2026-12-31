@@ -169,6 +169,18 @@ std::string variantPicture(const std::string& type, int variant, const char* usu
         static const char* const kColours[5] = {"lucy", "wild", "gold", "cyan", "blue"};
         return std::string("axolotl/axolotl_") + kColours[std::clamp(variant, 0, 4)];
     }
+    // (1-based lists, in the order rollLook numbers them; 0 keeps the usual picture)
+    const auto pick = [&](const char* folder, std::initializer_list<const char*> names) {
+        return variant >= 1 && variant <= static_cast<int>(names.size()) ? std::string(folder) + names.begin()[variant - 1] : std::string(usual);
+    };
+    if (type == "pig") return pick("pig/pig_", {"temperate", "warm", "cold"});
+    if (type == "cow") return pick("cow/cow_", {"temperate", "warm", "cold"});
+    if (type == "chicken") return pick("chicken/chicken_", {"temperate", "warm", "cold"});
+    if (type == "rabbit") return pick("rabbit/rabbit_", {"brown", "white", "white_splotched", "gold", "salt", "black"});
+    if (type == "cat") return pick("cat/cat_", {"tabby", "black", "red", "siamese", "british_shorthair", "calico", "persian", "ragdoll", "white", "jellie", "all_black"});
+    if (type == "parrot") return pick("parrot/parrot_", {"red_blue", "blue", "green", "yellow_blue", "grey"});
+    if (type == "fox") return pick("fox/fox_", {"snow"});
+    if (type == "wolf") return pick("wolf/wolf_", {"ashen", "black", "chestnut", "rusty", "spotted", "striped", "woods", "snowy"});
     if (type == "wither" && variant == 1) return "wither/wither_invulnerable";
     if (type == "vex" && variant == 1) return "illager/vex_charging";
     if (type == "frog") return variant == 1 ? "frog/frog_warm" : variant == 2 ? "frog/frog_cold" : usual;
@@ -425,7 +437,13 @@ MobRenderer::Loaded& MobRenderer::load(const std::string& type, bool baby, int v
     };
     std::string error;
     std::optional<EntityPart> model;
-    if (baby) model = loadEntityModel(dataDir_, std::string("minecraft:") + spec->model + "_baby#main", error);
+    // A warm or cold farm animal has a shape of its own where the game gives it one (the cold pig's coat, the warm cow's horns).
+    const bool farm = type == "pig" || type == "cow" || type == "chicken";
+    if (farm && variant >= 2) {
+        const std::string shaped = std::string(variant == 2 ? "minecraft:warm_" : "minecraft:cold_") + spec->model + (baby ? "_baby#main" : "#main");
+        model = loadEntityModel(dataDir_, shaped, error);
+    }
+    if (!model && baby) model = loadEntityModel(dataDir_, std::string("minecraft:") + spec->model + "_baby#main", error);
     if (!model) model = loadEntityModel(dataDir_, std::string("minecraft:") + spec->model + "#main", error);
     if (!model) return entry;
     const std::string picture = variantPicture(type, variant, spec->texture);
@@ -451,8 +469,12 @@ MobRenderer::Loaded& MobRenderer::load(const std::string& type, bool baby, int v
             entry.patchTexture = std::make_unique<Texture2D>(white, FilterMode::Nearest);
         }
     }
+    if (type == "wolf") {  // WolfRenderer.getTextureLocation: tame, else angry, else wild
+        const std::string angryPath = "textures/entity/" + (variant != 0 ? picture : std::string("wolf/wolf")) + "_angry" + (baby ? "_baby" : "") + ".png";
+        if (auto angryImage = readPicture(angryPath); angryImage && !angryImage->empty()) entry.angryTexture = std::make_unique<Texture2D>(*angryImage, FilterMode::Nearest);
+    }
     if (type == "wolf") {  // a tamed wolf wears its variant's tame picture (entity/wolf/wolf_tame)
-        const std::string tamePath = std::string("textures/entity/wolf/wolf_tame") + (baby ? "_baby" : "") + ".png";
+        const std::string tamePath = std::string("textures/entity/") + (variant != 0 ? picture + "_tame" : std::string("wolf/wolf_tame")) + (baby ? "_baby" : "") + ".png";
         if (auto tameImage = readPicture(tamePath); tameImage && !tameImage->empty()) entry.tameTexture = std::make_unique<Texture2D>(*tameImage, FilterMode::Nearest);
     }
     if (type == "strider") {  // StriderRenderer.getTextureLocation: the cold one
@@ -729,7 +751,7 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
     };
     // A tamed wolf wears the tame picture of its variant rather than the wild one.
     const Texture2D* coat = pose.coat.empty() ? nullptr : entityPicture(pose.coat, pose.baby);
-    const Texture2D& skin = coat != nullptr ? *coat : pose.tamed && loaded.tameTexture ? *loaded.tameTexture : *loaded.texture;
+    const Texture2D& skin = coat != nullptr ? *coat : pose.tamed && loaded.tameTexture ? *loaded.tameTexture : pose.angry && loaded.angryTexture ? *loaded.angryTexture : *loaded.texture;
     draw(vertices, skin, 1.0f, 1.0f, 1.0f);
     if (loaded.clothes && loaded.clothesTexture) {
         EntityPart clothes = *loaded.clothes;

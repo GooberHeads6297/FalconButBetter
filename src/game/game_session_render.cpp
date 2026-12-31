@@ -149,6 +149,7 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
             }
         }
         pose.aggressive = m.target != 0 && !m.dead();
+        pose.angry = m.angry > 0 && !m.dead();
         pose.casting = pose.aggressive && std::string_view(m.species->id) == "evoker" && (m.stateTicks > 240 || m.shootCooldown > 60);  // (the summon, or fangs just cast)
         pose.tamed = m.tamed || m.mount.cold;  // (a cold strider has a picture of its own, as a tamed wolf does)
         pose.sheared = m.sheared;

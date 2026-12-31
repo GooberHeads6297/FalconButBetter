@@ -603,6 +603,7 @@ Mob* Mobs::spawn(const std::string& type, double x, double y, double z, bool per
     Mob m;
     m.id = nextId_++;
     m.species = species;
+    m.needsLook = true;
     float w = 0.6f, h = 1.8f;
     if (MobRenderer::sizeOf(type, w, h)) {
         m.width = w;
@@ -1137,6 +1138,12 @@ void Mobs::finishBirths() {
         Mob* baby = spawn(type, x, y, z);
         if (baby == nullptr) continue;
         baby->growingAge = kAnimalBabyAge;
+        if (const Mob* parent = find(random() < 0.5f ? idA : idB); parent != nullptr) {  // (the young take after one of the two)
+            baby = find(baby->id);
+            baby->variant = parent->variant;
+            baby->woolColor = parent->woolColor;
+            baby->needsLook = false;
+        }
         baby->baseSpeed = speed;
         baby->baseHealth = healthMax;
         baby->health = baby->healthValue();
@@ -2674,6 +2681,39 @@ int villagerTypeOf(std::string_view biome) {
     return 3;
 }
 
+// The look a fresh animal gets from where it stands: the number kept in Mob::variant (0: the species' usual picture), and a sheep's colour.
+void rollLook(Mob& m, std::string_view biome, const std::function<int(int)>& below) {
+    if (const auto colon = biome.find(':'); colon != std::string_view::npos) biome.remove_prefix(colon + 1);
+    const std::string_view species = m.species->id;
+    const auto any = [biome](std::initializer_list<std::string_view> names) { return std::find(names.begin(), names.end(), biome) != names.end(); };
+    const bool snowy = any({"snowy_plains", "ice_spikes", "frozen_ocean", "snowy_taiga", "frozen_river", "snowy_beach", "frozen_peaks", "jagged_peaks", "snowy_slopes", "grove", "ice_caves"});
+    // BiomeTags.SPAWNS_COLD_VARIANT_FARM_ANIMALS / SPAWNS_WARM_VARIANT_FARM_ANIMALS
+    const bool cold = snowy || any({"deep_dark", "the_end", "end_highlands", "end_midlands", "small_end_islands", "end_barrens", "cold_ocean", "deep_cold_ocean", "old_growth_pine_taiga",
+                                    "old_growth_spruce_taiga", "taiga", "windswept_forest", "windswept_gravelly_hills", "windswept_hills", "stony_peaks", "dappled_forest", "deep_frozen_ocean"});
+    const bool warm = any({"desert", "warm_ocean", "bamboo_jungle", "jungle", "sparse_jungle", "savanna", "savanna_plateau", "windswept_savanna", "nether_wastes", "soul_sand_valley",
+                           "crimson_forest", "warped_forest", "basalt_deltas", "badlands", "eroded_badlands", "wooded_badlands", "mangrove_swamp", "deep_lukewarm_ocean", "lukewarm_ocean"});
+    if (species == "pig" || species == "cow" || species == "chicken") {
+        m.variant = warm ? 2 : cold ? 3 : 1;
+    } else if (species == "sheep") {  // SheepColorSpawnRules (DyeColor's numbers: white 0, pink 6, gray 7, light gray 8, brown 12, black 15)
+        const int roll = below(100);
+        const std::array<int, 5> colors = warm ? std::array<int, 5>{7, 8, 0, 15, 12} : cold ? std::array<int, 5>{8, 7, 0, 12, 15} : std::array<int, 5>{15, 7, 8, 12, 0};
+        m.woolColor = roll < 5 ? colors[0] : roll < 10 ? colors[1] : roll < 15 ? colors[2] : roll < 18 ? colors[3] : colors[4];
+        if (roll >= 18 && below(500) == 0) m.woolColor = 6;
+    } else if (species == "rabbit") {  // Rabbit.getRandomRabbitVariant (the renderer's list, from 1)
+        const int roll = below(100);
+        m.variant = snowy ? (roll < 80 ? 2 : 3) : biome == "desert" ? 4 : roll < 50 ? 1 : roll < 90 ? 5 : 6;
+    } else if (species == "cat") {  // (every coat but the all-black one, which only a witch's hut or a full moon gives)
+        m.variant = 1 + below(10);
+    } else if (species == "parrot") {
+        m.variant = 1 + below(5);
+    } else if (species == "fox") {
+        m.variant = snowy ? 1 : 0;
+    } else if (species == "wolf") {  // the wolf_variant files' spawn conditions
+        m.variant = biome == "snowy_taiga" ? 1 : biome == "old_growth_pine_taiga" ? 2 : biome == "old_growth_spruce_taiga" ? 3 : any({"bamboo_jungle", "jungle", "sparse_jungle"}) ? 4
+                    : any({"savanna", "savanna_plateau", "windswept_savanna"}) ? 5 : any({"badlands", "eroded_badlands", "wooded_badlands"}) ? 6 : biome == "forest" ? 7 : biome == "grove" ? 8 : 0;
+    }
+}
+
 }  // namespace
 
 void Mobs::tickMob(Mob& m, const MobTick& in) {
@@ -2684,6 +2724,13 @@ void Mobs::tickMob(Mob& m, const MobTick& in) {
     m.yawo = m.yaw;
     ++m.age;
     ++m.navTick;  // (PathNavigation.tick: once for every mob, whatever its goals ask of it)
+    if (m.needsLook && in.biomeAt) {
+        std::string biome;
+        if (in.biomeAt(static_cast<int>(std::floor(m.x)), static_cast<int>(std::floor(m.y)), static_cast<int>(std::floor(m.z)), biome)) {
+            rollLook(m, biome, [this](int bound) { return randomInt(bound); });
+            m.needsLook = false;
+        }
+    }
     // VillagerType.byBiome, once, where the villager first stands: its clothes stay the same wherever it walks. 0 is "not looked yet".
     if (m.variant == 0 && in.biomeAt && (std::string_view(m.species->id) == "villager" || std::string_view(m.species->id) == "zombie_villager")) {
         std::string biome;
@@ -3826,6 +3873,7 @@ void Mobs::fromNbt(const NbtTag& tag) {
             m->ignited = t.getBool("ignited");
             m->conversion = static_cast<int>(t.getInt("ConversionTime"));
             m->variant = static_cast<int>(t.getInt("Variant"));
+            m->needsLook = false;  // (a saved mob looks as it did)
             m->stateTicks = static_cast<int>(t.getInt("StateTicks"));
             m->angry = static_cast<int>(t.getInt("angry"));
             m->growingAge = std::clamp(static_cast<int>(t.getInt("Age")), kAnimalBabyAge, kAnimalBreedCooldown);
