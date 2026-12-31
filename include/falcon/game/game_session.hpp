@@ -293,6 +293,8 @@ public:
     [[nodiscard]] std::string describe() const;
     // Survival and adventure show hearts, food and the experience bar (Hud: gameMode.canHurtPlayer / hasExperience); creative and spectator do not.
     [[nodiscard]] bool survivalBars() const { return info_.gameType == 0 || info_.gameType == 2; }
+    // Hardcore is survival with no respawn: the death screen is Game Over, and Spectate World is the way on.
+    [[nodiscard]] bool hardcore() const { return info_.hardcore; }
     // What the bars show (nothing changes health, food or experience yet, see Vitals); `--vitals` sets it for screenshots. The maximum stays what the effects make
     // it (health boost), so that a screenshot aid does not quietly take the extra hearts away.
     void setVitals(const Vitals& vitals) {
@@ -473,16 +475,18 @@ public:
         deathRequested_ = false;
         return asked;
     }
-    // The game rule immediate_respawn: the client respawns at once instead of showing the death screen.
-    [[nodiscard]] bool immediateRespawn() const { return !remote_ && gameRuleOn("immediate_respawn"); }
+    // The game rule immediate_respawn: the client respawns at once instead of showing the death screen. Hardcore still shows Game Over.
+    [[nodiscard]] bool immediateRespawn() const { return remote_ == nullptr && !info_.hardcore && gameRuleOn("immediate_respawn"); }
     // True once when the player goes through the End exit portal: the game shows the end credits.
     [[nodiscard]] bool consumeWinRequest() {
         const bool asked = winRequested_;
         winRequested_ = false;
         return asked;
     }
-    // Back at the spawn with full health (the death screen's Respawn).
+    // Back at the spawn with full health (the death screen's Respawn). Hardcore has no respawn: this spectates instead.
     void respawn();
+    // Hardcore's Spectate World: stay where the player died, flying, with no survival bars.
+    void spectateAfterDeath();
 
     // ---- saving ----
     // Writes the player, the items lying about and every changed block to <world>/falcon_save.dat. Only worlds Falcon made are saved (a world made by

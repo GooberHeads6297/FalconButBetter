@@ -841,21 +841,24 @@ void GameSession::save(bool inBackground) {
     WorldSave out;
     out.hasPlayer = true;
     SavedPlayer& p = out.player;
-    // A player who is dead when the world is left starts again at the spawn with full health, as after Respawn.
-    p.x = dead_ ? spawn_[0] : player_.x;
-    p.y = dead_ ? spawn_[1] : player_.y;
-    p.z = dead_ ? spawn_[2] : player_.z;
+    // A survival player who is dead when the world is left starts again at the spawn with full health, as after Respawn.
+    // A hardcore death has no respawn: the save keeps the body where it fell, as a spectator.
+    const bool hardcoreDeath = dead_ && info_.hardcore;
+    const bool reviveDead = dead_ && !info_.hardcore;
+    p.x = reviveDead ? spawn_[0] : player_.x;
+    p.y = reviveDead ? spawn_[1] : player_.y;
+    p.z = reviveDead ? spawn_[2] : player_.z;
     p.yaw = player_.yaw;
     p.pitch = player_.pitch;
-    p.flying = player_.flying;
-    p.health = dead_ ? vitals_.maxHealth : vitals_.health;
-    p.food = dead_ ? 20 : vitals_.food;
+    p.flying = hardcoreDeath ? true : player_.flying;
+    p.health = reviveDead ? vitals_.maxHealth : vitals_.health;
+    p.food = reviveDead ? 20 : vitals_.food;
     p.saturation = vitals_.saturation;
     p.level = vitals_.level;
     p.progress = vitals_.progress;
     p.selectedSlot = inventory_.selected;
     p.lastDeath = lastDeath_;
-    p.gameType = info_.gameType;
+    p.gameType = hardcoreDeath ? 3 : info_.gameType;
     p.enchantmentSeed = enchantmentSeed_;
     p.hasEnchantmentSeed = true;
     for (int slot = 0; slot < Inventory::kSize; ++slot) {
@@ -889,7 +892,7 @@ void GameSession::save(bool inBackground) {
     out.thunderTime = weather_.thunderTime;
     out.clearWeatherTime = weather_.clearWeatherTime;
     out.mobs = dims_[0].mobs;
-    out.dimension = dead_ ? 0 : dimension_;
+    out.dimension = (dead_ && !info_.hardcore) ? 0 : dimension_;
     out.dragonState = dragonDead_ ? 2 : dragonStarted_ ? 1 : 0;
     out.gameTime = gameTime_;
     // Everything to be written is now a copy (the block edits, shared with the game, lock themselves): making the files and writing them needs no more of the game.

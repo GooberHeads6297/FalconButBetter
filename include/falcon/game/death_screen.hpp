@@ -6,7 +6,8 @@
 namespace falcon {
 
 // "You Died!" (the game's DeathScreen): the world behind it goes red, the title is drawn at double size with the score under it, and two buttons:
-// Respawn (back at the spawn with full health) and Title Screen (leave the world). Escape does nothing here, as in the game.
+// Respawn (back at the spawn with full health) and Title Screen (leave the world). Hardcore is "Game Over!" with Spectate World instead of Respawn.
+// Escape does nothing here, as in the game.
 class DeathScreen : public Screen {
 public:
     DeathScreen(ScreenNavigator& navigator, ScreenServices& services) : Screen(navigator), services_(services) {}

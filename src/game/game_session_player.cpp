@@ -881,7 +881,24 @@ void GameSession::die() {
     }
 }
 
+void GameSession::spectateAfterDeath() {
+    dead_ = false;
+    deathRequested_ = false;
+    hurtTime_ = invulnerableTime_ = 0;
+    lastHurt_ = 0.0f;
+    if (info_.gameType != 3) setGameType(3);
+    else {
+        player_.canFly = true;
+        player_.spectator = true;
+        player_.flying = true;
+    }
+}
+
 void GameSession::respawn() {
+    if (info_.hardcore && !remote_) {  // hardcore has no second life: Spectate World is the way on
+        spectateAfterDeath();
+        return;
+    }
     if (remote_) {  // ServerboundClientCommandPacket PERFORM_RESPAWN: the server puts the player back (a position, the health, the inventory) and says so
         remote_->sendRespawn();
         dead_ = false;
