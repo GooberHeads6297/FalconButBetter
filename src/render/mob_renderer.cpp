@@ -400,6 +400,16 @@ MobRenderer::Loaded& MobRenderer::load(const std::string& type, bool baby, int v
         std::string smallError;
         if (auto small = loadEntityModel(dataDir_, "minecraft:armor_stand_small#main", smallError)) entry.small = std::move(*small);
     }
+    if (type.ends_with("_boat")) {  // (a raft has none: it sits on top of the water)
+        std::string patchError;
+        if (auto patch = loadEntityModel(dataDir_, "minecraft:boat#water_patch", patchError)) {
+            Image white;
+            white.width = white.height = 1;
+            white.rgba = {255, 255, 255, 255};
+            entry.waterPatch = std::move(*patch);
+            entry.patchTexture = std::make_unique<Texture2D>(white, FilterMode::Nearest);
+        }
+    }
     if (type == "wolf") {  // a tamed wolf wears its variant's tame picture (entity/wolf/wolf_tame)
         const std::string tamePath = std::string("textures/entity/wolf/wolf_tame") + (baby ? "_baby" : "") + ".png";
         if (auto tameImage = readPicture(tamePath); tameImage && !tameImage->empty()) entry.tameTexture = std::make_unique<Texture2D>(*tameImage, FilterMode::Nearest);
@@ -508,7 +518,8 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
             if (part == nullptr) return;
             const auto lerp = [](float t, float from, float to) { return from + std::clamp(t, 0.0f, 1.0f) * (to - from); };
             part->rotation[0] = lerp((std::sin(-rowing) + 1.0f) / 2.0f, -kPi / 3.0f, -kPi / 12.0f);
-            part->rotation[1] = right ? kPi : lerp((std::sin(-rowing + 1.0f) + 1.0f) / 2.0f, -kPi / 4.0f, kPi / 4.0f);
+            const float sweep = lerp((std::sin(-rowing + 1.0f) + 1.0f) / 2.0f, -kPi / 4.0f, kPi / 4.0f);
+            part->rotation[1] = right ? kPi - sweep : sweep;
         };
         paddle("left_paddle", pose.paddleRowing[0], false);
         paddle("right_paddle", pose.paddleRowing[1], true);
@@ -724,6 +735,21 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         draw(list, loaded.outerTexture ? *loaded.outerTexture : *loaded.texture, 1.0f, 1.0f, 1.0f);
         gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
         gl::Disable(gl::BLEND);
+    }
+    // RenderTypes.waterMask: the inside of the hull goes into the depth buffer only, so the water drawn after the entities stops at it.
+    if (loaded.waterPatch && !pose.boatUnderwater) {
+        std::vector<Vertex> list;
+        collect(*loaded.waterPatch, Xf{}, entity, all, list);
+        if (!list.empty()) {
+            bindShader();
+            loaded.patchTexture->bind(0);
+            gl::Enable(gl::BLEND);
+            gl::BlendFuncSeparate(gl::ZERO, gl::ONE, gl::ZERO, gl::ONE);
+            gl::BufferData(gl::ARRAY_BUFFER, static_cast<gl::GLsizeiptr>(list.size() * sizeof(Vertex)), list.data(), gl::STREAM_DRAW);
+            gl::DrawArrays(gl::TRIANGLES, 0, static_cast<gl::GLsizei>(list.size()));
+            gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
+            gl::Disable(gl::BLEND);
+        }
     }
     gl::BindVertexArray(0);
 }

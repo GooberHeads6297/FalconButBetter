@@ -438,6 +438,7 @@ void GameSession::renderLocalBoats(const std::array<double, 3>& camPos) {
         pose.bodyYaw = boat.yawo + wrapYaw(boat.body.yaw - boat.yawo) * partial;
         pose.paddleRowing[0] = boat.body.rowingTime(0, partial);
         pose.paddleRowing[1] = boat.body.rowingTime(1, partial);
+        pose.boatUnderwater = boat.body.status() == BoatStatus::UnderWater || boat.body.status() == BoatStatus::UnderFlowingWater;
         // AbstractBoatRenderer: while a blow's shake lasts the boat rocks about its length, a little more the more damage it has taken.
         const float hurt = static_cast<float>(boat.body.hurtTime) - partial;
         const float damageTime = std::max(boat.body.damage - partial, 0.0f);

@@ -57,6 +57,7 @@ struct MobPose {
     std::array<float, 2> paddleRowing{};
     // A boat that has just been hit rocks about its length by this many degrees (AbstractBoatRenderer's hurtTime shake).
     float boatShake = 0.0f;
+    bool boatUnderwater = false;  // no water mask then: the water is meant to be seen
     // What it wears, head, chest, legs, feet: the item's name ("iron_helmet"), "" for an empty slot. Drawn as the mob's own armour layers (the
     // game's "minecraft:<model>#helmet" ... in entity-models.json) in the body's pose, with the game's armour pictures
     // (textures/entity/equipment/humanoid/iron). What it holds is mainHand, below.
@@ -152,6 +153,8 @@ private:
         std::optional<EntityPart> outer;  // a slime's see-through shell
         std::unique_ptr<Texture2D> outerTexture;  // its own picture, when it is not the body's (a breeze's wind)
         std::optional<EntityPart> small;  // an armor stand's small model
+        std::optional<EntityPart> waterPatch;  // a boat's lid for the water (BoatRenderer's waterPatchModel)
+        std::unique_ptr<Texture2D> patchTexture;
         std::optional<EntityPart> saddle;  // the saddle's own model, over the body
         std::unique_ptr<Texture2D> saddleTexture;
         std::optional<EntityPart> bodyArmor;  // a horse's armour layer
