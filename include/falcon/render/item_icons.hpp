@@ -9,6 +9,7 @@
 
 #include <nlohmann/json_fwd.hpp>
 
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -42,6 +43,8 @@ struct IconPart {
     std::string special;
     std::string specialDetail;         // the banner's colour, the head's kind
     std::string specialTexture;        // a chest's texture ("normal", "ender" ...)
+    // Composite item models (a bed's head and foot) place each piece with this translation, in block units.
+    std::array<float, 3> translation{0.0f, 0.0f, 0.0f};
 };
 
 struct ResolvedItemModel {
