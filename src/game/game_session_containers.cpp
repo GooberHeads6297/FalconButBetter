@@ -471,7 +471,10 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
         return true;
     }
     if (name == "lectern") {  // LecternBlock.useWithoutItem: the page the book was left open at; an empty lectern takes the click no way
-        if (openLectern(x, y, z)) return true;
+        if (openLectern(x, y, z)) {
+            addStat("custom/interact_with_lectern");
+            return true;
+        }
         return false;  // (the click goes on: a book in the hand is put on it, LecternBlock.tryPlaceBook)
     }
     if (name == "crafter") {  // CrafterBlock.useWithoutItem: the grid, its switches and the preview of what a pulse would make
