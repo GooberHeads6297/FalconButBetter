@@ -328,6 +328,7 @@ void GameSession::attackMob(int id) {
             if (m.id == id && (m.dead() || ((m.species->traits & kMobDragon) != 0 && m.dragonPhase == 9))) {
                 ++stats_["custom/mob_kills"];
                 ++stats_["killed/" + species];
+                advancementEvent("player_killed_entity", species);
             }
         }
     }
