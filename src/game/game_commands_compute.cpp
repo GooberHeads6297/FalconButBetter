@@ -198,7 +198,7 @@ int CommandRunner::computeInt(ComputeContext& context, const Json& provider) {
     };
     if (type == "constant") return of("value");
     if (type == "conditional" || type == "number_dispatcher" || type == "weighted_list") return computeInt(context, computeChoice(context, type, provider));
-    if (type == "abs") return whole(std::llabs(of("input")));
+    if (type == "abs") return whole(std::abs(static_cast<std::int64_t>(of("input"))));
     if (type == "negate") return whole(-static_cast<std::int64_t>(of("input")));
     if (type == "sum" || type == "add" || type == "avg" || type == "mul" || type == "max" || type == "min") {
         const std::vector<int> values = each();
