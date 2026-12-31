@@ -179,7 +179,10 @@ bool GameSession::useItemOnBlock(ItemStack& stack, const BlockHit& hit) {
     if (washInCauldron(stack, hit)) return true;
     if (handFree && useShelf(stack, hit)) return true;
     if (handFree && usePot(stack, hit)) return true;
-    if (handFree && useCampfire(stack, hit)) return true;
+    if (handFree && useCampfire(stack, hit)) {
+        addStat("custom/interact_with_campfire");
+        return true;
+    }
     // BellBlock.useWithoutItem: a hand on the side of the bell rings it (the top of a standing one and the posts do not).
     if (block == "bell" && handFree && hit.face != kDown && hit.face != kUp) {
         playWorldSound("block.bell.use", SoundSource::Blocks, 2.0f, 1.0f, &where);
