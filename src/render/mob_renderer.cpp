@@ -84,6 +84,7 @@ constexpr MobSpec kMobs[] = {
     {"ocelot", "ocelot", "cat/ocelot", 'q', 1.0f, 0.6f, 0.7f},
     {"cat", "cat", "cat/cat_tabby", 'q', 1.0f, 0.6f, 0.7f},
     {"llama", "llama", "llama/llama_brown", 'q', 1.0f, 0.9f, 1.87f},
+    {"trader_llama", "trader_llama", "llama/llama_brown", 'q', 1.0f, 0.9f, 1.87f},
     {"polar_bear", "polar_bear", "bear/polarbear", 'q', 1.0f, 1.4f, 1.4f},
     {"panda", "panda", "panda/panda", 'q', 1.0f, 1.3f, 1.25f},
     {"hoglin", "hoglin", "hoglin/hoglin", 'q', 1.0f, 1.3964844f, 1.4f},
