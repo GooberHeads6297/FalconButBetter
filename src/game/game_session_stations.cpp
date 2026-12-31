@@ -511,6 +511,11 @@ void GameSession::tickBeacons() {
         if (registry_->type(renderer_.level().block(pos[0], pos[1], pos[2])).name != "beacon") continue;  // (the block was taken away)
         const int level = beaconLevelAt(pos[0], pos[1], pos[2]);
         storage->beacon.level = level;
+        // BeaconBlockEntity.tick: a beacon with levels and an open beam hums every 80 ticks, power chosen or not.
+        if (level > 0) {
+            const std::array<double, 3> at = {pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5};
+            playWorldSound("block.beacon.ambient", SoundSource::Blocks, 1.0f, 1.0f, &at);
+        }
         const BeaconPower* first = beaconPowerById(storage->beacon.primary);
         if (level <= 0 || first == nullptr) continue;
         if (level < first->level) continue;  // (the pyramid was broken under a power it can no longer give)
