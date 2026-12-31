@@ -469,6 +469,7 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
         playWorldSound("item.shield.block", SoundSource::Players, 1.0f, 0.8f + 0.4f * randomFloat());
         ItemStack& shield = inventory_.item(usedSlot_);
         const int wear = projectiles::shieldWear(amount);
+        stats_["custom/damage_blocked_by_shield"] += static_cast<std::int64_t>(std::lround(amount * 10.0f));
         for (int i = 0; i < wear && shield.isDamageable(); ++i) {
             if (!wearSkipped(shield)) ++shield.damage;
         }
