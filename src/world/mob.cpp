@@ -41,6 +41,10 @@ int ambientSoundInterval(std::string_view species) {
     for (const std::string_view s : kGolem) {
         if (s == species) return 120;
     }
+    static constexpr std::string_view kWater[] = {"squid", "glow_squid", "dolphin", "tadpole", "cod", "salmon", "pufferfish", "tropical_fish"};  // WaterAnimal / AgeableWaterCreature: 120
+    for (const std::string_view s : kWater) {
+        if (s == species) return 120;
+    }
     return 80;
 }
 
