@@ -1,7 +1,7 @@
 // Everything the page states as a number lives here, with where it comes from. The measurements are those of
 // docs/vs-vanilla.md (docs/benchmarks/vs-vanilla.json) and docs/performance.md; change them together with those files.
 
-export const VERSION = '1.5.1';
+export const VERSION = '1.5.2';
 export const REPO = 'https://github.com/itarqos5/Falcon';
 export const RELEASE = 'https://github.com/itarqos5/Falcon/releases/latest';
 export const LICENSE = 'Source available';
@@ -25,7 +25,7 @@ export const downloads: Download[] = [
     systems: 'Windows 10 & 11, x86-64',
     file: 'FalconLauncher.exe',
     format: '.exe',
-    size: '19.7 MB',
+    size: '33.2 MB',
     note: 'The launcher and the client in one program.',
     checksum: false,
   },
@@ -161,6 +161,23 @@ export const shots = [
 ];
 
 export const changelog = [
+  {
+    version: '1.5.2',
+    date: '31 December 2026',
+    summary: 'Terrain closer to the game, far less memory, and many fixes.',
+    items: [
+      'World generation is closer to the game: 99.2% of Overworld blocks, 98.8% of the Nether and 99.99% of the End match on the measured seed',
+      'Ancient city caverns and the ground under villages and outposts are shaped as in the game, and jigsaw structures pick the same pieces',
+      'Much less memory: about 280 MB flying at render distance 8 (was 430 to 470 with LODs), and 3 to 14 MB shown on the main menu',
+      'Chests in structures have loot, their lids open and shut, and outposts no longer stand on a patch of bare dirt',
+      'Villages are laid out as the game lays them out and are no longer cut off',
+      'Melee combat, mob pathfinding, doors and breeding follow the game more closely',
+      'Android (APK) and Apple silicon Mac builds, with touch controls on phones',
+      'Banners, shulker boxes, heads, pots, bells and more are drawn in the world',
+      'The launcher copy in the Start menu no longer closes without a word',
+      'Licence changed to the Falcon License (PolyForm Shield 1.0.0 with additional terms)',
+    ],
+  },
   {
     version: '1.5.1',
     date: '28 December 2026',

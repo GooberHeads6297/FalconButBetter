@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(Falcon
-    VERSION 1.5.1
+    VERSION 1.5.2
     DESCRIPTION "Falcon - a C++ reimplementation of the Minecraft Java client"
     LANGUAGES CXX C
 )
