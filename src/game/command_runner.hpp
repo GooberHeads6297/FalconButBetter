@@ -499,6 +499,14 @@ struct CommandRunner {
     void fillBlocks();
     void fillBiomeCommand();
     void placeCommand();
+    // /compute (game_commands_compute.cpp)
+    void computeCommand();
+    int computeInt(struct ComputeContext& context, const nlohmann::json& provider);
+    float computeFloat(struct ComputeContext& context, const nlohmann::json& provider);
+    nlohmann::json computeChoice(struct ComputeContext& context, const std::string& type, const nlohmann::json& provider);
+    bool computeCondition(struct ComputeContext& context, const nlohmann::json& condition);
+    [[nodiscard]] float computeRandom();
+    [[nodiscard]] std::optional<double> computeStored(const nlohmann::json& provider);
     void gamerule();
     void timeCommand();
     void experience();

@@ -283,7 +283,7 @@ ArgResult parseArgument(const CommandNode& node, const std::string& text, std::s
         const std::size_t close = groupEnd(text, pos);
         return close == std::string::npos ? missing() : done(close);
     }
-    if (p == "minecraft:nbt_tag") {
+    if (p == "minecraft:nbt_tag" || p == "minecraft:context_int_provider" || p == "minecraft:context_float_provider") {
         if (pos >= text.size()) return missing();
         if (text[pos] == '{' || text[pos] == '[') {
             const std::size_t close = groupEnd(text, pos);
