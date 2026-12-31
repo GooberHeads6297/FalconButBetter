@@ -46,6 +46,10 @@ void GameSession::saveCommandData() const {
         if (o.format) root["objectives"][name]["format"] = *o.format;
     }
     root["sidebar"] = sidebarObjective_;
+    for (const auto& [where, cells] : biomeEdits_) {
+        const auto [dimension, cx, cz] = where;
+        root["biomes"].push_back({{"dimension", dimension}, {"x", cx}, {"z", cz}, {"cells", cells}});
+    }
     root["teamSidebars"] = teamSidebars_;
     root["border"] = {{"x", border_.x}, {"z", border_.z}, {"from", border_.from}, {"to", border_.to},
                       {"start", border_.startTick}, {"end", border_.endTick}, {"damage", border_.damagePerBlock}, {"safeZone", border_.safeZone},
@@ -94,6 +98,9 @@ void GameSession::loadCommandData() {
     if (!root.is_object()) return;
     try {  // (a file edited by hand may hold the wrong kind of value anywhere)
         tags_ = root.value("tags", std::set<std::string>());
+        for (const json& v : root.value("biomes", json::array())) {
+            biomeEdits_[{v.value("dimension", 0), v.value("x", 0), v.value("z", 0)}] = v.value("cells", std::map<int, std::string>());
+        }
         const json objectives = root.value("objectives", json::object());
         for (const auto& [name, v] : objectives.items()) {
             Objective& o = objectives_[name];

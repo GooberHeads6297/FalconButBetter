@@ -1441,6 +1441,10 @@ private:
     std::map<int, MapPicture> mapTextures_;
     std::unordered_set<ChunkPos, ChunkPosHash> spawnerScanned_;  // loaded chunks already searched for spawner blocks
     std::unordered_set<ChunkPos, ChunkPosHash> lootScanned_;     // loaded chunks whose Chunk::pendingLoot has been moved into storages_
+    // What /fillbiome set: by dimension and chunk, the biome of each changed cell; and the grid each loaded chunk was last given.
+    std::map<std::tuple<int, int, int>, std::map<int, std::string>> biomeEdits_;
+    std::map<std::pair<int, int>, std::weak_ptr<const BiomeGrid>> biomeApplied_;
+    void applyBiomeEdits();
     Player player_;
 
     Inventory inventory_;

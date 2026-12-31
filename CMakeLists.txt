@@ -704,6 +704,7 @@ add_library(falcon_core
     src/game/game_commands.cpp
     src/game/game_commands_team.cpp
     src/game/game_commands_save.cpp
+    src/game/game_commands_world.cpp
     src/game/game_commands_data.cpp
     src/game/game_commands_function.cpp
     src/game/game_commands_item.cpp

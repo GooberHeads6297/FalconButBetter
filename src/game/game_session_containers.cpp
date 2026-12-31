@@ -551,6 +551,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
 void GameSession::tickContainers() {
     if (remote_) return;
     adoptPendingLoot();
+    applyBiomeEdits();
     packBrokenShulkers();
     // A villager's window follows the villager: a restock (twice a day) puts an offer that was used up back in stock, and the result slot has to
     // be there again for the next click, as the game's menu re-reads its offers every slot change.
