@@ -50,7 +50,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"snow_golem", MobKind::Passive, 4.0f, 0.2f, 0.0f, 16.0f, kMobNoFallDamage | kMobHurtByWater, 1, {{{"snowball", 0, 15, 1.0f}}}},
         {"piglin", MobKind::Neutral, 16.0f, 0.35f, 5.0f, 35.0f, kMobAngryWhenHurt | kMobFireImmune, 5, {{}}},
         {"piglin_brute", MobKind::Hostile, 50.0f, 0.35f, 7.0f, 12.0f, kMobFireImmune, 5, {{}}},
-        {"drowned", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, 0, 5, {{{"rotten_flesh", 0, 2, 1.0f}, {"copper_ingot", 1, 1, 0.11f}}}},
+        {"drowned", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, 0, 5, {{{"rotten_flesh", 0, 2, 1.0f}, {"copper_ingot", 1, 1, 0.11f, true}}}},
         {"zombie_villager", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, kMobBurnsInDaylight, 5, {{{"rotten_flesh", 0, 2, 1.0f}}}},
         {"villager", MobKind::Passive, 20.0f, 0.5f, 0.0f, 16.0f, 0, 1, {{}}, 48.0f},
         {"wandering_trader", MobKind::Passive, 20.0f, 0.7f, 0.0f, 16.0f, 0, 1, {{}}},  // (WanderingTrader leaves Attributes.MOVEMENT_SPEED at its default 0.7)
@@ -72,7 +72,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"polar_bear", MobKind::Neutral, 30.0f, 0.25f, 6.0f, 20.0f, kMobAngryWhenHurt, 1, {{{"cod", 0, 2, 1.0f}}}},
         {"panda", MobKind::Passive, 20.0f, 0.15f, 0.0f, 16.0f, 0, 1, {{{"bamboo", 1, 1, 1.0f}}}},
         {"hoglin", MobKind::Hostile, 40.0f, 0.3f, 6.0f, 35.0f, kMobFireImmune, 5, {{{"porkchop", 2, 4, 1.0f}, {"leather", 0, 1, 1.0f}}}},
-        {"rabbit", MobKind::Passive, 3.0f, 0.3f, 0.0f, 16.0f, kMobNoFallDamage, 1, {{{"rabbit", 1, 1, 1.0f}, {"rabbit_hide", 0, 1, 1.0f}, {"rabbit_foot", 1, 1, 0.1f}}}},
+        {"rabbit", MobKind::Passive, 3.0f, 0.3f, 0.0f, 16.0f, kMobNoFallDamage, 1, {{{"rabbit", 1, 1, 1.0f}, {"rabbit_hide", 0, 1, 1.0f}, {"rabbit_foot", 1, 1, 0.1f, true}}}},
         {"bat", MobKind::Passive, 6.0f, 0.1f, 0.0f, 16.0f, kMobFlies | kMobNoFallDamage, 0, {{}}},
         {"silverfish", MobKind::Hostile, 8.0f, 0.25f, 1.0f, 16.0f, 0, 5, {{}}},
         {"endermite", MobKind::Hostile, 8.0f, 0.25f, 2.0f, 16.0f, 0, 3, {{}}},
@@ -887,7 +887,7 @@ void Mobs::die(Mob& m) {
             if (drop.item == nullptr || !loot) break;
             std::string_view name = drop.item;
             // killed_by_player in the tables: a blaze's rod, a spider's eye and the undead's rare iron only come of the player's own kill.
-            if (!byPlayer && (drop.playerOnly || name == "blaze_rod" || name == "spider_eye" || drop.chance < 0.2f)) continue;
+            if (!byPlayer && (drop.playerOnly || name == "blaze_rod" || name == "spider_eye")) continue;
             if (random() >= drop.chance) continue;
             if (name == "cod" && std::string_view(m.species->id) == "polar_bear" && randomInt(4) == 0) name = "salmon";  // (one pool, weighted 3 to 1)
             // Sheep's loot goes by its colour, and a shorn one has none to leave.
