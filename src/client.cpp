@@ -1,6 +1,7 @@
 #include "falcon/util/game_version.hpp"
 #include "falcon/game/touch_controls.hpp"
 #include "falcon/platform/system_info.hpp"
+#include "falcon/platform/discord_presence.hpp"
 #include "falcon/game/options_video_screens.hpp"
 #include "falcon/client.hpp"
 #include "falcon/util/log.hpp"
@@ -1129,6 +1130,8 @@ int Client::run() {
     // sees it down - the gameplay keys are polled once a tick, and a press and a release inside one frame would be gone before that.
     std::vector<std::pair<int, long long>> tapReleases;  // (the key, the frame its release is due)
     long long frameCount = 0;
+    std::optional<DiscordPresence> discord;  // there while the setting is on; a test run shows nothing on anyone's profile unless asked to
+    const bool discordAllowed = !background || std::getenv("FALCON_DISCORD") != nullptr;
     // --record: the frame clock the run is written on (see --record). The first frame written is time zero of the video, and
     // everything a script times - --key 87@2 is two seconds in - counts from there.
     const double recordFrameMillis = 1000.0 / static_cast<double>(std::max(1, options_.recordFps));
@@ -1439,6 +1442,19 @@ int Client::run() {
                     if (!why.empty() && why[0] >= 'a' && why[0] <= 'z') why[0] = static_cast<char>(why[0] - 'a' + 'A');
                     navigator.push(std::make_unique<ConfirmScreen>(navigator, "Could not open the world", why, language.get("gui.done"),
                                                                     language.get("gui.cancel"), [](bool) {}));
+                }
+            }
+        }
+        if ((frameCount & 15) == 1) {  // (a few times a second is plenty)
+            if (!discordAllowed || !gameOptions.discordPresence) {
+                discord.reset();
+            } else {
+                if (!discord) discord.emplace();
+                if (session == nullptr) {
+                    discord->set("In the menus", "");
+                } else {
+                    const int dimension = session->dimension();
+                    discord->set(session->isRemote() ? "Playing multiplayer" : "Playing singleplayer", dimension == 1 ? "In the Nether" : dimension == 2 ? "In the End" : "In the Overworld");
                 }
             }
         }

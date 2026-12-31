@@ -239,3 +239,10 @@ cost of each loading step.
 * Incompatible resource packs show the red warning row, but selecting one skips the game's confirmation dialog; pack overlays and `pack.mcmeta` filters are not read; dropping files onto the window to add packs is not implemented.
 
 Text outside the bitmap font sheets (CJK, Hindi, Thai, ...) uses the game's Unifont data, decoded the first time a character needs it (about 6 MB of RAM once used) and drawn from an on-demand atlas. Long button labels are cut with "..." instead of scrolling.
+
+## Discord Rich Presence
+
+With a Discord app open on the same machine, your profile shows Falcon: in the menus, singleplayer or multiplayer, the dimension and the time played. No world name,
+server address or player name is sent. Falcon Extras has the switch (on unless you turn it off). It works on Windows, Linux (also Flatpak, Snap and Vesktop) and macOS;
+Android has none, as its Discord app offers nothing to connect to. Test runs (`--capture`, `--background`) show nothing unless `FALCON_DISCORD=1`; `FALCON_DISCORD_LOG=1` logs the replies.
+(`platform/discord_presence.hpp`)

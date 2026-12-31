@@ -356,6 +356,7 @@ add_library(falcon_base
     src/platform/clipboard.cpp
     src/platform/memory.cpp
     src/platform/system_info.cpp
+    src/platform/discord_presence.cpp
     src/platform/ownership.cpp
     src/platform/http.cpp
     src/platform/image_decode.cpp

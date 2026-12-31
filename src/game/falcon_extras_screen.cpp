@@ -116,7 +116,12 @@ void FalconExtrasScreen::init() {
                                           [this](bool on) { services_.options.lodOverlay = on; });
     overlay.tooltip = "Shows a line about the distant terrain (tiles drawn, loaded and building, levels, video memory) in the right column of the F3 overlay.";
 
-    const int buttonTop = switchTop + 26;
+    CheckboxWidget& discord = addCheckbox("Discord Rich Presence", leftX_ + kPad, switchTop + 22, services_.options.discordPresence,
+                                          [this](bool on) { services_.options.discordPresence = on; });
+    discord.tooltip = "Shows that you are playing Falcon on your Discord profile: whether you are in the menus, in singleplayer or in multiplayer, and the dimension. No world name, "
+                      "server address or player name is sent.";
+
+    const int buttonTop = switchTop + 44;
     addButton("LOD Settings", {controlX_, buttonTop, controlWidth, 20}, [this] { navigator_.push(std::make_unique<VideoSettingsScreen>(navigator_, services_)); });
     panelBottom_ = std::min(std::max(cardsBottom, buttonTop + 24) + kPad, height_ - kFooterHeight - 4);
     addButton(text("gui.done"), {(width_ - kDoneWidth) / 2, height_ - kFooterHeight + 3, kDoneWidth, kDoneHeight}, [this] { onClose(); });
