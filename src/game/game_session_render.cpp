@@ -380,6 +380,10 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
         if (mobs_ != nullptr) mobs_->renderExperienceOrbs(renderer_.viewProjection(), camPos, xpOrbs_.orbs(), partialTick_, cameraFogColor, cameraFogRange, renderer_.envFog());
         renderRemotePlayers(camPos);
         renderLocalMobs(camPos);
+        if (services_.options.entityShadows && info_.gameType != 3) {
+            const auto feet = player_.position(partialTick_);
+            renderer_.addEntityShadow(feet[0], feet[1], feet[2], 0.45);
+        }
         renderLocalBoats(camPos);
         renderLocalMinecarts(camPos);
         renderLocalHangings(camPos);
