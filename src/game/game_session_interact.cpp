@@ -20,7 +20,7 @@ float compostChance(const std::string& item) {
     };
     if (any({"cake", "pumpkin_pie"})) return 1.0f;
     if (any({"baked_potato", "bread", "cookie", "hay_block", "brown_mushroom_block", "red_mushroom_block", "nether_wart_block", "warped_wart_block",
-             "flowering_azalea", "pitcher_plant", "torchflower"})) return 0.85f;
+             "flowering_azalea", "pitcher_plant", "torchflower", "straw_bed"})) return 0.85f;
     if (any({"apple", "azalea", "beetroot", "big_dripleaf", "carrot", "cocoa_beans", "crimson_fungus", "warped_fungus", "crimson_roots", "warped_roots", "fern", "large_fern",
              "lily_pad", "melon", "moss_block", "brown_mushroom", "red_mushroom", "nether_wart", "potato", "pumpkin", "carved_pumpkin", "sea_pickle", "shroomlight",
              "spore_blossom", "wheat", "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "red_tulip", "orange_tulip", "white_tulip", "pink_tulip", "oxeye_daisy",
