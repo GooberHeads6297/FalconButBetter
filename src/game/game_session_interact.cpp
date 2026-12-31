@@ -29,7 +29,7 @@ float compostChance(const std::string& item) {
              "weeping_vines"})) return 0.5f;
     if (item.ends_with("_leaves") || item.ends_with("_sapling") || item.ends_with("_seeds") ||
         any({"dried_kelp", "glow_berries", "sweet_berries", "short_grass", "hanging_roots", "kelp", "mangrove_propagule", "mangrove_roots", "moss_carpet", "pink_petals",
-             "seagrass", "small_dripleaf"})) return 0.3f;
+             "seagrass", "small_dripleaf", "bush", "cactus_flower", "firefly_bush", "leaf_litter", "pale_hanging_moss", "pale_moss_carpet", "pitcher_pod", "red_shrub", "short_dry_grass", "tall_dry_grass", "wildflowers"})) return 0.3f;
     return 0.0f;
 }
 
