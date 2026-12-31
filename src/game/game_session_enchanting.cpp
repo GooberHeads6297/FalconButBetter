@@ -172,6 +172,7 @@ bool GameSession::enchantItem(int button) {
     enchantmentSeed_ = static_cast<int>(roll());
     updateEnchantingOffers();
     addStat("custom/enchant_item");
+    advancementEvent("enchanted_item");
     std::string names;
     for (const AppliedEnchantment& e : rolled) {
         if (!names.empty()) names += ", ";
