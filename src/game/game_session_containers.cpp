@@ -516,6 +516,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
             return true;
         }
         case StorageKind::Barrel:
+            addStat("custom/open_barrel");
             openLocalMenu(RemoteMenuKind::Chest, 3, &containerStorage(pos, kind).items, false, text("container.barrel"), kind, &pos);
             return true;
         case StorageKind::Shulker:
