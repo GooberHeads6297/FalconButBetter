@@ -25,6 +25,7 @@ int fl(double v) { return static_cast<int>(std::floor(v)); }
 float meleeKnockbackResistance(std::string_view species) {
     if (species == "ravager") return 0.75f;
     if (species == "zoglin") return 0.6f;
+    if (species == "iron_golem") return 1.0f;
     return 0.0f;
 }
 
