@@ -534,6 +534,7 @@ add_library(falcon_core
     src/world/data_packs.cpp
     src/world/structure_buildings.cpp
     src/world/structure_templates.cpp
+    src/world/structure_fortress.cpp
     src/world/structure_mineshaft.cpp
     src/world/terrain.cpp
     src/world/mesher.cpp

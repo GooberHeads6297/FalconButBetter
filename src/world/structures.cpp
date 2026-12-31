@@ -161,7 +161,6 @@ Structures::Structures(std::filesystem::path dataRoot, const worldgen::Overworld
             if (name == "buried_treasure") return self.buriedTreasure(at);
             if (name.rfind("village_", 0) == 0 || name == "trial_chambers" || name == "ancient_city" || name == "pillager_outpost" || name == "bastion_remnant") return (void)self.dataJigsaw(at, name);
             if (name == "nether_fossil") return self.netherFossilPieces(at, kind);
-            if (name == "fortress") return self.fortress(at);
             if (name == "end_city") return self.endCity(at);
         });
     };
@@ -793,12 +792,12 @@ void Structures::decorateImpl(Chunk& chunk, int chunkX, int chunkZ, bool lod) co
                     // The mineshaft (and the stronghold) lay their pieces out from their start chunk instead of drawing a shape
                     // at the middle they were told of, and their pieces reach chunks either side of that middle.
                     if (kind.anchor == Anchor::Underground) return false;
+                    // (a fortress spreads far past its start: fortressChunk draws it; here it only keeps the place from the bastion)
+                    if (kind.anchor == Anchor::Nether) return fortressAt(sx, sz);
                     // What it stands on: dry land, the floor of the sea, a shore, a depth in the stone, the open middle of the
                     // Nether (a fortress stands at the game's height for it there, not on the ground), or an outer island's ground.
                     int oy = 0;
-                    if (kind.anchor == Anchor::Nether) {
-                        oy = 64;  // (the game starts a fortress at y 64, the middle of the Nether's 0..127: its bridges go out from there)
-                    } else if (kind.anchor == Anchor::EndIsland) {
+                    if (kind.anchor == Anchor::EndIsland) {
                         oy = generator_.surfaceHeightAt(ox, oz);
                         if (oy < 40) return false;  // (the End's void between its islands: nothing to stand on)
                     } else if (kind.anchor == Anchor::Jigsaw || kind.anchor == Anchor::NetherFossil || kind.anchor == Anchor::Portal) {
@@ -853,6 +852,7 @@ void Structures::decorateImpl(Chunk& chunk, int chunkX, int chunkZ, bool lod) co
             }
         }
     }
+    if (dimension_ == 1) fortressChunk(chunk, chunkX, chunkZ, lod);
     if (!lod) {
         decorateStrongholds(chunk, chunkX, chunkZ);
         mineshaftChunk(chunk, chunkX, chunkZ);

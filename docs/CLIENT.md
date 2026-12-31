@@ -235,7 +235,7 @@ cost of each loading step.
 * Edit and Re-Create on a world; reading the region files of worlds made by Minecraft (Falcon opens such a world with a generated world of the same seed instead; nothing in its folder is written).
 * The editors behind Create New World's Customize button (Superflat and Single Biome), and the Alt-key "Debug Mode" world type.
 * LAN world discovery, the Realms screens (the button is locked), the Realms notification overlay, keyboard focus navigation (Tab) in the menus, the `<NAME> IS YOU` splash, italic text, and right-to-left text handling (Arabic and Hebrew show in logical order, unshaped).
-* Some screens and systems are approximations or still have gaps listed in [GAMEPLAY.md](GAMEPLAY.md) (for example the fortress layout, the cartography table, lectern and crafter windows, and several mob animations).
+* Some screens and systems are approximations or still have gaps listed in [GAMEPLAY.md](GAMEPLAY.md) (for example the cartography table, lectern and crafter windows, and several mob animations).
 * Incompatible resource packs show the red warning row, but selecting one skips the game's confirmation dialog; pack overlays and `pack.mcmeta` filters are not read; dropping files onto the window to add packs is not implemented.
 
 Text outside the bitmap font sheets (CJK, Hindi, Thai, ...) uses the game's Unifont data, decoded the first time a character needs it (about 6 MB of RAM once used) and drawn from an on-demand atlas. Long button labels are cut with "..." instead of scrolling.

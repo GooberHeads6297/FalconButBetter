@@ -16,26 +16,14 @@
 #include <string>
 #include <unordered_map>
 
-// The two structures of the other dimensions: the nether fortress and the end city (and its ship).
+// The End's structure: the end city and its ship (the nether fortress is in structure_fortress.cpp).
 //
 // What is a port and what is not:
 //  - The END CITY is a port: the game's templates (data/minecraft/structure/end_city/*.nbt, read by worldgen/structure_template.hpp)
 //    put together as EndCityStructure and EndCityPieces do it. Not made: the loot of its chests, its shulkers and the elytra in its frame.
-//  - The NETHER FORTRESS is an approximation, not a port: it has no templates either (NetherFortressPieces is code), so the two
-//    crossing bridges, the rooms at their ends, the fences and the blaze spawners below are the game's kind of building in the game's
-//    materials, laid out by this client. It is labelled as an approximation in docs/GAMEPLAY.md.
 
 namespace falcon {
 namespace {
-
-std::uint64_t mix64(std::uint64_t z) {
-    z += 0x9E3779B97F4A7C15ULL;
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
-    return z ^ (z >> 31);
-}
-
-Block named(const BlockRegistry& registry, const char* name) { return registry.parse(name).value_or(Block::Air); }
 
 // The game's templates, read once. A city covers some thirty chunks and every one of them lays the same few pieces out again, so the
 // files are kept here instead of being read and parsed thirty times. The entries are shared pointers: a caller stamping a piece keeps
@@ -302,145 +290,6 @@ void Structures::endCity(Placer& at) const {
         std::array<int, 3> size{};
         const std::string name = std::string("end_city/") + piece.name;
         placeTemplate(at, name.c_str(), piece.low[0] - at.ox, piece.at[1] - at.oy, piece.low[2] - at.oz, piece.rotation, size, piece.overwrite);
-    }
-}
-
-// ---- the nether fortress ----------------------------------------------------------------------------------------------------------
-// NOT a port (see the note at the top of the file): the game's fortress is code, not templates, and its bytecode was not at hand.
-// This is the game's kind of building in the game's materials: two bridges of nether bricks crossing over the lava sea on arches that
-// reach down to the ground, railings of nether brick fence, rooms at the ends of the bridges with the walls patched in nether wart
-// blocks, a blaze spawner on the platform in one of them, and a chest (empty: the loot tables are not read).
-void Structures::fortress(Placer& at) const {
-    const Block bricks = named(registry_, "nether_bricks");
-    if (registry_.isAir(bricks)) return;
-    const Block fence = named(registry_, "nether_brick_fence");
-    const Block wart = named(registry_, "nether_wart_block");
-    const Block spawner = named(registry_, "spawner");
-    const Block chest = named(registry_, "chest");
-    const Block soulsand = named(registry_, "soul_sand");
-
-    std::uint64_t rng = at.rng;
-    const auto roll = [&rng](int bound) {
-        rng ^= rng << 13;
-        rng ^= rng >> 7;
-        rng ^= rng << 17;
-        return bound > 0 ? static_cast<int>((rng >> 33) % static_cast<std::uint64_t>(bound)) : 0;
-    };
-    const int lengthZ = 28 + roll(8);  // (how far the long bridge runs each way)
-    const int lengthX = 18 + roll(6);
-    const int blazeEnd = roll(2) == 0 ? -1 : 1;  // (which end of the long bridge holds the blaze room)
-    const bool secondBlaze = roll(2) == 0;       // (a short bridge's room can hold another blaze spawner, as a fortress's do)
-
-    // A block of the fortress: nether bricks, with a patch of nether wart blocks where the game's own bridges have them.
-    const auto brick = [&](int lx, int ly, int lz) {
-        const std::uint64_t h = mix64(static_cast<std::uint64_t>(seed_) ^
-                                      (static_cast<std::uint64_t>(static_cast<std::uint32_t>(at.ox + lx)) * 0x9E3779B97F4A7C15ULL) ^
-                                      (static_cast<std::uint64_t>(static_cast<std::uint32_t>(at.oy + ly)) * 0xC2B2AE3D27D4EB4FULL) ^
-                                      (static_cast<std::uint64_t>(static_cast<std::uint32_t>(at.oz + lz)) * 0x165667B19E3779F9ULL));
-        return h % 100 < 12 ? wart : bricks;
-    };
-    // The arch a bridge stands on: twelve blocks of nether bricks down into whatever is below (the ground, or the lava sea). The
-    // game's bridges are arches that stop in the air; the Nether's surface height is not a reliable floor to reach for, so this is a
-    // fixed drop.
-    const auto support = [&](int lx, int lz) {
-        for (int y = at.oy - 1; y >= at.oy - 12; --y) at.put(lx, y, lz, bricks);
-    };
-
-    // A bridge five wide along z: a walking floor at oy-1, railings of fence on both edges, arches every eight blocks. Nothing above:
-    // the game's bridges are open to the Nether's ceiling.
-    const auto bridgeZ = [&](int xc, int za, int zb) {
-        const int z0 = std::min(za, zb), z1 = std::max(za, zb);
-        if (!at.touches(xc - 3, z0 - 1, xc + 3, z1 + 1)) return;
-        at.hollow(xc - 2, at.oy, z0, xc + 2, at.oy + 5, z1);
-        for (int z = z0; z <= z1; ++z) {
-            for (int x = xc - 2; x <= xc + 2; ++x) {
-                at.put(x, at.oy - 1, z, brick(x, at.oy - 1, z));
-                const bool edge = x == xc - 2 || x == xc + 2;
-                if (edge && !registry_.isAir(fence)) {
-                    at.put(x, at.oy, z, fence);
-                    at.put(x, at.oy + 1, z, fence);
-                }
-            }
-            if (((z - z0) % 8) == 0) {
-                support(xc - 2, z);
-                support(xc + 2, z);
-            }
-        }
-    };
-    const auto bridgeX = [&](int zc, int xa, int xb) {
-        const int x0 = std::min(xa, xb), x1 = std::max(xa, xb);
-        if (!at.touches(x0 - 1, zc - 3, x1 + 1, zc + 3)) return;
-        at.hollow(x0, at.oy, zc - 2, x1, at.oy + 5, zc + 2);
-        for (int x = x0; x <= x1; ++x) {
-            for (int z = zc - 2; z <= zc + 2; ++z) {
-                at.put(x, at.oy - 1, z, brick(x, at.oy - 1, z));
-                const bool edge = z == zc - 2 || z == zc + 2;
-                if (edge && !registry_.isAir(fence)) {
-                    at.put(x, at.oy, z, fence);
-                    at.put(x, at.oy + 1, z, fence);
-                }
-            }
-            if (((x - x0) % 8) == 0) {
-                support(x, zc - 2);
-                support(x, zc + 2);
-            }
-        }
-    };
-    // A room: a floor at oy-1, walls of nether bricks four high, a roof, and a doorway through each wall that `doors` names
-    // (1 +x, 2 -x, 4 +z, 8 -z).
-    const auto room = [&](int xc, int zc, int halfX, int halfZ, int doors, bool blaze) {
-        if (!at.touches(xc - halfX - 1, zc - halfZ - 1, xc + halfX + 1, zc + halfZ + 1)) return;
-        at.hollow(xc - halfX, at.oy, zc - halfZ, xc + halfX, at.oy + 3, zc + halfZ);
-        for (int z = zc - halfZ - 1; z <= zc + halfZ + 1; ++z) {
-            for (int x = xc - halfX - 1; x <= xc + halfX + 1; ++x) {
-                const bool wall = std::abs(x - xc) == halfX + 1 || std::abs(z - zc) == halfZ + 1;
-                at.put(x, at.oy - 1, z, brick(x, at.oy - 1, z));
-                at.put(x, at.oy + 4, z, bricks);
-                if (!wall) continue;
-                for (int yy = at.oy; yy <= at.oy + 3; ++yy) at.put(x, yy, z, brick(x, yy, z));
-            }
-        }
-        for (int i = -1; i <= 1; ++i) {
-            for (int yy = at.oy; yy <= at.oy + 2; ++yy) {
-                if ((doors & 1) != 0) at.clear(xc + halfX + 1, yy, zc + i);
-                if ((doors & 2) != 0) at.clear(xc - halfX - 1, yy, zc + i);
-                if ((doors & 4) != 0) at.clear(xc + i, yy, zc + halfZ + 1);
-                if ((doors & 8) != 0) at.clear(xc + i, yy, zc - halfZ - 1);
-            }
-        }
-        if (blaze) {
-            // The blaze spawner on a platform in the middle of the room, with a fence round it (the block only: the mob a spawner
-            // makes is a block entity, which is not written).
-            if (!registry_.isAir(spawner)) at.put(xc, at.oy, zc, spawner);
-            if (!registry_.isAir(fence) && halfX >= 3 && halfZ >= 3) {
-                for (int i = -2; i <= 2; ++i) {
-                    at.put(xc + i, at.oy, zc - 2, fence);
-                    at.put(xc + i, at.oy, zc + 2, fence);
-                    at.put(xc - 2, at.oy, zc + i, fence);
-                    at.put(xc + 2, at.oy, zc + i, fence);
-                }
-            }
-        }
-        if (!registry_.isAir(chest)) {
-            at.put(xc + halfX - 1, at.oy, zc + halfZ - 1, chest);
-            at.lootAt(xc + halfX - 1, at.oy, zc + halfZ - 1, "chests/nether_bridge");
-        }
-        if (!registry_.isAir(soulsand)) at.put(xc - halfX + 1, at.oy - 1, zc + halfZ - 1, soulsand);
-    };
-
-    // The two bridges, crossing at the middle of the fortress, and the two spurs that reach the rooms at the ends of the long one.
-    bridgeZ(0, -lengthZ, lengthZ);
-    bridgeX(0, -lengthX, lengthX);
-    bridgeZ(0, -lengthZ - 9, -lengthZ - 1);
-    bridgeZ(0, lengthZ + 1, lengthZ + 9);
-    // The rooms: one at each end of the long bridge (the blaze room at one of them), and a small one at each end of the short one.
-    room(0, blazeEnd < 0 ? -lengthZ - 14 : lengthZ + 14, 4, 4, blazeEnd < 0 ? 4 : 8, true);
-    room(0, blazeEnd < 0 ? lengthZ + 14 : -lengthZ - 14, 4, 4, blazeEnd < 0 ? 8 : 4, false);
-    room(lengthX + 4, 0, 2, 2, 2, secondBlaze);
-    room(-lengthX - 4, 0, 2, 2, 1, false);
-
-    if (std::getenv("FALCON_STRUCTURE_LOG") != nullptr) {
-        falcon::log::line("nether fortress: bridges %d and %d long, the blaze room to the %s\n", lengthZ, lengthX, blazeEnd < 0 ? "north" : "south");
     }
 }
 

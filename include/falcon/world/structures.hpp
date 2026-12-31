@@ -254,9 +254,10 @@ private:
     // frames. Its rooms are the game's set of rooms in the game's materials; the layout is this client's own (StrongholdPieces is code,
     // and its bytecode was not at hand).
     void stronghold(Placer& at) const;
-    // The nether fortress: two bridges of nether bricks crossing over the lava sea, the rooms at their ends and the blaze spawner in
-    // one of them. An approximation of NetherFortressPieces, not a port (see the note in its file and in docs/GAMEPLAY.md).
-    void fortress(Placer& at) const;
+    // The nether fortress (structure_fortress.cpp, a port of NetherFortressPieces): whether the start in this chunk has the biome
+    // it needs, and the blocks of every fortress that reaches into a chunk.
+    [[nodiscard]] bool fortressAt(int chunkX, int chunkZ) const;
+    void fortressChunk(Chunk& chunk, int chunkX, int chunkZ, bool lod) const;
     // The end city: the game's own templates (structure/end_city/*.nbt) stacked into a tower, the bridges out of it, and the ship at
     // the end of one of them. The pieces are the game's; the assembly is this client's reading of EndCityPieces.
     void endCity(Placer& at) const;

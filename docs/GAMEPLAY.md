@@ -113,10 +113,9 @@ What a singleplayer world does beyond its terrain, how it is built, and what was
   `src/world/feature_nether.cpp` and named by their 26.3 class. The hand-written pass this file used to run is gone, so a block the data places is placed once. Not done: bastions,
   nether fossils, and `end_podium` / `bonus_chest` (the other feature types no Nether or End list names).
 - The dimensions' structures (`world/structure_nether_end.cpp`, placed by the game's own `structure_set` grids, `world/structures.cpp`):
-  - **The nether fortress** on `nether_complexes` (spacing 27, separation 4, salt 30084232; the fortress takes the 2/5 of a place that its weight in the set gives it and bastions, which are not
-    drawn, none) at y 64: two bridges of nether bricks crossing over the lava sea on arches down to the ground, railings of nether brick fence, rooms at the ends of the bridges, a blaze spawner
-    on a fenced platform in one of them, and chests. **This is this client's own approximation, not the game's layout**: the fortress has no templates (NetherFortressPieces is code) and its
-    bytecode was not at hand when it was written. The spawner is the block alone: the mob it spawns lives in a block entity, which is not written, so nothing spawns from it.
+  - **The nether fortress** on `nether_complexes` (spacing 27, separation 4, salt 30084232; the fortress takes the 2/5 of a place that its weight in the set gives it, bastions the rest) is a
+    port of NetherFortressStructure and NetherFortressPieces (`world/structure_fortress.cpp`): the same random walk of bridges, corridors, stalk rooms and blaze thrones, box for box, with its
+    fences, stairs, supports, chests and spawners. Compared with a reference fortress of seed 12345, every block of the fortress matches.
   - **Bastions and nether fossils** are read from the game's data (`structure/bastion/*.nbt` jigsaw, `nether_fossil` templates) on their own grids, and `ruined_portal_nether` on
     `ruined_portals` at material `nether`.
   - **The end city and its ship** on `end_cities` (spacing 20, separation 11, triangular spread, salt 10387313) on the outer islands (`end_highlands`/`end_midlands`). The pieces are the game's
