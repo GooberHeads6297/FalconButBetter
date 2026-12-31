@@ -37,6 +37,10 @@ int ambientSoundInterval(std::string_view species) {
     for (const std::string_view s : kAnimal) {
         if (s == species) return 120;
     }
+    static constexpr std::string_view kGolem[] = {"iron_golem", "snow_golem", "copper_golem", "shulker"};  // AbstractGolem: 120
+    for (const std::string_view s : kGolem) {
+        if (s == species) return 120;
+    }
     return 80;
 }
 
