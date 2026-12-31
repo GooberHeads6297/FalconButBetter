@@ -126,6 +126,7 @@ bool GameSession::openVillagerTrades(int mobId) {
     remoteMenuStyledTitle_.clear();
     remoteMenuOpen_ = true;
     containerOpenRequested_ = true;
+    addStat("custom/talked_to_villager");
     return true;
 }
 
