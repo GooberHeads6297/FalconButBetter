@@ -955,6 +955,9 @@ void CommandRunner::gamerule() {
         const std::string now = s.gameRules_.count(rule) != 0 ? s.gameRules_.at(rule) : defaultGameRules().at(rule);
         return say(tr("commands.gamerule.query", {rule, now}));
     }
+    // GameRulesCommand: a rule already at the value asked for is not changed, and that is a failure, not a success.
+    const std::string current = s.gameRules_.count(rule) != 0 ? s.gameRules_.at(rule) : defaultGameRules().at(rule);
+    if (current == *value) return fail(tr("commands.gamerule.not_set", {rule, *value}));
     s.gameRules_[rule] = *value;
     s.applyGameRule(rule, *value);
     say(tr("commands.gamerule.set", {rule, *value}));
