@@ -430,6 +430,22 @@ const EntitySheet* HandRenderer::entitySheet(const std::string& path) {
     return it->second.width > 0 ? &it->second : nullptr;
 }
 
+namespace {
+
+// A held model the game draws with its block-entity renderer (a head, a shulker box, a banner, the conduit's shell): one piece is one
+// entity model on one sheet, placed where renderWorldBlockEntities places it in its own cell.
+struct HeldPiece {
+    std::string model;       // the entity model key, e.g. "standing_banner#flag"
+    std::string sheet;       // its texture, under textures/ and without .png
+    M4 transform;            // in block units
+    std::uint32_t tint = 0xFFFFFFu;
+    bool closedLid = false;  // a shulker box's lid, pinned shut
+};
+std::vector<HeldPiece> heldBlockEntityPieces(const IconPart& part);
+void appendHeldPiece(std::vector<MeshVertex>& out, const EntityPart& root, const HeldPiece& piece);
+
+}  // namespace
+
 HandRenderer::DisplayModel HandRenderer::buildHeldModel(const ItemStack& stack, const ItemModelProperties& properties, const std::string& context) {
     DisplayModel model;
     const ResolvedItemModel& resolved = icons_.resolved(stack.modelName(), context, properties);
@@ -467,7 +483,23 @@ HandRenderer::DisplayModel HandRenderer::buildHeldModel(const ItemStack& stack, 
             if (part.special == "shield") texture = "entity/shield/shield_base_nopattern";
             else if (part.special == "trident") texture = "entity/trident/trident";
             else if (part.special == "chest") texture = "entity/chest/" + (part.specialTexture.empty() ? std::string("normal") : part.specialTexture);
-            else continue;
+            else {
+                // The heads, shulker boxes, banners and the conduit: the models renderWorldBlockEntities draws at the same places, in
+                // the cell of the item instead of the world's. A held model has one texture, so a piece on another sheet is left out.
+                if (resolved.parts.size() != 1) continue;
+                for (const HeldPiece& piece : heldBlockEntityPieces(part)) {
+                    const EntityPart* root = entityModel(piece.model);
+                    const EntitySheet* pieceSheet = entitySheet(piece.sheet);
+                    if (root == nullptr || pieceSheet == nullptr) continue;
+                    if (model.sheet == nullptr) {
+                        model.texture = &pieceSheet->array;
+                        model.sheet = pieceSheet;
+                    }
+                    if (model.sheet != pieceSheet) continue;
+                    appendHeldPiece(model.vertices, *root, piece);
+                }
+                continue;
+            }
 
             const EntityPart* entity = entityModel(part.special);
             if (entity == nullptr) continue;
@@ -1377,6 +1409,92 @@ int conduitFrameSize(const Level& world, const BlockRegistry& registry, int x, i
         }
     }
     return frame;
+}
+
+}  // namespace
+
+namespace {
+
+std::vector<HeldPiece> heldBlockEntityPieces(const IconPart& part) {
+    std::vector<HeldPiece> pieces;
+    if (part.special == "shulker_box") {
+        // ShulkerBoxRenderer at rest, facing up: its lid is pinned shut (the lid's offset is absolute, and 24 is closed).
+        const std::string texture = part.specialTexture.empty() ? std::string("shulker") : part.specialTexture;
+        pieces.push_back(HeldPiece{"shulker_box#main", "entity/shulker/" + texture,
+                                   translate(0.5, 0.5, 0.5) * scaleBy(0.9995, 0.9995, 0.9995) * scaleBy(1.0, -1.0, -1.0) * translate(0.0, -1.0, 0.0),
+                                   0xFFFFFFu, true});
+    } else if (part.special == "banner") {
+        // BannerRenderer: the cloth and pole in white, and the flag in the dye's colour, standing on the item's own place.
+        const int dye = dyeIndex(part.specialDetail);
+        const M4 transform = translate(0.5, 0.0, 0.5) * scaleBy(0.6666667, -0.6666667, -0.6666667);
+        pieces.push_back(HeldPiece{"standing_banner#main", "entity/banner/banner_base", transform, 0xFFFFFFu, false});
+        pieces.push_back(HeldPiece{"standing_banner#flag", "entity/banner/banner_base", transform, kDyeRgb[std::clamp(dye, 0, 15)], false});
+    } else if (part.special == "player_head" || part.special == "head") {
+        // SkullBlockRenderer with no animation (no jaw, no ears moving, no powered skull).
+        std::string model, sheet;
+        if (part.special == "player_head") {
+            model = "player_head#main";
+            sheet = "entity/player/wide/steve";
+        } else if (part.specialDetail == "skeleton") {
+            model = "skeleton_skull#main";
+            sheet = "entity/skeleton/skeleton";
+        } else if (part.specialDetail == "wither_skeleton") {
+            model = "wither_skeleton_skull#main";
+            sheet = "entity/skeleton/wither_skeleton";
+        } else if (part.specialDetail == "zombie") {
+            model = "zombie_head#main";
+            sheet = "entity/zombie/zombie";
+        } else if (part.specialDetail == "creeper") {
+            model = "creeper_head#main";
+            sheet = "entity/creeper/creeper";
+        } else if (part.specialDetail == "dragon") {
+            model = "dragon_skull#main";
+            sheet = "entity/enderdragon/dragon";
+        } else if (part.specialDetail == "piglin") {
+            model = "piglin_head#main";
+            sheet = "entity/piglin/piglin";
+        }
+        if (!model.empty()) pieces.push_back(HeldPiece{model, sheet, translate(0.5, 0.0, 0.5) * scaleBy(-1.0, -1.0, 1.0), 0xFFFFFFu, false});
+    } else if (part.special == "conduit") {
+        // ConduitRenderer at rest: the shell alone (the eye and the cage come with an active frame).
+        pieces.push_back(HeldPiece{"conduit#shell", "entity/conduit/base", translate(0.5, 0.5, 0.5), 0xFFFFFFu, false});
+    }
+    return pieces;
+}
+
+void appendHeldPiece(std::vector<MeshVertex>& out, const EntityPart& root, const HeldPiece& piece) {
+    const auto pin = [&piece](const EntityPart& part, SpecialPose& pose, bool&) {
+        if (piece.closedLid && part.name == "lid") pose.offset[1] = 24.0f;
+    };
+    const std::uint8_t tr = static_cast<std::uint8_t>((piece.tint >> 16) & 0xFF);
+    const std::uint8_t tg = static_cast<std::uint8_t>((piece.tint >> 8) & 0xFF);
+    const std::uint8_t tb = static_cast<std::uint8_t>(piece.tint & 0xFF);
+    walkEntityPart(root, piece.transform, pin, [&](const EntityPart& part, const M4& full) {
+        for (const EntityPolygon& poly : part.polygons) {
+            ModelQuad q;
+            for (std::size_t i = 0; i < 4; ++i) {
+                const auto& v = poly.vertex[i];
+                const std::array<double, 3> p = full.point(v[0] / 16.0, v[1] / 16.0, v[2] / 16.0);
+                q.pos[i] = {static_cast<float>(p[0]), static_cast<float>(p[1]), static_cast<float>(p[2])};
+                q.uv[i] = {v[3], v[4]};
+            }
+            const std::uint8_t shadeByte = static_cast<std::uint8_t>(std::lround(std::clamp(itemShade(q, false), 0.0f, 1.0f) * 255.0f));
+            for (std::size_t i = 0; i < 4; ++i) {
+                MeshVertex mv{};
+                mv.x = static_cast<std::int16_t>(std::lround(q.pos[i][0] * kMeshScale));
+                mv.y = static_cast<std::int16_t>(std::lround(q.pos[i][1] * kMeshScale));
+                mv.z = static_cast<std::int16_t>(std::lround(q.pos[i][2] * kMeshScale));
+                mv.u = static_cast<std::int16_t>(std::lround(q.uv[i][0] * kMeshScale));
+                mv.v = static_cast<std::int16_t>(std::lround(q.uv[i][1] * kMeshScale));
+                mv.layer = 0;
+                mv.r = tr;
+                mv.g = tg;
+                mv.b = tb;
+                mv.shade = shadeByte;
+                out.push_back(mv);
+            }
+        }
+    });
 }
 
 }  // namespace
