@@ -235,6 +235,7 @@ void GameSession::dispenseFrom(int x, int y, int z) {
             boat.yo = body.y;
             boat.zo = body.z;
             boat.yawo = body.yaw;
+            if (boat.type.find("_chest_") != std::string::npos) boat.chest = std::make_shared<SimpleContainer>(27);
             localBoats_.push_back(boat);
             held.shrink(1);
             break;

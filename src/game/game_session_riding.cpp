@@ -310,6 +310,10 @@ bool GameSession::openRiddenInventory() {
         if (own) remote_->sendOpenInventory();
         return own;
     }
+    if (LocalBoat* boat = ridingLocalBoat() ? localBoat(ridingBoatId_) : nullptr; boat != nullptr && boat->chest) {
+        openBoatChest(*boat);  // (AbstractChestBoat.openCustomInventoryScreen)
+        return true;
+    }
     const Mob* mob = ridingMobId_ >= 0 && mobSim_ ? mobSim_->find(ridingMobId_) : nullptr;
     if (mob == nullptr || !isHorseKind(mob->species->id)) return false;
     openHorseInventory(ridingMobId_);  // (nothing opens on an untamed one: AbstractHorse.openCustomInventoryScreen)

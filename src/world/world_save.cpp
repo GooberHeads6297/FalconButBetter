@@ -681,6 +681,15 @@ NbtTag saveToNbt(const WorldSave& save) {
             t.put("yaw", flt(static_cast<double>(b.yaw)));
             t.put("vx", dbl(b.vx)).put("vy", dbl(b.vy)).put("vz", dbl(b.vz));
             t.put("deltaRotation", flt(static_cast<double>(b.deltaRotation)));
+            if (!b.items.empty()) {
+                std::vector<NbtTag> items;
+                for (const auto& [slot, stack] : b.items) {
+                    NbtTag s = stackToNbt(stack);
+                    s.put("slot", integer(slot));
+                    items.push_back(std::move(s));
+                }
+                t.put("items", NbtTag::ofList(std::move(items)));
+            }
             boats.push_back(std::move(t));
         }
         root.put("boats", NbtTag::ofList(std::move(boats)));
@@ -933,6 +942,12 @@ void loadSaveNbt(const NbtTag& root, WorldSave& loaded) {
             b.vy = t.getDouble("vy");
             b.vz = t.getDouble("vz");
             b.deltaRotation = static_cast<float>(t.getDouble("deltaRotation"));
+            if (const NbtTag* items = t.get("items"); items != nullptr) {
+                for (const NbtTag& slot : items->items) {
+                    ItemStack stack = stackFromNbt(slot);
+                    if (!stack.isEmpty()) b.items.emplace_back(static_cast<int>(slot.getInt("slot", 0)), std::move(stack));
+                }
+            }
             loaded.boats.push_back(std::move(b));
         }
     }

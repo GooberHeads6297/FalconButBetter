@@ -94,7 +94,7 @@ void GameSession::tickPlayer(double seconds, bool steering) {
         if (remote_) remote_->releaseActions();  // (what the clicks and keys since the last tick sent: before this tick's movement)
         // ItemInHandRenderer.tick belongs to the game tick: its two heights are drawn between on that tick's partialTick_. A second accumulator of its own
         // (tickHud) fell out of step on a server, which ticks the player while the world loads, and the hand then jumped back and forth whenever it moved.
-        hand_.tick(inventory_.selectedItem(), inventory_.offhand(), player_.yaw, player_.pitch);
+        hand_.tick(inventory_.selectedItem(), inventory_.offhand(), player_.yaw, player_.pitch, handsBusy_);
         playerAgeTicks_ += 1.0;
         tickChestLids();
         for (int slot = 0; slot < inventory_.size(); ++slot) {
@@ -136,7 +136,12 @@ void GameSession::tickPlayer(double seconds, bool steering) {
             boatKeys.right = input.right;
             boatKeys.up = input.forward;
             boatKeys.down = input.backward;
+            handsBusy_ = false;
             tickLocalBoats(boatKeys, steering);
+            player_.solidBoxes.clear();
+            for (const LocalBoat& boat : localBoats_) {
+                if (boat.id != ridingBoatId_ && std::abs(boat.body.x - player_.x) < 8.0 && std::abs(boat.body.z - player_.z) < 8.0) player_.solidBoxes.push_back(boat.body.boundingBox());
+            }
             tickLocalMinecarts();
             if (ridingLocalBoat()) {
                 LocalBoat* local = localBoat(ridingBoatId_);
@@ -149,7 +154,8 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                 player_.fallDistance = 0.0;
                 if (local != nullptr) {
                     const bool raft = local->type.size() >= 5 && local->type.compare(local->type.size() - 5, 5, "_raft") == 0;
-                    const std::array<double, 3> seat = local->body.seat(raft, 0, 1);
+                    const int index = static_cast<int>(local->mobs.size());
+                    const std::array<double, 3> seat = local->body.seat(raft, index, index + 1, local->chest != nullptr);
                     // The seat itself, without Player.setPosition: that one also moves the "where the player was a tick ago" to the
                     // seat, which left the camera stepping to the boat's new place every tick instead of easing along (Entity.setPos
                     // does not touch it; the game sets the old position in baseTick).
@@ -305,6 +311,7 @@ void GameSession::tickPlayer(double seconds, bool steering) {
         if (ready_ && !remote_) tickWeather();
         if (ready_ && remote_) tickRainSplashes();  // (the rain of a server is the server's to start and stop; its splashes and its sound are the client's)
         if (ready_ && !remote_) tickMobs();
+        if (ready_ && !remote_) seatBoatMobs();
         if (ridingMobId_ >= 0) seatOnMob();
         if (horseMenuMobId_ >= 0) tickHorseMenu();
         if (ready_ && !remote_) tickPortal();

@@ -690,8 +690,8 @@ void GameSession::interact(double dt, bool active) {
     if (useDown && !useRawO_) useLatched_ = !useLatched_;
     attackRawO_ = attackDown;
     useRawO_ = useDown;
-    bool attack = services_.options.toggleAttack ? attackLatched_ : attackDown;
-    const bool use = services_.options.toggleUse ? useLatched_ : useDown;
+    bool attack = !handsBusy_ && (services_.options.toggleAttack ? attackLatched_ : attackDown);  // (busy rowing)
+    const bool use = !handsBusy_ && (services_.options.toggleUse ? useLatched_ : useDown);
     // Minecraft.continueAttack(false) clears missTime the moment the attack button is let go, so the lock only holds while it is held.
     if (!attack) missCooldown_ = 0.0;
     const auto attackReady = [&] { return attack && missCooldown_ <= 0.0; };

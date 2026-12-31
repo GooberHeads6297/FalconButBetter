@@ -940,13 +940,20 @@ private:
         int id = 0;
         double xo = 0.0, yo = 0.0, zo = 0.0;  // where it was a tick ago, for the frames between ticks
         float yawo = 0.0f;
-        int paddleSoundTicks = 0;
+        std::shared_ptr<SimpleContainer> chest;  // a chest boat's or chest raft's 27 slots
+        std::vector<int> mobs;                   // the creatures sitting in it
     };
     bool placeBoat(ItemStack& stack);  // BoatItem.use: one on the water, ice or ground the player looks at
     // The boat under the crosshair (its id, or -1): the one a right click boards, or a left click hits. `distance` is where the line met it.
     [[nodiscard]] int localBoatUnderCrosshair(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance = nullptr) const;
     [[nodiscard]] LocalBoat* localBoat(int id);
     void boardLocalBoat(int id);
+    [[nodiscard]] static int boatSeats(const LocalBoat& boat) { return boat.chest ? 1 : 2; }
+    void openBoatChest(LocalBoat& boat);
+    void pushLocalBoats();   // boats, the player and creatures shove each other, and creatures climb in
+    void seatBoatMobs();     // after the creatures have moved: those aboard go where their boat is
+    int openBoatChestId_ = -1;
+    bool handsBusy_ = false;  // LocalPlayer.isHandsBusy: the arms are rowing
     void dismountLocalBoat();
     // Player.attack on a boat (VehicleEntity.hurtServer): the blow lands; at more than 40 damage the boat breaks and puts itself down.
     void attackLocalBoat(int id);

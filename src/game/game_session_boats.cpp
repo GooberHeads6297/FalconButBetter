@@ -95,6 +95,7 @@ bool GameSession::placeBoat(ItemStack& stack) {
     placed.yo = boat.y;
     placed.zo = boat.z;
     placed.yawo = boat.yaw;
+    if (placed.type.find("_chest_") != std::string::npos) placed.chest = std::make_shared<SimpleContainer>(27);
     localBoats_.push_back(placed);
     if (!creative()) {
         stack.shrink(1);
@@ -127,12 +128,20 @@ GameSession::LocalBoat* GameSession::localBoat(int id) {
 void GameSession::boardLocalBoat(int id) {
     LocalBoat* boat = localBoat(id);
     if (boat == nullptr) return;
+    // AbstractBoat.interact and AbstractChestBoat.interact: sneaking, or with no seat left, a chest boat opens its chest.
+    const bool full = static_cast<int>(boat->mobs.size()) >= boatSeats(*boat);
+    if (boat->chest && (full || isDown("key.sneak"))) {
+        openBoatChest(*boat);
+        return;
+    }
+    if (full || isDown("key.sneak") || boat->body.underwaterTicks >= 60) return;
     stopUsingItem();
     if (usingSpyglass_) stopUsingSpyglass();
     ridingBoatId_ = id;
     ridingEntity_ = -1;
     player_.yaw = player_.yawO = boat->body.yaw;
-    const std::array<double, 3> seat = boat->body.seat(isRaft(boat->type), 0, 1);
+    const int index = static_cast<int>(boat->mobs.size());  // (behind whoever got in first, who steers: the player then only sits)
+    const std::array<double, 3> seat = boat->body.seat(isRaft(boat->type), index, index + 1, boat->chest != nullptr);
     player_.setPosition(seat[0], seat[1], seat[2]);
     player_.xo = player_.x;
     player_.yo = player_.y;
@@ -147,9 +156,37 @@ void GameSession::boardLocalBoat(int id) {
 void GameSession::dismountLocalBoat() {
     LocalBoat* boat = localBoat(ridingBoatId_);
     ridingBoatId_ = -1;
+    handsBusy_ = false;
     if (boat != nullptr) {
-        // Entity.stopRiding puts the rider out at the vehicle's own place (a little above the boat's floor).
-        player_.setPosition(boat->body.x, boat->body.y + static_cast<double>(BoatBody::kHeight), boat->body.z);
+        // AbstractBoat.getDismountLocationForPassenger: beside the boat, the way the rider faces, where there is a floor out of the water;
+        // else on top of the boat.
+        std::array<double, 3> out = {boat->body.x, boat->body.y + static_cast<double>(BoatBody::kHeight), boat->body.z};
+        const double reach = (BoatBody::kWidth * std::sqrt(2.0) + 0.6 + 1.0e-5) / 2.0;
+        const float radians = player_.yaw * 0.017453292f;
+        const double fx = -std::sin(radians), fz = std::cos(radians);
+        const double scale = reach / std::max(std::abs(fx), std::abs(fz));
+        const double tx = boat->body.x + fx * scale, tz = boat->body.z + fz * scale;
+        const int bx = static_cast<int>(std::floor(tx)), bz = static_cast<int>(std::floor(tz));
+        const int by = static_cast<int>(std::floor(boat->body.boundingBox().maxY));
+        double water = 0.0;
+        if (!boatWaterSurfaceAt(renderer_.level(), bx, by - 1, bz, water)) {
+            for (int y = by; y >= by - 1; --y) {
+                // DismountHelper: the floor of this cell is the top of its shape, or of the one under it.
+                double floor = -1.0;
+                for (double probe = 0.999; probe >= -0.001; probe -= 0.0625) {
+                    if (aabbCollides(renderer_.level(), {tx - 0.01, y + probe - 0.01, tz - 0.01, tx + 0.01, y + probe, tz + 0.01})) {
+                        floor = std::max(0.0, probe);
+                        break;
+                    }
+                }
+                if (floor < 0.0) continue;
+                const double at = y + floor + 1.0e-3;
+                if (aabbCollides(renderer_.level(), {tx - 0.3, at, tz - 0.3, tx + 0.3, at + 1.8, tz + 0.3})) continue;
+                out = {tx, at, tz};
+                break;
+            }
+        }
+        player_.setPosition(out[0], out[1], out[2]);
         player_.xo = player_.x;
         player_.yo = player_.y;
         player_.zo = player_.z;
@@ -213,6 +250,13 @@ void GameSession::destroyLocalBoat(int id, bool dropItem) {
     for (auto it = localBoats_.begin(); it != localBoats_.end(); ++it) {
         if (it->id != id) continue;
         if (ridingBoatId_ == id) dismountLocalBoat();
+        if (openBoatChestId_ == id) containerCloseRequested_ = true;
+        if (it->chest && gameRuleOn("entity_drops")) {  // (Containers.dropContents: whatever broke it, the chest spills)
+            for (int slot = 0; slot < it->chest->size(); ++slot) {
+                if (!it->chest->item(slot).isEmpty()) itemEntities_.spawn(it->chest->item(slot), it->body.x, it->body.y + 0.3, it->body.z, 0.0, 0.1, 0.0, 10, randomFloat() * 6.2831855f);
+            }
+            it->chest->clearContent();
+        }
         if (dropItem && gameRuleOn("entity_drops")) {
             if (const auto item = itemRegistry().find(it->type); item && *item != Item::Air) {
                 itemEntities_.spawn(ItemStack(*item, 1), it->body.x, it->body.y + static_cast<double>(BoatBody::kHeight) * 0.5, it->body.z, 0.0, 0.0, 0.0, 10,
@@ -239,6 +283,7 @@ bool GameSession::spawnTestBoat(const std::string& type) {
     placed.yo = placed.body.y;
     placed.zo = placed.body.z;
     placed.yawo = placed.body.yaw;
+    if (placed.type.find("_chest_") != std::string::npos) placed.chest = std::make_shared<SimpleContainer>(27);
     localBoats_.push_back(placed);
     falcon::log::line("FALCON_TEST_BOATS: %s at %.1f %.1f %.1f\n", type.c_str(), placed.body.x, placed.body.y, placed.body.z);  // (a test aid says where it put it)
     return true;
@@ -255,19 +300,118 @@ void GameSession::tickLocalBoats(const BoatInput& ridden, bool steering) {
         boat.yo = boat.body.y;
         boat.zo = boat.body.z;
         boat.yawo = boat.body.yaw;
-        const bool driven = steering && boat.id == ridingBoatId_;
+        const bool aboard = boat.id == ridingBoatId_;
+        const bool driven = steering && aboard && boat.mobs.empty();  // (the first one in steers)
+        boat.body.playerAboard = aboard;
         boat.body.tick(level, driven ? ridden : BoatInput{});
-        if (boat.body.paddleLeft || boat.body.paddleRight) {
-            if (++boat.paddleSoundTicks >= 6) {
-                boat.paddleSoundTicks = 0;
-                const std::array<double, 3> at = {boat.body.x, boat.body.y, boat.body.z};
-                const bool water = boat.body.status() == BoatStatus::InWater;
-                playWorldSound(water ? "entity.boat.paddle_water" : "entity.boat.paddle_land", SoundSource::Neutral, 1.0f,
-                               0.9f + randomFloat() * 0.2f, &at);
-            }
-        } else {
-            boat.paddleSoundTicks = 0;
+        if (aboard) handsBusy_ = driven && (ridden.left || ridden.right || ridden.up || ridden.down);
+        // AbstractBoat.getPaddleSound, from the side the paddle is on; nothing in the air.
+        for (int i = 0; i < 2; ++i) {
+            if (!boat.body.stroke(i) || boat.body.status() == BoatStatus::InAir) continue;
+            const float radians = boat.body.yaw * 0.017453292f;
+            const double vx = -std::sin(radians), vz = std::cos(radians);
+            const std::array<double, 3> at = {boat.body.x + (i == 1 ? -vz : vz), boat.body.y, boat.body.z + (i == 1 ? vx : -vx)};
+            playWorldSound(boat.body.status() == BoatStatus::OnLand ? "entity.boat.paddle_land" : "entity.boat.paddle_water", SoundSource::Neutral, 1.0f,
+                           0.8f + 0.4f * randomFloat(), &at);
         }
+        if (boat.body.underwaterTicks >= 60 || boat.body.ejectRiders) {
+            boat.mobs.clear();
+            if (aboard) dismountLocalBoat();
+        }
+    }
+    pushLocalBoats();
+}
+
+void GameSession::openBoatChest(LocalBoat& boat) {
+    openBoatChestId_ = boat.id;
+    openLocalMenu(RemoteMenuKind::Chest, 3, boat.chest.get(), false, services_.language.get("entity.minecraft." + boat.type), StorageKind::None, nullptr);
+    // (the window keeps the chest alive if the boat breaks under it)
+    remoteMenu_->onRemoved = [this, before = remoteMenu_->onRemoved, keep = boat.chest] {
+        before();
+        openBoatChestId_ = -1;
+    };
+}
+
+// AbstractBoat.tick's end and Entity.push: lily pads break, whatever touches the sides shoves and is shoved, and a creature that fits gets in
+// while there is a seat and no player steering.
+void GameSession::pushLocalBoats() {
+    // Entity.push: apart along the line between them, a twentieth of a block a tick at most.
+    const auto shove = [](double ax, double az, double bx, double bz, double& px, double& pz) {
+        double dx = bx - ax, dz = bz - az;
+        double most = std::max(std::abs(dx), std::abs(dz));
+        if (most < 0.01) return false;
+        most = std::sqrt(most);
+        dx /= most;
+        dz /= most;
+        const double scale = std::min(1.0, 1.0 / most) * 0.05;
+        px = dx * scale;
+        pz = dz * scale;
+        return true;
+    };
+    for (LocalBoat& boat : localBoats_) {
+        const Aabb box = boat.body.boundingBox();
+        for (int x = static_cast<int>(std::floor(box.minX)); x <= static_cast<int>(std::floor(box.maxX)); ++x) {
+            for (int z = static_cast<int>(std::floor(box.minZ)); z <= static_cast<int>(std::floor(box.maxZ)); ++z) {
+                const int y = static_cast<int>(std::floor(box.minY));
+                if (!isBlockNamed(renderer_.level().block(x, y, z), "lily_pad")) continue;
+                setBlock(x, y, z, Block::Air);
+                if (const auto pad = itemRegistry().find("lily_pad")) itemEntities_.spawn(ItemStack(*pad, 1), x + 0.5, y + 0.2, z + 0.5, 0.0, 0.0, 0.0, 10, randomFloat() * 6.2831855f);
+            }
+        }
+        const Aabb around{box.minX - 0.2, box.minY + 0.01, box.minZ - 0.2, box.maxX + 0.2, box.maxY - 0.01, box.maxZ + 0.2};
+        const bool ridden = boat.id == ridingBoatId_ || !boat.mobs.empty();
+        double px = 0.0, pz = 0.0;
+        if (boat.id != ridingBoatId_ && info_.gameType != 3 && !riding() && around.intersects(player_.boundingBox()) && player_.y <= boat.body.y &&
+            shove(boat.body.x, boat.body.z, player_.x, player_.z, px, pz)) {
+            player_.vx += px;
+            player_.vz += pz;
+            if (!ridden) {
+                boat.body.vx -= px;
+                boat.body.vz -= pz;
+            }
+        }
+        for (LocalBoat& other : localBoats_) {
+            if (&other == &boat || !around.intersects(other.body.boundingBox()) || !shove(boat.body.x, boat.body.z, other.body.x, other.body.z, px, pz)) continue;
+            if (!ridden) {
+                boat.body.vx -= px;
+                boat.body.vz -= pz;
+            }
+        }
+        if (mobSim_ == nullptr || boat.id == ridingBoatId_) continue;
+        for (const Mob& m : mobSim_->mobs()) {
+            if (static_cast<int>(boat.mobs.size()) >= boatSeats(boat)) break;
+            if (m.dead() || m.width >= static_cast<float>(BoatBody::kWidth) || !around.intersects(m.box())) continue;
+            static constexpr std::string_view kWaterFolk[] = {"cod", "salmon", "pufferfish", "tropical_fish", "squid", "glow_squid", "dolphin", "turtle", "axolotl",
+                                                              "tadpole", "guardian", "elder_guardian", "drowned", "frog", "warden", "creaking"};
+            const std::string_view id = m.species->id;
+            bool taken = std::find(std::begin(kWaterFolk), std::end(kWaterFolk), id) != std::end(kWaterFolk);
+            for (const LocalBoat& other : localBoats_) taken = taken || std::find(other.mobs.begin(), other.mobs.end(), m.id) != other.mobs.end();
+            if (!taken) boat.mobs.push_back(m.id);
+        }
+    }
+}
+
+void GameSession::seatBoatMobs() {
+    if (mobSim_ == nullptr) return;
+    for (LocalBoat& boat : localBoats_) {
+        const int aboard = static_cast<int>(boat.mobs.size()) + (boat.id == ridingBoatId_ ? 1 : 0);
+        int index = 0;
+        std::erase_if(boat.mobs, [&](int id) {
+            Mob* m = mobSim_->find(id);
+            if (m == nullptr || m->dead()) return true;
+            const std::array<double, 3> seat = boat.body.seat(isRaft(boat.type), index++, aboard, boat.chest != nullptr);
+            m->x = seat[0];
+            m->y = seat[1] + 0.6;  // (the seat allows for the player's own attachment, which a creature has not)
+            m->z = seat[2];
+            m->xo = m->x - (boat.body.x - boat.xo);
+            m->yo = m->y - (boat.body.y - boat.yo);
+            m->zo = m->z - (boat.body.z - boat.zo);
+            m->vx = m->vy = m->vz = 0.0;
+            m->fallDistance = 0.0;
+            m->yawo = boat.yawo;
+            m->yaw = boat.body.yaw;
+            return false;
+        });
     }
 }
 
@@ -320,6 +464,11 @@ std::vector<SavedBoat> GameSession::savedBoats() const {
         b.vy = boat.body.vy;
         b.vz = boat.body.vz;
         b.deltaRotation = boat.body.deltaRotation;
+        if (boat.chest) {
+            for (int slot = 0; slot < boat.chest->size(); ++slot) {
+                if (!boat.chest->item(slot).isEmpty()) b.items.emplace_back(slot, boat.chest->item(slot));
+            }
+        }
         out.push_back(std::move(b));
     }
     return out;
@@ -346,6 +495,10 @@ void GameSession::loadBoats(const std::vector<SavedBoat>& boats) {
         boat.yo = boat.body.y;
         boat.zo = boat.body.z;
         boat.yawo = boat.body.yaw;
+        if (boat.type.find("_chest_") != std::string::npos) {
+            boat.chest = std::make_shared<SimpleContainer>(27);
+            for (const auto& [slot, stack] : saved.items) boat.chest->item(slot) = stack;
+        }
         localBoats_.push_back(std::move(boat));
     }
 }

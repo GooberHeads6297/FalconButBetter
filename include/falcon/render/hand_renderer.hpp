@@ -96,7 +96,7 @@ public:
         envFog_ = envFog;
     }
     // Once per game tick, with both hands and the view angles.
-    void tick(const ItemStack& held, const ItemStack& offhand, float yaw, float pitch);
+    void tick(const ItemStack& held, const ItemStack& offhand, float yaw, float pitch, bool busy = false);
     // An attack, a block broken or placed: starts the swing of that hand (a swing already past its middle restarts).
     void swing(bool offhand = false);
     // LivingEntity.swinging: a swing of either hand is under way (the game gives a loaded crossbow its held-up pose only when the

@@ -195,6 +195,9 @@ private:
     struct BlockPos {
         int x = 0, y = 0, z = 0;
     };
+public:
+    std::vector<Aabb> solidBoxes;  // entities the player cannot walk into and can stand on (boats)
+private:
     struct Collider {
         VoxelShape shape;
         int x = 0, y = 0, z = 0;

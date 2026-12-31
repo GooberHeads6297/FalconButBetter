@@ -116,6 +116,7 @@ struct SavedBoat {
     float yaw = 0.0f;
     double vx = 0.0, vy = 0.0, vz = 0.0;
     float deltaRotation = 0.0f;
+    std::vector<std::pair<int, ItemStack>> items;  // (a chest boat's chest: slot, stack)
 };
 
 // A minecart that was put down in a dimension: what it is ("minecart", "chest_minecart"), where, which way it points and how it was moving.

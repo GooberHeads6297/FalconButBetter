@@ -132,7 +132,7 @@ Player::BlockPos Player::getOnPos(float offset) const {
 // Collision
 
 Player::Vec3 Player::collideWithShapes(Vec3 v, const Aabb& box, const std::vector<Collider>& shapes) const {
-    if (shapes.empty()) return v;
+    if (shapes.empty() && solidBoxes.empty()) return v;
     Vec3 allowed;
     const bool zFirst = std::abs(v.x) < std::abs(v.z);
     const int order[3] = {1, zFirst ? 2 : 0, zFirst ? 0 : 2};  // Direction.axisStepOrder: Y first, then the longer of X and Z
@@ -146,6 +146,12 @@ Player::Vec3 Player::collideWithShapes(Vec3 v, const Aabb& box, const std::vecto
                 break;
             }
             d = c.shape.collide(axis, moved, d, c.x, c.y, c.z);
+        }
+        for (const Aabb& solid : solidBoxes) {
+            const int a = (axis + 1) % 3, b = (axis + 2) % 3;
+            if (moved.max(a) <= solid.min(a) + 1.0E-7 || moved.min(a) >= solid.max(a) - 1.0E-7 || moved.max(b) <= solid.min(b) + 1.0E-7 || moved.min(b) >= solid.max(b) - 1.0E-7) continue;
+            if (d > 0.0 && moved.max(axis) <= solid.min(axis) + 1.0E-7) d = std::min(d, solid.min(axis) - moved.max(axis));
+            if (d < 0.0 && moved.min(axis) >= solid.max(axis) - 1.0E-7) d = std::max(d, solid.max(axis) - moved.min(axis));
         }
         allowed.set(axis, d);
     }

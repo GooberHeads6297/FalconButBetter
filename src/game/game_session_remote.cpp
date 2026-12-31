@@ -1087,6 +1087,7 @@ void GameSession::syncHeldSlot() {
 
 // What the client says to the server each tick: the keys when they changed, the sprint, the position, and that the tick is over.
 void GameSession::sendRemoteTick(const PlayerInput& input, bool riding, const BoatBody* steered) {
+    if (!riding) handsBusy_ = false;
     if (netLogging()) {
         static int logged = 0;
         if (++logged % 10 == 0) {
@@ -1201,6 +1202,7 @@ void GameSession::tickRiding(const PlayerInput& input) {
     // is told with every look round. (Left as it was before getting on, Grim takes it for a fall being cancelled and throws the rider off.)
     player_.onGround = false;
     player_.horizontalCollision = false;
+    handsBusy_ = false;
     BoatBody seatBody;  // where the vehicle is: the rider's seat is worked out from it
     if (steering) {
         if (!boat_ || boatEntity_ != id) {
@@ -1218,6 +1220,7 @@ void GameSession::tickRiding(const PlayerInput& input) {
         keys.up = input.forward;
         keys.down = input.backward;
         boat_->tick(renderer_.level(), keys);
+        handsBusy_ = keys.left || keys.right || keys.up || keys.down;
         vehicle->xo = vehicle->x;  // (the frames between two ticks draw it from where it was)
         vehicle->yo = vehicle->y;
         vehicle->zo = vehicle->z;

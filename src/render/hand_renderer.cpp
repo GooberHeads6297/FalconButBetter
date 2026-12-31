@@ -306,7 +306,7 @@ void HandRenderer::swing(bool offhand) {
     }
 }
 
-void HandRenderer::tick(const ItemStack& held, const ItemStack& offhand, float yaw, float pitch) {
+void HandRenderer::tick(const ItemStack& held, const ItemStack& offhand, float yaw, float pitch, bool busy) {
     held_ = held;
     heldOffhand_ = offhand;
     if (!started_) {
@@ -340,8 +340,8 @@ void HandRenderer::tick(const ItemStack& held, const ItemStack& offhand, float y
     const bool sameOff = (shownOffhand_.isEmpty() && offhand.isEmpty()) || (!shownOffhand_.isEmpty() && !offhand.isEmpty() && shownOffhand_.item == offhand.item);
     const float speed = held.isEmpty() ? 4.0f : std::max(0.1f, held.type().attackSpeed());
     const float strength = std::clamp((static_cast<float>(attackTicker_) + 1.0f) / (20.0f / speed), 0.0f, 1.0f);
-    const float target = same ? strength * strength * strength : 0.0f;
-    const float targetOff = sameOff ? 1.0f : 0.0f;
+    const float target = same && !busy ? strength * strength * strength : 0.0f;  // (ItemInHandRenderer: busy hands go down)
+    const float targetOff = sameOff && !busy ? 1.0f : 0.0f;
     mainHandHeight_ += std::clamp(target - mainHandHeight_, -0.4f, 0.4f);
     offHandHeight_ += std::clamp(targetOff - offHandHeight_, -0.4f, 0.4f);
     if (same || mainHandHeight_ < 0.1f) shown_ = held;
