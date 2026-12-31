@@ -998,6 +998,15 @@ void GameSession::interact(double dt, bool active) {
         sinceAttack_ = 0;
     }
     if (attackReady() && !creative() && info_.gameType < 2) digSurvival(dt, freshPress);
+    // SignBlock.useWithoutItem / useItemOn: a sign takes the click, with an empty hand too (sneaking with something in the hand puts it down instead,
+    // and a hanging sign hangs under another). Writing and dyeing need the right to build. On a server the click has gone to it already.
+    if (use && placeCooldown_ <= 0.0 && !remote_ && target_ && info_.gameType < 2 && !(player_.sneaking && !useStack.isEmpty()) &&
+        isSignBlockName(registry_->type(renderer_.level().block(target_->x, target_->y, target_->z)).name) &&
+        !(!useStack.isEmpty() && useStack.type().name.ends_with("_hanging_sign") && target_->face == kDown) && useSign(useStack, *target_)) {
+        swingArm(useOffHand);
+        placeCooldown_ = kPlaceDelay;
+        return;
+    }
     if (use && placeCooldown_ <= 0.0 && !remote_ && !useStack.isEmpty()) {  // (on a server the click goes to it)
         // FishingRodItem.use: a rod with a bobber out reels that one in, and a rod without one casts a bobber out from the eye. A block
         // that answers to the click (a chest, a lever) takes it first, as the game's useItemOn does before the item is used.
@@ -1041,15 +1050,6 @@ void GameSession::interact(double dt, bool active) {
             placeCooldown_ = kPlaceDelay;
             swingArm(useOffHand);
             return;
-        }
-        // SignBlock.useItemOn: a sign takes the click (sneaking with something in the hand puts it down instead, and a hanging sign hangs under another).
-        if (target_ && !(player_.sneaking && !useStack.isEmpty()) && isSignBlockName(registry_->type(renderer_.level().block(target_->x, target_->y, target_->z)).name) &&
-            !(!useStack.isEmpty() && useStack.type().name.ends_with("_hanging_sign") && target_->face == kDown)) {
-            if (remote_ || useSign(useStack, *target_)) {  // (a server was told of the click already, and answers for the sign)
-                swingArm(useOffHand);
-                placeCooldown_ = kPlaceDelay;
-                return;
-            }
         }
         // A block that answers the click (a chest, a furnace, a brewing stand) takes it before the item does: the game's useItemOn
         // runs before Item.use, so a potion in the hand opens the stand it is clicked on instead of being drunk at it.
