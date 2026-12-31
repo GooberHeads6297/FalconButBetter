@@ -1497,6 +1497,7 @@ void GameSession::interact(double dt, bool active) {
                         wither->yaw = wither->yawo = pattern.yaw;
                         wither->stateTicks = 220;  // (WitherBoss.makeInvulnerable)
                         wither->health = wither->healthValue() / 3.0f;
+                        advancementEvent("summoned_entity", "wither");
                     }
                 }
             }
