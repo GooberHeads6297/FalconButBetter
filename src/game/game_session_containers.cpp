@@ -490,6 +490,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
     switch (kind) {
         case StorageKind::EnderChest:
             if (blockedAbove(x, y, z)) return true;
+            addStat("custom/open_enderchest");
             openLocalMenu(RemoteMenuKind::Chest, 3, &enderChest_, false, text("container.enderchest"), kind, &pos);
             return true;
         case StorageKind::Chest: {
