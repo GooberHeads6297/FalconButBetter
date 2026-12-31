@@ -517,6 +517,14 @@ MobRenderer::Loaded& MobRenderer::load(const std::string& type, bool baby, int v
             entry.woolTexture = std::make_unique<Texture2D>(*woolImage, FilterMode::Nearest);
         }
     }
+    if (type == "sheep" && !baby) {  // SheepWoolUndercoatLayer: the fur under the fleece (no baby one), dyed with the fleece
+        std::string undercoatError;
+        const auto undercoatImage = readPicture("textures/entity/sheep/sheep_wool_undercoat.png");
+        if (auto undercoat = loadEntityModel(dataDir_, "minecraft:sheep#wool_undercoat", undercoatError); undercoat && undercoatImage && !undercoatImage->empty()) {
+            entry.undercoat = std::move(*undercoat);
+            entry.undercoatTexture = std::make_unique<Texture2D>(*undercoatImage, FilterMode::Nearest);
+        }
+    }
     if (!baby && (type == "horse" || type == "donkey" || type == "mule" || type == "pig" || type == "strider")) {  // SimpleEquipmentLayer: the saddle
         std::string saddleError;
         const auto saddleImage = readPicture("textures/entity/equipment/" + type + "_saddle/saddle.png");
@@ -944,6 +952,15 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         std::vector<Vertex> list;
         collect(saddle, Xf{}, entity, all, list);
         draw(list, *loaded.saddleTexture, 1.0f, 1.0f, 1.0f);
+    }
+    // SheepWoolUndercoatLayer: the fur is drawn whether or not the sheep is shorn, and only in a dye: an undyed sheep (DyeColor.WHITE) has none.
+    if (loaded.undercoat && loaded.undercoatTexture && pose.woolColor != 0xF9FFFEu) {
+        EntityPart undercoat = *loaded.undercoat;
+        copyPose(undercoat, model);
+        std::vector<Vertex> list;
+        collect(undercoat, Xf{}, entity, all, list);
+        draw(list, *loaded.undercoatTexture, static_cast<float>((pose.woolColor >> 16) & 0xFFu) / 255.0f, static_cast<float>((pose.woolColor >> 8) & 0xFFu) / 255.0f,
+             static_cast<float>(pose.woolColor & 0xFFu) / 255.0f);
     }
     if (loaded.wool && loaded.woolTexture && !pose.sheared) {  // (a shorn sheep has nothing on its back to draw)
         EntityPart fleece = *loaded.wool;

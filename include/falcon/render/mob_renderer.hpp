@@ -160,6 +160,7 @@ private:
         bool ok = false;
         EntityPart model;
         std::optional<EntityPart> wool;  // a sheep's fleece, a second model on top
+        std::optional<EntityPart> undercoat;  // a sheep's fur under the fleece, drawn once it is dyed (SheepWoolUndercoatLayer)
         std::optional<EntityPart> outer;  // a slime's see-through shell
         std::unique_ptr<Texture2D> outerTexture;  // its own picture, when it is not the body's (a breeze's wind)
         std::optional<EntityPart> clothes;  // a drowned's, stray's or bogged's outer layer, or a villager's model without its hat
@@ -175,7 +176,7 @@ private:
         bool bodyArmorTried = false;
         std::array<std::optional<EntityPart>, 4> armorLayers;  // head, chest, legs, feet: the model's own armour layers, read when first worn
         std::array<bool, 4> armorTried{};
-        std::unique_ptr<Texture2D> texture, woolTexture, collarTexture;
+        std::unique_ptr<Texture2D> texture, woolTexture, collarTexture, undercoatTexture;
         std::unique_ptr<Texture2D> angryTexture;  // an angry wolf's
         std::unique_ptr<Texture2D> tameTexture;  // a tamed wolf's own picture (its variant's tame asset)
         char kind = 's';
