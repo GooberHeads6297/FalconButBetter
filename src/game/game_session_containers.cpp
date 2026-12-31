@@ -446,6 +446,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
         return true;
     }
     if (name == "loom") {  // LoomBlock.useWithoutItem
+        addStat("custom/interact_with_loom");
         if (!openLoom(x, y, z)) addChatMessage("\xC2\xA7" "7The game's banner patterns are missing: this loom has none to offer.");
         return true;
     }
