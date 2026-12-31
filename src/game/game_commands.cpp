@@ -1087,7 +1087,7 @@ void CommandRunner::summon() {
             data->put("PersistenceRequired", NbtTag::ofBool(true));
             setData(target, *data);
         }
-    } else {
+    } else if (!s.summonBoat(entity, at.x, at.y, at.z)) {
         return fail("Falcon has no " + tr("entity.minecraft." + entity) + " yet");
     }
     say(tr("commands.summon.success", {tr("entity.minecraft." + entity)}));

@@ -361,6 +361,7 @@ public:
     // FALCON_TEST_BOATS: puts one of that boat ("oak_boat") down two and a half blocks in front of the player once the world is open (a
     // test aid, as FALCON_TEST_MOBS is). False for a name that is not a boat.
     bool spawnTestBoat(const std::string& type);
+    bool summonBoat(const std::string& type, double x, double y, double z);
     // FALCON_TEST_RAILS=<length>: a straight line of rails laid in front of the player (a test aid for the capture, as FALCON_TEST_BOATS is).
     int layTestRails(int length);
     // FALCON_TEST_MINECART=minecart[,ride]: a cart put down on a rail in front of the player (and boarded, with `ride`). False for a name

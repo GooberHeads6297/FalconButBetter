@@ -268,6 +268,23 @@ void GameSession::destroyLocalBoat(int id, bool dropItem) {
     }
 }
 
+// /summon of a boat or a raft: it appears where it was asked for, facing south as a summoned entity does.
+bool GameSession::summonBoat(const std::string& type, double x, double y, double z) {
+    if (remote_ || !isBoatItem(type)) return false;
+    LocalBoat placed;
+    placed.type = type;
+    placed.body.x = x;
+    placed.body.y = y;
+    placed.body.z = z;
+    placed.id = nextBoatId_++;
+    placed.xo = x;
+    placed.yo = y;
+    placed.zo = z;
+    if (type.find("_chest_") != std::string::npos) placed.chest = std::make_shared<SimpleContainer>(27);
+    localBoats_.push_back(placed);
+    return true;
+}
+
 // FALCON_TEST_BOATS: a boat put down in front of the player, for a scripted look at it (a test aid, as FALCON_TEST_MOBS is).
 bool GameSession::spawnTestBoat(const std::string& type) {
     if (remote_ || !isBoatItem(type)) return false;
