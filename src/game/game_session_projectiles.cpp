@@ -125,7 +125,7 @@ bool GameSession::fireBow(ItemStack& bow, bool offhand) {
     if (!creative() && !(hooks.infinity && !arrow.isEmpty() && arrow.type().name == "arrow") && !mobSim_->projectiles().empty()) {
         mobSim_->projectiles().back().pickup = arrow;
     }
-    playWorldSound("item.bow.shoot", SoundSource::Players, 1.0f, 1.0f / (power * 0.4f + 1.2f) + power * 0.5f);  // (the game's own pitch)
+    playWorldSound("entity.arrow.shoot", SoundSource::Players, 1.0f, 1.0f / (power * 0.4f + 1.2f) + power * 0.5f);  // (the game's own pitch)
     if (!creative()) {  // (not in creative, which uses nothing up)
         const int wear = wearSkipped(bow) ? 0 : 1;
         if (wear > 0 && bow.isDamageable()) {
