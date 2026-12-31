@@ -528,6 +528,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
             openLocalMenu(RemoteMenuKind::Hopper, 0, &containerStorage(pos, kind).items, false, text("container.hopper"), kind, &pos);
             return true;
         case StorageKind::Dispenser:
+            addStat(name == "dropper" ? "custom/inspect_dropper" : "custom/inspect_dispenser");
             openLocalMenu(RemoteMenuKind::Dispenser, 0, &containerStorage(pos, kind).items, false, text(name == "dropper" ? "container.dropper" : "container.dispenser"), kind, &pos);
             return true;
         case StorageKind::Furnace:
