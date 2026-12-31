@@ -54,6 +54,7 @@ int ambientSoundInterval(std::string_view species) {
         if (s == species) return 160;
     }
     if (species == "turtle") return 200;  // Turtle.getAmbientSoundInterval
+    if (species == "ocelot") return 900;  // Ocelot.getAmbientSoundInterval
     return 80;
 }
 
