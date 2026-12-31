@@ -45,6 +45,10 @@ int ambientSoundInterval(std::string_view species) {
     for (const std::string_view s : kWater) {
         if (s == species) return 120;
     }
+    static constexpr std::string_view kHorse[] = {"horse", "donkey", "mule", "skeleton_horse", "zombie_horse", "llama", "trader_llama", "camel", "camel_husk"};  // AbstractHorse: 400
+    for (const std::string_view s : kHorse) {
+        if (s == species) return 400;
+    }
     return 80;
 }
 
