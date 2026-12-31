@@ -753,6 +753,7 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
     if (absorption_ > 0.0f) {
         const float absorbed = std::min(absorption_, applied);
         absorption_ -= absorbed;
+        stats_["custom/damage_absorbed"] += static_cast<std::int64_t>(std::lround(absorbed * 10.0f));
         applied -= absorbed;
         if (applied <= 0.0f) return true;
     }
