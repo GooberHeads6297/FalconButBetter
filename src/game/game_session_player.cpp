@@ -59,6 +59,7 @@ void GameSession::tickFovModifier() {
 
 void GameSession::beginSleep(int x, int y, int z) {
     sleeping_ = true;
+    addStat("custom/sleep_in_bed");
     sleepTicks_ = 0;
     sleepSpawnSet_ = false;
     sleepBed_ = {x + 0.5, y + 1.0, z + 0.5};
