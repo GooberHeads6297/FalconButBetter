@@ -1331,6 +1331,7 @@ void GameSession::renderRemotePlayers(const std::array<double, 3>& camPos) {
             mob.baby = p.baby;  // (the baby model and picture, at half the size: AgeableMobRenderer)
             mob.scale = p.baby ? 0.5f : 1.0f;
             mob.swell = p.maxSwell > 0 ? std::clamp((static_cast<float>(p.oldSwell) + static_cast<float>(p.swell - p.oldSwell) * partial) / static_cast<float>(p.maxSwell), 0.0f, 1.0f) : 0.0f;
+            mob.charged = p.powered;
             mob.tamed = (p.tamableFlags & 4) != 0;
             mob.saddled = !p.equipment[7].isEmpty();
             mob.bodyArmor = p.equipment[6].isEmpty() ? std::string() : horseArmorMaterial(p.equipment[6].type().name);

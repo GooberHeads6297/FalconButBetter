@@ -449,6 +449,18 @@ MobRenderer::Loaded& MobRenderer::load(const std::string& type, bool baby, int v
             entry.outerTexture = std::make_unique<Texture2D>(*windImage, FilterMode::Nearest);
         }
     }
+    if (type == "creeper") {  // the inflated model the charge is drawn on (CreeperPowerLayer)
+        std::string chargeError;
+        auto armor = loadEntityModel(dataDir_, "minecraft:creeper#armor", chargeError);
+        const auto image = readPicture("textures/entity/creeper/creeper_armor.png");
+        if (armor && image && !image->empty()) {
+            entry.charge = std::move(*armor);
+            entry.chargeTexture = std::make_unique<Texture2D>(*image, FilterMode::Nearest);
+            entry.chargeTexture->bind(0);  // (its picture slides round: it has to repeat)
+            gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_S, static_cast<gl::GLint>(gl::REPEAT));
+            gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, static_cast<gl::GLint>(gl::REPEAT));
+        }
+    }
     if (type == "slime") {  // the see-through shell round the little one (SlimeOuterLayer)
         std::string outerError;
         if (auto outer = loadEntityModel(dataDir_, "minecraft:slime#outer", outerError)) entry.outer = std::move(*outer);
@@ -735,6 +747,28 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         draw(list, loaded.outerTexture ? *loaded.outerTexture : *loaded.texture, 1.0f, 1.0f, 1.0f);
         gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
         gl::Disable(gl::BLEND);
+    }
+    if (pose.charged && loaded.charge && loaded.chargeTexture) {
+        // RenderTypes.energySwirl: added onto what is there, at half grey, unlit, the picture sliding 0.01 of itself a tick.
+        EntityPart armor = *loaded.charge;
+        copyPose(armor, model);
+        std::vector<Vertex> list;
+        collect(armor, Xf{}, entity, all, list);
+        const float slide = static_cast<float>(std::fmod(pose.ageTicks * 0.01, 1.0));
+        for (Vertex& v : list) v.u += slide, v.v += slide;
+        if (!list.empty()) {
+            bindShader();
+            gl::Uniform3f(uLight_, 1.0f, 1.0f, 1.0f);
+            if (uFogColor_ >= 0) gl::Uniform3f(uFogColor_, 0.0f, 0.0f, 0.0f);  // (fog fades what is added to nothing)
+            loaded.chargeTexture->bind(0);
+            gl::Uniform3f(uTint_, 0.5f, 0.5f, 0.5f);
+            gl::Enable(gl::BLEND);
+            gl::BlendFuncSeparate(gl::ONE, gl::ONE, gl::ZERO, gl::ONE);
+            gl::BufferData(gl::ARRAY_BUFFER, static_cast<gl::GLsizeiptr>(list.size() * sizeof(Vertex)), list.data(), gl::STREAM_DRAW);
+            gl::DrawArrays(gl::TRIANGLES, 0, static_cast<gl::GLsizei>(list.size()));
+            gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
+            gl::Disable(gl::BLEND);
+        }
     }
     // RenderTypes.waterMask: the inside of the hull goes into the depth buffer only, so the water drawn after the entities stops at it.
     if (loaded.waterPatch && !pose.boatUnderwater) {

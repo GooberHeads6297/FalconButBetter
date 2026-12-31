@@ -40,6 +40,7 @@ struct MobPose {
     float death = 0.0f;  // ticks since it died (0: alive): it falls over on its side
     float flapTime = 0.0f;  // the Ender Dragon's wing beat (EnderDragon.flapTime, eased from oFlapTime)
     float swell = 0.0f;  // a creeper about to go off: how far its fuse has come, 0..1
+    bool charged = false;  // a creeper lightning struck: the blue charge runs over it
     // An animal that has not grown up: its own model and picture (<model>_baby) and half the size (AgeableMob's 0.5).
     bool baby = false;
     int variant = 0;  // which of the type's pictures (an axolotl's colour, a frog's climate)
@@ -153,6 +154,8 @@ private:
         std::optional<EntityPart> outer;  // a slime's see-through shell
         std::unique_ptr<Texture2D> outerTexture;  // its own picture, when it is not the body's (a breeze's wind)
         std::optional<EntityPart> small;  // an armor stand's small model
+        std::optional<EntityPart> charge;  // a charged creeper's second skin (CreeperPowerLayer)
+        std::unique_ptr<Texture2D> chargeTexture;
         std::optional<EntityPart> waterPatch;  // a boat's lid for the water (BoatRenderer's waterPatchModel)
         std::unique_ptr<Texture2D> patchTexture;
         std::optional<EntityPart> saddle;  // the saddle's own model, over the body

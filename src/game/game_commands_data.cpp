@@ -107,6 +107,7 @@ std::optional<NbtTag> CommandRunner::dataOf(const DataTarget& target) {
     out.put("Fire", NbtTag::ofInteger(NbtTag::Type::Short, mob->burn));
     out.put("PersistenceRequired", NbtTag::ofBool(mob->persistent));
     out.put("Tags", strings(mob->tags));
+    if (mob->charged) out.put("powered", NbtTag::ofBool(true));
     if (!mob->customName.empty()) out.put("CustomName", NbtTag::ofString(mob->customName));
     return out;
 }
@@ -155,6 +156,7 @@ bool CommandRunner::setData(const DataTarget& target, const NbtTag& data) {
     mob->growingAge = static_cast<int>(data.getInt("Age", mob->growingAge));
     mob->burn = static_cast<int>(data.getInt("Fire", mob->burn));
     mob->persistent = data.getBool("PersistenceRequired", mob->persistent);
+    mob->charged = data.getBool("powered", mob->charged);
     mob->tags.clear();
     if (const NbtTag* tags = data.get("Tags"); tags != nullptr) {
         for (const NbtTag& tag : tags->items) mob->tags.insert(tag.text);
