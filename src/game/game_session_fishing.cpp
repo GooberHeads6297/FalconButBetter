@@ -118,6 +118,10 @@ void GameSession::reelInFishingRod(ItemStack& stack) {
             addExperience(fishing::nextInt(rng_, fishing::kMinCatchExperience, fishing::kMaxCatchExperience));
             falcon::log::line("caught %s x%d (%s water)\n", item.type().name.c_str(), item.count, hook.openWater ? "open" : "not open");
         }
+        for (const ItemStack& item : caught) {
+            const std::string& n = item.type().name;
+            if (n == "cod" || n == "salmon" || n == "pufferfish" || n == "tropical_fish") addStat("custom/fish_caught");  // (the #fishes tag)
+        }
         if (caught.empty()) falcon::log::line("caught nothing: the fishing table rolled no entry\n");
         wear = 1;
     } else if (hook.onGround) {
