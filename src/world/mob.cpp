@@ -37,8 +37,8 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"sheep", MobKind::Passive, 8.0f, 0.23f, 0.0f, 16.0f, 0, 1, {{{"mutton", 1, 2, 1.0f}, {"white_wool", 1, 1, 1.0f}}}},
         {"chicken", MobKind::Passive, 4.0f, 0.25f, 0.0f, 16.0f, kMobNoFallDamage | kMobLaysEggs | kMobSlowFall, 1, {{{"chicken", 1, 1, 1.0f}, {"feather", 0, 2, 1.0f}}}},
         {"copper_golem", MobKind::Passive, 12.0f, 0.2f, 0.0f, 16.0f, 0, 1, {{{"copper_ingot", 1, 3, 1.0f}}}, 48.0f},
-        {"zombie", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, kMobBurnsInDaylight, 5, {{{"rotten_flesh", 0, 2, 1.0f}, {"iron_ingot", 1, 1, 0.025f}}}},
-        {"husk", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, 0, 5, {{{"rotten_flesh", 0, 2, 1.0f}, {"iron_ingot", 1, 1, 0.025f}}}},
+        {"zombie", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, kMobBurnsInDaylight, 5, {{{"rotten_flesh", 0, 2, 1.0f}}}},
+        {"husk", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, 0, 5, {{{"rotten_flesh", 0, 2, 1.0f}}}},
         {"skeleton", MobKind::Hostile, 20.0f, 0.25f, 2.0f, 16.0f, kMobBurnsInDaylight | kMobArcher, 5, {{{"arrow", 0, 2, 1.0f}, {"bone", 0, 2, 1.0f}}}},
         {"stray", MobKind::Hostile, 20.0f, 0.25f, 2.0f, 16.0f, kMobBurnsInDaylight | kMobArcher, 5, {{{"arrow", 0, 2, 1.0f}, {"bone", 0, 2, 1.0f}}}},
         {"bogged", MobKind::Hostile, 16.0f, 0.25f, 2.0f, 16.0f, kMobBurnsInDaylight | kMobArcher, 5, {{{"arrow", 0, 2, 1.0f}, {"bone", 0, 2, 1.0f}}}},
@@ -909,7 +909,7 @@ void Mobs::die(Mob& m) {
         // The rare drops no row above holds: a zombie's iron, carrot or potato and a wither skeleton's skull, one kill in forty.
         const std::string_view id = m.species->id;
         if (byPlayer && random() < 0.025f) {
-            const char* rare = id == "zombie" || id == "husk" ? (randomInt(2) == 0 ? "carrot" : "potato") : id == "wither_skeleton" ? "wither_skeleton_skull" : nullptr;
+            const char* rare = id == "zombie" || id == "husk" || id == "zombie_villager" ? std::array<const char*, 3>{"iron_ingot", "carrot", "potato"}[static_cast<std::size_t>(randomInt(3))] : id == "wither_skeleton" ? "wither_skeleton_skull" : nullptr;
             if (const auto item = rare != nullptr ? itemRegistry().find(rare) : std::nullopt) host_.dropItem(ItemStack(*item, 1), m.x, m.y + 0.3, m.z);
         }
     }
