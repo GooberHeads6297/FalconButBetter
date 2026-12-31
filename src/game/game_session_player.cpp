@@ -794,6 +794,8 @@ void GameSession::tickStatistics(bool jumped) {
     if (player_.sneaking) ++stats_["custom/sneak_time"];
     ++stats_["custom/total_world_time"];
     ++stats_["custom/time_since_death"];
+    if (sleeping_) stats_["custom/time_since_rest"] = 0;
+    else ++stats_["custom/time_since_rest"];
     if (jumped) {
         ++stats_["custom/jump"];
         causeExhaustion(player_.sprinting ? 0.2f : 0.05f);  // Player.jumpFromGround
