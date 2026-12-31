@@ -66,6 +66,11 @@ struct MobPose {
     // What it holds in its main hand (the item's name, "" for nothing): a skeleton's bow, a zombie's sword, an armored stand's item. The renderer
     // reports where the main arm is (MobHands) and the caller draws the item there with HandRenderer::renderItemInHand.
     std::string mainHand;
+    // A villager's or zombie villager's clothes (VillagerProfessionLayer): the biome type ("plains"), the profession ("" for none) and its level (1..5).
+    std::string villagerType, profession;
+    int professionLevel = 0;
+    bool aggressive = false;  // an illager that is attacking: its arms come apart and what it holds shows
+    bool casting = false;     // an evoker or illusioner in the middle of a spell
 };
 
 // Where a mob's arms are this frame (the same 4x4 column-major form BodyHands carries), so a held item can be put in the hand.
@@ -153,6 +158,8 @@ private:
         std::optional<EntityPart> wool;  // a sheep's fleece, a second model on top
         std::optional<EntityPart> outer;  // a slime's see-through shell
         std::unique_ptr<Texture2D> outerTexture;  // its own picture, when it is not the body's (a breeze's wind)
+        std::optional<EntityPart> clothes;  // a drowned's, stray's or bogged's outer layer, or a villager's model without its hat
+        std::unique_ptr<Texture2D> clothesTexture, eyesTexture;  // eyesTexture: an enderman's, spider's or phantom's eyes, drawn fully lit
         std::optional<EntityPart> small;  // an armor stand's small model
         std::optional<EntityPart> charge;  // a charged creeper's second skin (CreeperPowerLayer)
         std::unique_ptr<Texture2D> chargeTexture;
@@ -178,6 +185,9 @@ private:
     const Texture2D* armorTexture(const std::string& layer, const std::string& material);
     // A picture under textures/entity/ by its path, read once; a foal's if it has one. Null when there is none.
     const Texture2D* entityPicture(const std::string& path, bool baby);
+    // How a villager layer's .mcmeta says it covers the hat: 0 not at all, 1 partly, 2 fully.
+    int villagerHat(const std::string& path);
+    std::map<std::string, int> villagerHats_;
 
     const ResourceManager* resources_ = nullptr;
     std::filesystem::path dataDir_;

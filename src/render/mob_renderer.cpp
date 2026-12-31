@@ -175,6 +175,32 @@ std::string variantPicture(const std::string& type, int variant, const char* usu
     return usual;
 }
 
+bool isIllager(const std::string& type) { return type == "vindicator" || type == "evoker" || type == "illusioner" || type == "pillager"; }
+
+// IllagerModel.setupAnim's arm poses, and which arms show: the folded pair, or the two that move.
+void poseIllager(const std::string& type, EntityPart& model, const MobPose& pose) {
+    EntityPart* right = model.find("right_arm");
+    EntityPart* left = model.find("left_arm");
+    const bool casting = pose.casting && (type == "evoker" || type == "illusioner");
+    const bool crossbow = type == "pillager" && pose.mainHand == "crossbow";
+    const bool apart = casting || pose.aggressive || type == "pillager";  // (a pillager never folds them)
+    const float age = static_cast<float>(pose.ageTicks);
+    if (apart && right != nullptr && left != nullptr) {
+        if (casting) {  // SPELLCASTING: both raised and waving
+            right->rotation = {std::cos(age * 0.6662f) * 0.25f, 0.0f, 2.3561945f};
+            left->rotation = {std::cos(age * 0.6662f) * 0.25f, 0.0f, -2.3561945f};
+        } else if (crossbow && pose.aggressive) {  // CROSSBOW_HOLD (AnimationUtils.animateCrossbowHold)
+            const float yaw = pose.headYaw * kDegrees, pitch = pose.headPitch * kDegrees;
+            right->rotation = {-kPi / 2.0f + pitch + 0.1f, -0.3f + yaw, 0.0f};
+            left->rotation = {-1.5f + pitch, 0.6f + yaw, 0.0f};
+        } else if (pose.aggressive && !pose.mainHand.empty()) {  // ATTACKING with a weapon (AnimationUtils.swingWeaponDown, between blows)
+            right->rotation = {-1.8849558f + std::cos(age * 0.09f) * 0.15f, -kPi / 20.0f, 0.0f};
+            left->rotation = {std::cos(age * 0.19f) * 0.5f, kPi / 20.0f, 0.0f};
+        }
+    }
+    std::erase_if(model.children, [apart](const EntityPart& c) { return apart ? c.name == "arms" : c.name == "right_arm" || c.name == "left_arm"; });
+}
+
 // A layer of a model (a sheep's fleece) follows the limbs of the body: every part takes the pose of the part of the same name.
 void copyPose(EntityPart& dst, EntityPart& whole) {
     for (EntityPart& part : dst.children) {
@@ -354,6 +380,21 @@ const Texture2D* MobRenderer::armorTexture(const std::string& layer, const std::
     return it->second.get();
 }
 
+int MobRenderer::villagerHat(const std::string& path) {
+    const auto found = villagerHats_.find(path);
+    if (found != villagerHats_.end()) return found->second;
+    int hat = 0;
+    if (const auto text = resources_->readText(ResourceLocation("minecraft", "textures/entity/" + path + ".png.mcmeta"))) {
+        const nlohmann::json meta = nlohmann::json::parse(*text, nullptr, false);
+        if (meta.is_object() && meta.contains("villager") && meta["villager"].is_object()) {
+            const std::string value = meta["villager"].value("hat", std::string());
+            hat = value == "full" ? 2 : value == "partial" ? 1 : 0;
+        }
+    }
+    villagerHats_.emplace(path, hat);
+    return hat;
+}
+
 const Texture2D* MobRenderer::entityPicture(const std::string& path, bool baby) {
     const std::string key = "entity/" + path + (baby ? "_baby" : "");
     auto it = armorTextures_.find(key);
@@ -464,6 +505,29 @@ MobRenderer::Loaded& MobRenderer::load(const std::string& type, bool baby, int v
     if (type == "slime") {  // the see-through shell round the little one (SlimeOuterLayer)
         std::string outerError;
         if (auto outer = loadEntityModel(dataDir_, "minecraft:slime#outer", outerError)) entry.outer = std::move(*outer);
+    }
+    // The clothes over a skeleton kind or a drowned (SkeletonClothingLayer, DrownedOuterLayer): a second, slightly larger model.
+    if (type == "drowned" || type == "stray" || type == "bogged") {
+        const std::string clothes = type == "drowned" ? std::string("zombie/drowned_outer_layer") + (baby ? "_baby" : "") : "skeleton/" + type + "_overlay";
+        std::string clothesError;
+        auto outer = loadEntityModel(dataDir_, "minecraft:" + type + (baby && type == "drowned" ? "_baby" : "") + "#outer", clothesError);
+        const auto clothesImage = readPicture("textures/entity/" + clothes + ".png");
+        if (outer && clothesImage && !clothesImage->empty()) {
+            entry.clothes = std::move(*outer);
+            entry.clothesTexture = std::make_unique<Texture2D>(*clothesImage, FilterMode::Nearest);
+        }
+    }
+    if (type == "villager" || type == "zombie_villager") {  // a layer that covers the hat is drawn on the model without one
+        std::string noHatError;
+        if (auto bare = loadEntityModel(dataDir_, "minecraft:" + type + (baby ? "_baby" : "") + "_no_hat#main", noHatError)) entry.clothes = std::move(*bare);
+    }
+    const std::string eyes = type == "enderman" ? "enderman/enderman_eyes"
+                             : type == "spider" || type == "cave_spider" ? "spider/spider_eyes"
+                             : type == "phantom" ? "phantom/phantom_eyes" : "";
+    if (!eyes.empty()) {
+        if (const auto eyesImage = readPicture("textures/entity/" + eyes + ".png"); eyesImage && !eyesImage->empty()) {
+            entry.eyesTexture = std::make_unique<Texture2D>(*eyesImage, FilterMode::Nearest);
+        }
     }
     entry.ok = true;
     return entry;
@@ -576,6 +640,7 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
             }
         }
     }
+    if (isIllager(type)) poseIllager(type, model, pose);
     animateMobModel(type, model, pose);
     // (a baby is drawn at half its species' size: AgeableMob's scale, which the game applies to the whole model, the 1.501 drop included)
     const double k = static_cast<double>(loaded.scale) * static_cast<double>(pose.scale);
@@ -666,6 +731,51 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
     const Texture2D* coat = pose.coat.empty() ? nullptr : entityPicture(pose.coat, pose.baby);
     const Texture2D& skin = coat != nullptr ? *coat : pose.tamed && loaded.tameTexture ? *loaded.tameTexture : *loaded.texture;
     draw(vertices, skin, 1.0f, 1.0f, 1.0f);
+    if (loaded.clothes && loaded.clothesTexture) {
+        EntityPart clothes = *loaded.clothes;
+        copyPose(clothes, model);
+        std::vector<Vertex> list;
+        collect(clothes, Xf{}, entity, all, list);
+        draw(list, *loaded.clothesTexture, 1.0f, 1.0f, 1.0f);
+    }
+    if (type == "villager" || type == "zombie_villager") {  // VillagerProfessionLayer: the biome's clothes, the profession's, then the level's badge
+        const std::string root = type + "/";
+        const std::string biome = pose.villagerType.empty() ? std::string("plains") : pose.villagerType;
+        const std::string typePath = root + (pose.baby ? "baby/" : "type/") + biome;
+        const bool job = !pose.baby && !pose.profession.empty() && pose.profession != "none";
+        const std::string jobPath = root + "profession/" + pose.profession;
+        const int typeHat = villagerHat(root + "type/" + biome), jobHat = job ? villagerHat(jobPath) : 0;
+        const bool keepHat = jobHat == 0 || (jobHat == 1 && typeHat != 2);
+        if (const Texture2D* clothes = entityPicture(typePath, false)) {
+            if (!keepHat && loaded.clothes) {
+                EntityPart bare = *loaded.clothes;
+                copyPose(bare, model);
+                std::vector<Vertex> list;
+                collect(bare, Xf{}, entity, all, list);
+                draw(list, *clothes, 1.0f, 1.0f, 1.0f);
+            } else {
+                draw(vertices, *clothes, 1.0f, 1.0f, 1.0f);
+            }
+        }
+        if (job) {
+            if (const Texture2D* work = entityPicture(jobPath, false)) draw(vertices, *work, 1.0f, 1.0f, 1.0f);
+            static const char* const kBadges[5] = {"stone", "iron", "gold", "emerald", "diamond"};
+            if (pose.profession != "nitwit") {
+                const int level = std::clamp(pose.professionLevel, 1, 5);
+                if (const Texture2D* badge = entityPicture(root + "profession_level/" + kBadges[level - 1], false)) draw(vertices, *badge, 1.0f, 1.0f, 1.0f);
+            }
+        }
+    }
+    if (loaded.eyesTexture) {  // EyesLayer: the same model again, unlit
+        if (!drawThroughPack(pack_, vertices, *loaded.eyesTexture, 1.0f, 1.0f, 1.0f, 1.0f, 15, 15, type.c_str(), false)) {
+            bindShader();
+            gl::Uniform3f(uLight_, 1.0f, 1.0f, 1.0f);
+            loaded.eyesTexture->bind(0);
+            gl::Uniform3f(uTint_, 1.0f, 1.0f, 1.0f);
+            gl::BufferData(gl::ARRAY_BUFFER, static_cast<gl::GLsizeiptr>(vertices.size() * sizeof(Vertex)), vertices.data(), gl::STREAM_DRAW);
+            gl::DrawArrays(gl::TRIANGLES, 0, static_cast<gl::GLsizei>(vertices.size()));
+        }
+    }
     if (!pose.markings.empty()) {  // HorseMarkingLayer
         if (const Texture2D* markings = entityPicture(pose.markings, pose.baby)) draw(vertices, *markings, 1.0f, 1.0f, 1.0f);
     }

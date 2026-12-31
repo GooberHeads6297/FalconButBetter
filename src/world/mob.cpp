@@ -2659,6 +2659,23 @@ void Mobs::addEffect(int id, const std::string& effect, int duration, int amplif
 
 // One tick of one mob
 
+namespace {
+
+// VillagerType.byBiome: 1 desert, 2 jungle, 3 plains, 4 savanna, 5 snow, 6 swamp, 7 taiga.
+int villagerTypeOf(std::string_view biome) {
+    if (const auto colon = biome.find(':'); colon != std::string_view::npos) biome.remove_prefix(colon + 1);
+    const auto any = [biome](std::initializer_list<std::string_view> names) { return std::find(names.begin(), names.end(), biome) != names.end(); };
+    if (any({"badlands", "desert", "eroded_badlands", "wooded_badlands"})) return 1;
+    if (any({"bamboo_jungle", "jungle", "sparse_jungle"})) return 2;
+    if (any({"savanna_plateau", "savanna", "windswept_savanna"})) return 4;
+    if (any({"deep_frozen_ocean", "frozen_ocean", "frozen_river", "ice_spikes", "snowy_beach", "snowy_taiga", "snowy_plains", "grove", "snowy_slopes", "frozen_peaks", "jagged_peaks", "ice_caves"})) return 5;
+    if (any({"swamp", "mangrove_swamp"})) return 6;
+    if (any({"old_growth_spruce_taiga", "old_growth_pine_taiga", "windswept_gravelly_hills", "windswept_hills", "taiga", "windswept_forest"})) return 7;
+    return 3;
+}
+
+}  // namespace
+
 void Mobs::tickMob(Mob& m, const MobTick& in) {
     const Level& level = *in.level;
     m.xo = m.x;
@@ -2667,6 +2684,11 @@ void Mobs::tickMob(Mob& m, const MobTick& in) {
     m.yawo = m.yaw;
     ++m.age;
     ++m.navTick;  // (PathNavigation.tick: once for every mob, whatever its goals ask of it)
+    // VillagerType.byBiome, once, where the villager first stands: its clothes stay the same wherever it walks. 0 is "not looked yet".
+    if (m.variant == 0 && in.biomeAt && (std::string_view(m.species->id) == "villager" || std::string_view(m.species->id) == "zombie_villager")) {
+        std::string biome;
+        if (in.biomeAt(static_cast<int>(std::floor(m.x)), static_cast<int>(std::floor(m.y)), static_cast<int>(std::floor(m.z)), biome)) m.variant = villagerTypeOf(biome);
+    }
     if (m.hurtTime > 0) --m.hurtTime;
     if (m.invulnerable > 0) --m.invulnerable;
     if (!m.effects.empty() && !m.dead()) {

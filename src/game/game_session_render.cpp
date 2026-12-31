@@ -137,7 +137,19 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
         // dyed one's is its dye (AgeableMob's scale, Sheep's color).
         pose.baby = m.baby();
         pose.scale = m.renderScale();
-        pose.variant = m.variant;
+        // A villager's variant is its biome type (1..7, set where it first stands), not a different base picture.
+        const bool villagerKind = std::string_view(m.species->id) == "villager" || std::string_view(m.species->id) == "zombie_villager";
+        pose.variant = villagerKind ? 0 : m.variant;
+        if (villagerKind) {
+            static constexpr std::array<const char*, 8> kTypes = {"plains", "desert", "jungle", "plains", "savanna", "snow", "swamp", "taiga"};
+            pose.villagerType = kTypes[static_cast<std::size_t>(std::clamp(m.variant, 0, 7))];
+            if (m.trader) {
+                pose.profession = m.trader->profession;
+                pose.professionLevel = m.trader->level;
+            }
+        }
+        pose.aggressive = m.target != 0 && !m.dead();
+        pose.casting = pose.aggressive && std::string_view(m.species->id) == "evoker" && (m.stateTicks > 240 || m.shootCooldown > 60);  // (the summon, or fangs just cast)
         pose.tamed = m.tamed || m.mount.cold;  // (a cold strider has a picture of its own, as a tamed wolf does)
         pose.sheared = m.sheared;
         pose.saddled = m.mount.saddled;
