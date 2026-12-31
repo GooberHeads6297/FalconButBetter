@@ -8,6 +8,7 @@
 #include "falcon/game/chat.hpp"
 #include "falcon/game/command_tree.hpp"
 #include "falcon/game/effect_rules.hpp"
+#include "falcon/game/survival_rules.hpp"
 #include "falcon/game/frame_stats.hpp"
 #include "falcon/game/horse_screen.hpp"
 #include "falcon/gfx/iris_pipeline.hpp"
@@ -467,6 +468,9 @@ public:
     [[nodiscard]] float armorPoints();
     [[nodiscard]] float armorToughness();
     [[nodiscard]] bool dead() const { return dead_; }
+    [[nodiscard]] int deathTime() const { return deathTime_; }
+    // The experience score the death screen shows, taken at the moment of death (before the bar is emptied).
+    [[nodiscard]] int deathScore() const { return deathScore_; }
     // True once after the player died: the game shows the death screen.
     [[nodiscard]] bool consumeDeathRequest() {
         const bool asked = deathRequested_;
@@ -1526,7 +1530,9 @@ private:
     int regenTimer_ = 0;       // The slow and the fast healing and the starving count in it
     float exhaustion_ = 0.0f;  // At more than 4 the saturation (then the food) goes down by one
     bool dead_ = false;
+    int deathTime_ = 0;  // ticks since death: the camera rolls over as the body falls (LivingEntity.deathTime)
     bool deathRequested_ = false;
+    int deathScore_ = 0;  // experienceScore at death, for the death screen
     std::string hurtCause_ = "generic";  // the message id of the last damage taken
     std::string attackerName_;           // the last mob that hit the player, and when
     long long attackerTick_ = 0;

@@ -97,6 +97,7 @@ void GameSession::tickPlayer(double seconds, bool steering) {
         hand_.tick(inventory_.selectedItem(), inventory_.offhand(), player_.yaw, player_.pitch);
         playerAgeTicks_ += 1.0;
         tickChestLids();
+        if (dead_) ++deathTime_;  // (LivingEntity.tickDeath: the fall-over runs while the death screen is up)
         for (int slot = 0; slot < inventory_.size(); ++slot) {
             ItemStack& stack = inventory_.item(slot);
             if (stack.popTime > 0) --stack.popTime;
@@ -850,7 +851,9 @@ void GameSession::die() {
     }
     stats_["custom/time_since_death"] = 0;
     dead_ = true;
+    deathTime_ = 0;
     deathRequested_ = true;
+    deathScore_ = experienceScore(vitals_.level, vitals_.progress);  // (before the bar is emptied below)
     composeDeathMessage();
     // ServerPlayer.die: the pearls still in the air go with their thrower.
     if (gameRuleOn("ender_pearls_vanish_on_death")) std::erase_if(potions_, [](const LocalPotion& shot) { return shot.throwable == "ender_pearl"; });
@@ -885,11 +888,13 @@ void GameSession::respawn() {
     if (remote_) {  // ServerboundClientCommandPacket PERFORM_RESPAWN: the server puts the player back (a position, the health, the inventory) and says so
         remote_->sendRespawn();
         dead_ = false;
+        deathTime_ = 0;
         vitals_.health = vitals_.maxHealth;
         hurtTime_ = invulnerableTime_ = 0;
         return;
     }
     dead_ = false;
+    deathTime_ = 0;
     vitals_.health = vitals_.maxHealth;
     vitals_.food = 20;
     vitals_.saturation = 5.0f;

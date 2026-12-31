@@ -13,6 +13,8 @@ public:
 
     void render(GuiGraphics& graphics, int mouseX, int mouseY, const FrameTime& time) override;
     [[nodiscard]] bool shouldCloseOnEsc() const override { return false; }
+    // DeathScreen.isPauseScreen is false: the world keeps running, and the death tilt plays, while the screen is up.
+    [[nodiscard]] bool keepsWorldTicking() const override { return true; }
     // The buttons wake up one second after the screen opens (a click made while dying must not respawn at once).
     bool mouseClicked(double x, double y, int button) override;
 

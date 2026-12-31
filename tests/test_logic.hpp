@@ -32,6 +32,7 @@ void testLegacyRandom();
 void testHangingPlacement();
 void testEffectRules();
 void testPlayerClimbable();
+void testSurvivalRules();
 void testFishingBobber();
 void testBrewingPotions();
 void testProjectileRules();
