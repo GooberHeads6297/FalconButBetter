@@ -776,6 +776,7 @@ bool GameSession::useTotem() {
     for (ItemStack* held : {&inventory_.selectedItem(), &inventory_.offhand()}) {
         if (held->isEmpty() || held->type().name != "totem_of_undying") continue;
         held->shrink(1);
+        advancementEvent("used_totem", {}, "totem_of_undying");
         if (held->isEmpty()) *held = ItemStack();
         vitals_.health = 1.0f;
         while (!effects_.empty()) removeEffect(std::string(effects_.front().id));
