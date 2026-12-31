@@ -461,6 +461,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
         return true;
     }
     if (name == "beacon") {  // BeaconBlock.useWithoutItem
+        addStat("custom/interact_with_beacon");
         openBeacon(x, y, z);
         return true;
     }
