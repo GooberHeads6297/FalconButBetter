@@ -49,6 +49,10 @@ int ambientSoundInterval(std::string_view species) {
     for (const std::string_view s : kHorse) {
         if (s == species) return 400;
     }
+    static constexpr std::string_view kGuardian[] = {"guardian", "elder_guardian"};  // Guardian: 160
+    for (const std::string_view s : kGuardian) {
+        if (s == species) return 160;
+    }
     return 80;
 }
 
