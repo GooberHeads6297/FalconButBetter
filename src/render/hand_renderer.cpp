@@ -47,6 +47,28 @@ float itemShade(const ModelQuad& q, bool frontLit) {
     return static_cast<float>(std::min(1.0, (dot(kL0) + dot(kL1)) * 0.6 + 0.4));
 }
 
+// An item lying in the world is lit like any entity: the level's two lamps against its faces as they stand now, so a plate darkens and
+// brightens as it turns. (The shade baked into the model is the menu's, "gui_light" included, and stays with the model's own axes.)
+void lightInWorld(std::vector<MeshVertex>& vertices, const Matrix4f& pose) {
+    constexpr double kL0[3] = {0.161696, 0.808479, -0.565936};
+    constexpr double kL1[3] = {-0.161696, 0.808479, 0.565936};
+    for (std::size_t q = 0; q + 3 < vertices.size(); q += 4) {
+        const MeshVertex& a = vertices[q];
+        const MeshVertex& b = vertices[q + 1];
+        const MeshVertex& c = vertices[q + 2];
+        const double e1[3] = {static_cast<double>(b.x - a.x), static_cast<double>(b.y - a.y), static_cast<double>(b.z - a.z)};
+        const double e2[3] = {static_cast<double>(c.x - a.x), static_cast<double>(c.y - a.y), static_cast<double>(c.z - a.z)};
+        const double n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
+        double w[3];
+        for (std::size_t r = 0; r < 3; ++r) w[r] = pose.m[r] * n[0] + pose.m[4 + r] * n[1] + pose.m[8 + r] * n[2];
+        const double length = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+        if (!(length > 1e-9)) continue;
+        const auto lamp = [&](const double* l) { return std::max(0.0, (l[0] * w[0] + l[1] * w[1] + l[2] * w[2]) / length); };
+        const auto shade = static_cast<std::uint8_t>(std::lround(std::min(1.0, (lamp(kL0) + lamp(kL1)) * 0.6 + 0.4) * 255.0));
+        for (std::size_t i = q; i < q + 4; ++i) vertices[i].shade = shade;
+    }
+}
+
 // A 4x4 matrix (column-major like Matrix4f) in doubles, for the chain of translations and rotations of the first-person hand.
 struct M4 {
     std::array<double, 16> m{};
@@ -998,6 +1020,7 @@ void HandRenderer::renderGroundItems(WorldRenderer& world, const Matrix4f& viewP
             const double y = i == 0 ? 0.0 : offset();
             const double z = flat ? model.depth * 1.5 * (i - (copies - 1) * 0.5) : (i == 0 ? 0.0 : offset());
             const Matrix4f pose = (base * translate(x, y, z) * transform).toFloat();
+            if (i == 0) lightInWorld(vertices, pose);  // (the copies of a stack are only moved, not turned)
             world.drawHeld(viewProj * pose, pose, IrisObject::Entities, vertices, fogColor_, fogRange_, envFog_, model.texture, model.sheet);
         }
     };
