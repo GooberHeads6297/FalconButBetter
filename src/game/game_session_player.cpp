@@ -791,6 +791,7 @@ bool GameSession::useTotem() {
 // by what means, in centimetres, and every second the advancements are checked against what the player has.
 void GameSession::tickStatistics(bool jumped) {
     ++stats_["custom/play_time"];
+    if (player_.sneaking) ++stats_["custom/sneak_time"];
     ++stats_["custom/total_world_time"];
     ++stats_["custom/time_since_death"];
     if (jumped) {
