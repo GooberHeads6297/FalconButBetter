@@ -24,7 +24,7 @@ int fl(double v) { return static_cast<int>(std::floor(v)); }
 // Knockback resistance (KNOCKBACK_RESISTANCE): the ravager shrugs off three quarters of a blow's knockback, the zoglin a little over half.
 float meleeKnockbackResistance(std::string_view species) {
     if (species == "ravager") return 0.75f;
-    if (species == "zoglin") return 0.6f;
+    if (species == "zoglin" || species == "hoglin") return 0.6f;
     if (species == "iron_golem" || species == "warden") return 1.0f;
     return 0.0f;
 }
