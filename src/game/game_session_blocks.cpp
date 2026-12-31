@@ -75,6 +75,12 @@ int GameSession::hurtMobsOfType(const std::string& species, float amount) {
 }
 
 namespace {
+
+// Blocks.java's noTerrainParticles(): nothing flies off these when they are hit or broken.
+bool throwsBits(const BlockRegistry& registry, Block block) {
+    const std::string& name = registry.type(block).name;
+    return name != "fire" && name != "soul_fire" && name != "structure_void";
+}
 // Mth.sin/Mth.cos(D)F: the yaw in float radians, the sine and cosine rounded back to float like the game's helpers.
 struct YawDir {
     double sin = 0.0, cos = 0.0;
@@ -355,7 +361,7 @@ void GameSession::damageHeldTool(int amount) {
 // tint source at all; foliage, stems, sugar cane and water take their biome's colour.
 void GameSession::spawnBlockBreakParticles(Block broken, int x, int y, int z) {
     const StateRender& state = models_.render(broken);
-    if (registry_->isAir(broken)) return;
+    if (registry_->isAir(broken) || !throwsBits(*registry_, broken)) return;
     std::uint32_t tint = 0xFFFFFF;
     if (registry_->type(broken).name != "grass_block") {
         int biome = -1;
@@ -369,6 +375,7 @@ void GameSession::spawnBlockBreakParticles(Block broken, int x, int y, int z) {
 
 // ParticleEngine.crack: while a block is being dug, a smaller bit of it flies off the face being hit every tick.
 void GameSession::crackParticle(Block block, int x, int y, int z, int face) {
+    if (!throwsBits(*registry_, block)) return;
     const StateRender& state = models_.render(block);
     double at[3] = {x + 0.1 + randomFloat() * 0.8, y + 0.1 + randomFloat() * 0.8, z + 0.1 + randomFloat() * 0.8};
     if (face == kDown) at[1] = y - 0.1;

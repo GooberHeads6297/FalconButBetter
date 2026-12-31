@@ -500,6 +500,10 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
             BodyHands hands;
             body_->setFog(cameraFogColor, cameraFogRange, renderer_.envFog());
             body_->render(renderer_.viewProjection(), camPos, pose, &hands);
+            if (burnTicks_ > 0 && mobs_ != nullptr && info_.gameType != 3) {  // the flames any burning entity wears (seen from outside)
+                mobs_->renderFlame(renderer_.viewProjection(), camPos, pose.position, static_cast<float>(Player::kWidth), static_cast<float>(Player::kHeight),
+                                   static_cast<long long>(playerAgeTicks_ + partialTick_), cameraFogColor, cameraFogRange, renderer_.envFog());
+            }
             if (hands.valid) {
                 // The selected item goes in the main arm (Main Hand option) and the offhand in the other, each with its own
                 // side's display transform and its own use state: a bow being drawn is drawn pulled in the body's hand as well.
