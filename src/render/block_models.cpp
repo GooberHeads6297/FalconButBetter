@@ -837,6 +837,10 @@ namespace {
 
 bool isChest(const std::string& name) { return name == "chest" || name == "trapped_chest" || name == "ender_chest" || name.ends_with("copper_chest"); }
 
+// A bed's render shape is ENTITYBLOCK_ANIMATED: the game draws it with BedRenderer. Its blockstate has the same two
+// halves as models with elements (template_bed_head / template_bed_foot), so they are drawn like any model block.
+bool isBed(const std::string& name) { return name.ends_with("_bed"); }
+
 }  // namespace
 
 // The data has no geometry for a chest: the game draws it with ChestRenderer. The closed chest is made here from the same
@@ -1027,7 +1031,7 @@ const StateRender* BlockModels::bake(Block block) const {
         out->particleLayer = out->fluidStill;
         out->type = out->isLava ? RenderType::Opaque : RenderType::Translucent;
         out->tintSource = static_cast<std::uint8_t>(out->isLava ? TintSource::None : TintSource::Water);
-    } else if (!info.has(kStateHasModel) && type.name != "end_portal" && !isChest(type.name)) {
+    } else if (!info.has(kStateHasModel) && type.name != "end_portal" && !isChest(type.name) && !isBed(type.name)) {
         out->kind = RenderKind::Nothing;
     } else if (info.has(kStateAir)) {
         out->kind = RenderKind::Nothing;
