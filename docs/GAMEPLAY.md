@@ -365,16 +365,18 @@ Not done: frogspawn (there is no tadpole), the large shapes are approximations (
 * Test aids: `--weather clear|rain|thunder[:ticks]` puts the world in that weather once it is ready, `FALCON_WEATHER_LOG=1` prints the state once a second, and
   `FALCON_TEST_LIGHTNING=<seconds>` strikes a bolt near the player that often (`FALCON_SOUND_LOG=1` shows its sounds).
 * Not done: a server's weather (a multiplayer world takes no rain from the server), thunder making the sky flicker frame by frame as the game's bolt does beyond the
-  eight ticks drawn, lightning rods, the humidity (`downfall`) of a biome shortening a fire's life, and the charged creeper a bolt leaves behind. The snowline is the base
+  eight ticks drawn, and the humidity (`downfall`) of a biome shortening a fire's life. The snowline is the base
   temperature: the `frozen` temperature modifier of a few biomes is not applied (it only lowers it further, so it never changes rain into snow).
 
 ## Commands
 
 * The text is parsed with the game's own command tree; `game/game_commands*.cpp` runs it. Target selectors, `~` and `^` coordinates, `/execute` (including `store`, `if` and `on`),
   scoreboards, teams, `/data`, functions and function tags from data packs, `/schedule`, `/worldborder` and clickable `tellraw` text work in singleplayer.
-  Tags, objectives, teams, boss bars, command storage, schedules, the border and a chosen spawn point are kept in the world's `falcon_commands.json`.
-* Not done: `/compute`, `/dialog`, `/fillbiome`, `/forceload`, `/place`, `/waypoint`, the server's own administration commands,
-  and the `predicate=` selector option.
+  Tags, objectives, teams, boss bars, command storage, schedules, the border, a chosen spawn point and the biomes `/fillbiome` set are kept in the world's `falcon_commands.json`.
+* `/fillbiome`, `/place` (`feature`, `jigsaw`, `structure`, `template`), `/compute` and `/dialog` work. A placed structure reaches only loaded chunks, and the ones
+  whose shape is Falcon's own still refuse a site they cannot stand on. A dialog's server-side (`custom`) actions do nothing, server links are empty and the
+  Game Menu does not list a data pack's dialogs.
+* Not done: `/forceload`, `/waypoint`, the server's own administration commands, and the `predicate=` selector option.
 
 ## Advancements, Statistics and World Options (the Game Menu)
 
