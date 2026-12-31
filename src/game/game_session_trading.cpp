@@ -174,6 +174,7 @@ bool GameSession::canTakeVillagerTrade() {
 void GameSession::takeVillagerTrade() {
     Mob* mob = tradeVillager();
     if (mob == nullptr || remoteMenu_ == nullptr) return;
+    addStat("custom/traded_with_villager");
     const int index = tradeSelection_;
     VillagerTrader& trader = *mob->trader;
     if (index < 0 || index >= static_cast<int>(trader.offers.size())) return;
