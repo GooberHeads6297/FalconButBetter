@@ -2168,7 +2168,7 @@ struct MobBrain final : MobActs {
             // (HoglinBase.throwTarget: a hoglin's blow throws far harder than a fist.)
             const float shove = std::string_view(sp().id) == "hoglin" ? 1.2f : 0.4f;
             const bool blocked = shielded();  // (asked first: the blow may break the shield)
-            if (mobs.host_.hurtPlayer) mobs.host_.hurtPlayer(scaleForDifficulty(sp().attack + weapon, in.difficulty), m.x, m.z, shove);
+            if (mobs.host_.hurtPlayer) mobs.host_.hurtPlayer(scaleForDifficulty((std::string_view(sp().id) == "iron_golem" ? 7.5f + mobs.random() * 14.0f : sp().attack) + weapon, in.difficulty), m.x, m.z, shove);
             // doHurtTarget's extras: CaveSpider's poison (7 s on Normal, 15 s on Hard), Husk's hunger, WitherSkeleton's wither, and the flames a
             // burning zombie passes on (Zombie.doHurtTarget).
             const std::string_view who = sp().id;
