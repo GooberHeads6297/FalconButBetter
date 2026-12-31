@@ -124,6 +124,7 @@ void GameSession::reelInFishingRod(ItemStack& stack) {
         }
         if (caught.empty()) falcon::log::line("caught nothing: the fishing table rolled no entry\n");
         wear = 1;
+        for (const ItemStack& item : caught) advancementEvent("fishing_rod_hooked", {}, item.type().name);
     } else if (hook.onGround) {
         wear = 2;  // (the game's own: a bobber reeled in off the ground wears the rod twice)
     } else {
