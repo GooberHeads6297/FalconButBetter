@@ -116,7 +116,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"cod", MobKind::Passive, 3.0f, 0.2f, 0.0f, 16.0f, kMobSwims | kMobWaterBound, 1, {{{"cod", 1, 1, 1.0f}, {"bone_meal", 1, 1, 0.05f}}}},
         {"salmon", MobKind::Passive, 3.0f, 0.2f, 0.0f, 16.0f, kMobSwims | kMobWaterBound, 1, {{{"salmon", 1, 1, 1.0f}, {"bone_meal", 1, 1, 0.05f}}}},
         {"pufferfish", MobKind::Passive, 3.0f, 0.2f, 0.0f, 16.0f, kMobSwims | kMobWaterBound, 1, {{{"pufferfish", 1, 1, 1.0f}, {"bone_meal", 1, 1, 0.05f}}}},
-        {"tropical_fish", MobKind::Passive, 3.0f, 0.2f, 0.0f, 16.0f, kMobSwims | kMobWaterBound, 1, {{}}},
+        {"tropical_fish", MobKind::Passive, 3.0f, 0.2f, 0.0f, 16.0f, kMobSwims | kMobWaterBound, 1, {{{"tropical_fish", 1, 1, 1.0f}, {"bone_meal", 1, 1, 0.05f}}}},
     };
 
     // 26.4.1 species path profiles, taken from the client's constructors, class hierarchy and createNavigation:
