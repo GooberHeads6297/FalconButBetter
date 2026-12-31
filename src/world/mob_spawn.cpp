@@ -93,7 +93,8 @@ bool findFloor(const Level& level, int x, int& y, int z, int rows) {
         if (mobHazard(below)) return false;
         for (int i = 0; i < rows; ++i) {
             const Block b = level.block(x, y + i, z);
-            if (mobBlocks(b) || mobHazard(b) || registry.state(b).has(kStateLiquid)) return false;
+            // (kelp, seagrass, bubble columns and waterlogged blocks hold water too: NaturalSpawner.isValidEmptySpawnBlock wants no fluid at all)
+            if (mobBlocks(b) || mobHazard(b) || registry.state(b).has(kStateLiquid) || registry.state(b).has(kStateWater)) return false;
         }
         return true;
     }
@@ -107,7 +108,7 @@ bool airAround(const Level& level, int x, int y, int z, int halfWidth, int rows)
             if (!level.isLoaded(x + dx, z + dz)) return false;
             for (int dy = 0; dy < rows; ++dy) {
                 const Block b = level.block(x + dx, y + dy, z + dz);
-                if (mobBlocks(b) || mobHazard(b) || blockRegistry().state(b).has(kStateLiquid)) return false;
+                if (mobBlocks(b) || mobHazard(b) || blockRegistry().state(b).has(kStateLiquid) || blockRegistry().state(b).has(kStateWater)) return false;
             }
         }
     }
@@ -147,6 +148,10 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
         if (host_.light) host_.light(gx, gy, gz, sky, block);
         std::string biome;
         if (in.biomeAt) (void)in.biomeAt(gx, gy, gz, biome);
+        if (id == "drowned") {  // Drowned.checkDrownedSpawnRules: water under it as well; often enough in a river, else rarely and only deep
+            if (!registry.state(level.block(gx, gy - 1, gz)).has(kStateWater)) continue;
+            if (biome.ends_with("river") ? randomInt(15) != 0 : (randomInt(40) != 0 || gy >= 58)) continue;
+        }
         if (category == SpawnCategory::Monster) {
             if (in.dimension == 0) {  // Monster.isDarkEnoughToSpawnMonsters: no block light at all, and the sky's under what the night leaves
                 const int effective = std::max(0, sky - static_cast<int>(std::lround(in.darkSteps)));
