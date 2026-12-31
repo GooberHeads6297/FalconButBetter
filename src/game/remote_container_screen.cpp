@@ -173,10 +173,10 @@ int RemoteContainerScreen::beaconPowerAt(double x, double y) const {
 }
 
 bool RemoteContainerScreen::beaconConfirmAt(double x, double y) const {
-    return menu_.kind() == RemoteMenuKind::Beacon && x >= leftPos_ + 164 && x < leftPos_ + 182 && y >= topPos_ + 107 && y < topPos_ + 125;
+    return menu_.kind() == RemoteMenuKind::Beacon && x >= leftPos_ + 164 && x < leftPos_ + 186 && y >= topPos_ + 107 && y < topPos_ + 129;
 }
 bool RemoteContainerScreen::beaconCancelAt(double x, double y) const {
-    return menu_.kind() == RemoteMenuKind::Beacon && x >= leftPos_ + 190 && x < leftPos_ + 208 && y >= topPos_ + 107 && y < topPos_ + 125;
+    return menu_.kind() == RemoteMenuKind::Beacon && x >= leftPos_ + 190 && x < leftPos_ + 212 && y >= topPos_ + 107 && y < topPos_ + 129;
 }
 
 bool RemoteContainerScreen::mouseScrolled(double x, double y, double dy) {
@@ -369,13 +369,11 @@ bool RemoteContainerScreen::mouseClicked(double x, double y, int button) {
 }
 
 void RemoteContainerScreen::slotClicked(const SlotView* view, int slotId, int button, ClickType type) {
-    // CrafterScreen's switches: a RIGHT click on an empty slot of the crafter's grid flips whether that slot takes part in the craft. (The
-    // game's own screen answers the click on the little switch it draws in the slot's corner; a right click on the empty slot is the same
-    // thing without having to hit a 12 pixel overlay, and a left click still puts an item there.)
+    // CrafterScreen.slotClicked: a click on an empty slot of the grid switches it off (with nothing on the cursor) or back on, and goes on to
+    // the ordinary click.
     if (menu_.kind() == RemoteMenuKind::Crafter && view != nullptr && slotId >= 0 && slotId < 9 && !menu_.slot(slotId).hasItem() &&
-        type == ClickType::Pickup && button == 1) {
+        type == ClickType::Pickup && (menu_.crafterSlotDisabled(slotId) || menu_.carried().isEmpty())) {
         if (menu_.onCrafterToggle) menu_.onCrafterToggle(slotId);
-        return;
     }
     ContainerScreen::slotClicked(view, slotId, button, type);
     if (hasRecipeBook()) book_.slotClicked(slotId);
@@ -680,8 +678,11 @@ void RemoteContainerScreen::drawBeaconPowers(GuiGraphics& g, int mouseX, int mou
             }
             if (over) tip.push_back({text("effect.minecraft." + power.id), allowed ? 0xFFFFFFFFu : 0xFF808080u});
         }
-        g.blitSprite("container/beacon/confirm", leftPos_ + 164, topPos_ + 107, 18, 18);
-        g.blitSprite("container/beacon/cancel", leftPos_ + 190, topPos_ + 107, 18, 18);
+        for (const int bx : {164, 190}) {  // BeaconScreenButton: the 22 x 22 frame with its picture inside
+            const bool over = bx == 164 ? beaconConfirmAt(mouseX, mouseY) : beaconCancelAt(mouseX, mouseY);
+            g.blitSprite(over ? "container/beacon/button_highlighted" : "container/beacon/button", leftPos_ + bx, topPos_ + 107, 22, 22);
+            g.blitSprite(bx == 164 ? "container/beacon/confirm" : "container/beacon/cancel", leftPos_ + bx + 2, topPos_ + 109, 18, 18);
+        }
     }
     if (!tip.empty()) g.setItemTooltip(tip, mouseX, mouseY);
 }
@@ -709,9 +710,6 @@ void RemoteContainerScreen::drawCrafter(GuiGraphics& g, int mouseX, int mouseY) 
     for (int i = 0; i < 9; ++i) {
         const int x = leftPos_ + 26 + (i % 3) * 18, y = topPos_ + 17 + (i / 3) * 18;
         const bool on = !menu_.crafterSlotDisabled(i);
-        // CrafterScreen draws the switch in the slot's corner: the lit sprite while the slot takes part in the craft, the dark one and the
-        // disabled overlay while it does not.
-        g.blitSprite(on ? "container/crafter/powered_redstone" : "container/crafter/unpowered_redstone", x + 1, y + 1, 12, 12);
         if (!on) g.blitSprite("container/crafter/disabled_slot", x, y, 18, 18);
     }
     // The arrow: the preview of the recipe the grid makes, on top of the arrow sprite the picture has, which turns red while a pulse is
@@ -760,8 +758,11 @@ void RemoteContainerScreen::drawBook(GuiGraphics& g, int mouseX, int mouseY) {
     const std::string indicator = formatText(text("book.pageIndicator"), {std::to_string(menu_.bookPage + 1), std::to_string(std::max(1, menu_.bookPages))});
     g.text(indicator, static_cast<float>(left + 192 / 2 - g.textWidth(indicator) / 2), static_cast<float>(top + 156), 0xFF000000u, false);
     const bool back = menu_.bookPage > 0, forward = menu_.bookPage < menu_.bookPages - 1;
-    g.blitSprite(back ? "widget/page_backward_highlighted" : "widget/page_backward", left + 110, top + 154, 23, 13);
-    g.blitSprite(forward ? "widget/page_forward_highlighted" : "widget/page_forward", left + 146, top + 154, 23, 13);
+    // PageButton: not there at all when there is no page that way, lit under the pointer.
+    int hovered = -1;
+    bookButtonAt(mouseX, mouseY, hovered);
+    if (back) g.blitSprite(hovered == 0 ? "widget/page_backward_highlighted" : "widget/page_backward", left + 110, top + 154, 23, 13);
+    if (forward) g.blitSprite(hovered == 1 ? "widget/page_forward_highlighted" : "widget/page_forward", left + 146, top + 154, 23, 13);
     if (menu_.kind() == RemoteMenuKind::Lectern) {  // (the book's own title and who wrote it, over the page)
         if (!menu_.bookTitle.empty()) g.text(menu_.bookTitle, static_cast<float>(pageX), static_cast<float>(top + 20), 0xFF000000u, false);
         if (!menu_.bookAuthor.empty()) {

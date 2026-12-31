@@ -48,6 +48,7 @@ bool readLight(Reader& r, ChunkLightPatch& out);
 enum class ComponentKind : std::uint8_t {
     Unknown,
     Unit,           // nothing
+    UseEffects,     // two flags and a float
     Float,
     VarInt,         // also an enum or a registry entry by number
     Int4,           // a plain 4-byte int

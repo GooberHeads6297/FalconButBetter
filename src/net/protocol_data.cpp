@@ -470,7 +470,7 @@ void writeLpVec3(Writer& w, double x, double y, double z) {
 ComponentKind componentKindOf(const std::string& rawName) {
     static const std::unordered_map<std::string, ComponentKind> kTable = {
         {"custom_data", ComponentKind::Nbt}, {"max_stack_size", ComponentKind::VarInt}, {"max_damage", ComponentKind::VarInt}, {"damage", ComponentKind::VarInt},
-        {"unbreakable", ComponentKind::Unit}, {"use_effects", ComponentKind::UseCooldown /* placeholder, replaced below */},
+        {"unbreakable", ComponentKind::Unit}, {"use_effects", ComponentKind::UseEffects},
         {"custom_name", ComponentKind::CustomName}, {"minimum_attack_charge", ComponentKind::Float}, {"damage_type", ComponentKind::VarInt}, {"item_name", ComponentKind::ItemName},
         {"item_model", ComponentKind::Identifier}, {"lore", ComponentKind::Lore}, {"rarity", ComponentKind::VarInt}, {"enchantments", ComponentKind::Enchantments},
         {"attribute_modifiers", ComponentKind::AttributeModifiers}, {"custom_model_data", ComponentKind::CustomModelData}, {"tooltip_display", ComponentKind::TooltipDisplay},
@@ -491,7 +491,6 @@ ComponentKind componentKindOf(const std::string& rawName) {
     };
     std::string name = rawName;
     if (name.compare(0, 10, "minecraft:") == 0) name.erase(0, 10);
-    if (name == "use_effects") return ComponentKind::Unknown;  // (replaced below by its own layout)
     const auto it = kTable.find(name);
     return it == kTable.end() ? ComponentKind::Unknown : it->second;
 }
@@ -599,6 +598,11 @@ bool readComponentKind(Reader& r, ComponentKind kind, const ComponentIds& ids, I
     switch (kind) {
         case ComponentKind::Unknown: return false;
         case ComponentKind::Unit: return r.ok;
+        case ComponentKind::UseEffects:  // UseEffects: can_sprint, interact_vibrations, speed_multiplier
+            r.u8();
+            r.u8();
+            r.f32();
+            return r.ok;
         case ComponentKind::Float: r.f32(); return r.ok;
         case ComponentKind::VarInt: r.varint(); return r.ok;
         case ComponentKind::Int4: r.i32(); return r.ok;

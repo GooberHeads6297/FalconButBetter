@@ -1485,6 +1485,7 @@ void test_mods_blocker() {
     }
     Events events;
     AppOptions options;
+    options.gameVersion = "26.4";  // (the replies above are keyed by it)
     App app(appHttp, options, hooksFor(events), Blob{});
     (void)app.handleMessage(R"({"id":40,"method":"searchMods","params":{"query":""}})");
     const json found = answerOf(events, 40);

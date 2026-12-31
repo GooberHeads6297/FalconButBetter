@@ -163,7 +163,7 @@ bool WinScreen::mouseClicked(double x, double y, int button) {
 
 bool WinScreen::keyPressed(int key, int mods) {
     (void)mods;
-    if (key == 32 || key == 257) {  // Space or Enter hurries the scroll; once it is done, leave to the title screen
+    if (key == 32 || key == 257) {  // Space or Enter hurries the scroll; once it is done, back into the world
         if (done_) {
             onClose();
             return true;
@@ -175,9 +175,8 @@ bool WinScreen::keyPressed(int key, int mods) {
 }
 
 void WinScreen::onClose() {
-    // WinScreen.onClose (the "Back to Title Screen" label): the credits close to the title screen, not back into the world.
-    if (services_.quitWorld) services_.quitWorld();
-    else navigator_.pop();
+    // The player is already back at the Overworld's spawn (GameSession::returnFromEnd): closing the credits shows it.
+    navigator_.pop();
 }
 
 }  // namespace falcon

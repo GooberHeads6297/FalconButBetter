@@ -40,11 +40,11 @@ void DeathScreen::render(GuiGraphics& graphics, int mouseX, int mouseY, const Fr
     graphics.pushPose();
     graphics.pose().scale(2.0f);
     const std::string title = text("deathScreen.title");
-    graphics.text(title, static_cast<float>(width_ / 2 / 2 - graphics.textWidth(title) / 2), 30.0f, kWhite);
+    graphics.text(title, static_cast<float>(width_) / 4.0f - static_cast<float>(graphics.textWidth(title)) / 2.0f, 30.0f, kWhite);
     graphics.popPose();
     if (services_.session != nullptr) {  // what did it, between the title and the score (DeathScreen.causeOfDeath)
         const std::string& cause = services_.session->deathMessage();
-        if (!cause.empty()) graphics.text(cause, static_cast<float>(width_ / 2 - graphics.textWidth(cause) / 2), 85.0f, kWhite);
+        if (!cause.empty()) graphics.text(cause, static_cast<float>(width_) / 2.0f - static_cast<float>(graphics.textWidth(cause)) / 2.0f, 85.0f, kWhite);
     }
     const std::string label = text("deathScreen.score") + ": ";  // "Score: " in white, the score itself in yellow
     const int x = width_ / 2 - (graphics.textWidth(label) + graphics.textWidth("0")) / 2;

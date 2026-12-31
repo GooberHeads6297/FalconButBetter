@@ -74,7 +74,7 @@ void AdvancementsScreen::render(GuiGraphics& g, int mouseX, int mouseY, const Fr
 
     // The tabs (behind the window), the tree inside it, then the window's frame over both.
     for (int i = 0; i < tabs; ++i) {
-        const std::string place = i == 0 ? "left" : "middle";
+        const std::string place = i == 0 ? "left" : (i == 7 ? "right" : "middle");  // (the eighth is the last that fits)
         g.blitSprite(std::string("advancements/tab_above_") + place + (i == tab_ ? "_selected" : ""), winX + 4 + i * 32, winY - 28, 28, 32);
     }
     std::vector<int> nodes;

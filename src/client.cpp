@@ -1,3 +1,4 @@
+#include "falcon/util/game_version.hpp"
 #include "falcon/game/touch_controls.hpp"
 #include "falcon/platform/system_info.hpp"
 #include "falcon/game/options_video_screens.hpp"
@@ -49,6 +50,7 @@
 #include "falcon/game/vanilla_compare.hpp"
 #include "falcon/game/screen_services.hpp"
 #include "falcon/util/options_file.hpp"
+#include "falcon/util/server_address.hpp"
 #include "falcon/util/task_pool.hpp"
 #include "falcon/util/text_util.hpp"
 #include "falcon/world/new_world.hpp"
@@ -398,6 +400,7 @@ int Client::run() {
     // ResourceReloader), so none of them is const; everything else only ever reads them through
     // const references.
     ResourceManager resources(search.location->root);
+    if (search.location->root.parent_path().filename() == "26.3") activeGameVersionName() = "26.3";  // (.../game/<version>/assets)
     if (options_.dataDir) {
         resources.setDataRoot(*options_.dataDir);
     } else if (!std::filesystem::exists(resources.dataRoot() / "registries.json")) {
@@ -1352,10 +1355,10 @@ int Client::run() {
         if (serverToJoin && session == nullptr) {
             std::string address = *serverToJoin;
             serverToJoin.reset();
-            int port = 25565;
-            if (const auto colon = address.rfind(':'); colon != std::string::npos) {
-                port = std::atoi(address.c_str() + colon + 1);
-                address.erase(colon);
+            int port = kDefaultServerPort;
+            if (const auto parsed = parseServerAddress(address)) {  // host, host:port, [v6] and [v6]:port
+                address = parsed->host;
+                port = parsed->port;
             }
             LevelInfo info;
             info.name = address;
@@ -1373,6 +1376,7 @@ int Client::run() {
                 } else {
                     services.session = session.get();
                     session->setSavingEnabled(false);
+                    music.setSituation(MusicManager::Situation::Survival);  // (the menu's music does not follow into the server)
                     screens.push_back(std::make_unique<InGameScreen>(navigator, services));
                     screens.back()->resize(guiWidth, guiHeight);
                 }
@@ -1817,7 +1821,7 @@ int Client::run() {
         markPhase(kFrameDraw);
         guiRenderer.begin(fbW, fbH, guiScale);
         graphics.beginFrame(guiWidth, guiHeight, fbW, fbH);
-        if (gameOptions.vignette && hasVignette && session != nullptr) {  // (the game draws it in Gui.render: over the world, under the HUD and any menu)
+        if (gameOptions.vignette && hasVignette && session != nullptr && session->ready()) {  // (the game draws it in Gui.render: over the world, under the HUD and any menu)
             graphics.blit(textures.get("falcon:vignette"), 0, 0, 0.0f, 0.0f, guiWidth, guiHeight, vignetteWidth, vignetteHeight, vignetteWidth, vignetteHeight);
         }
         screens.back()->render(graphics, static_cast<int>(std::floor(mouseX)),
