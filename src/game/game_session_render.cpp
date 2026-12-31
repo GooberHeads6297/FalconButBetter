@@ -150,6 +150,8 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
         }
         pose.aggressive = m.target != 0 && !m.dead();
         pose.angry = m.angry > 0 && !m.dead();
+        pose.carrying = m.carried != Block::Air;
+        pose.healthFraction = m.health / std::max(1.0f, m.healthValue());
         pose.casting = pose.aggressive && std::string_view(m.species->id) == "evoker" && (m.stateTicks > 240 || m.shootCooldown > 60);  // (the summon, or fangs just cast)
         pose.tamed = m.tamed || m.mount.cold;  // (a cold strider has a picture of its own, as a tamed wolf does)
         pose.sheared = m.sheared;
@@ -180,8 +182,9 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
         const ItemStack& held = m.equipment[kMobHand];
         pose.mainHand = held.isEmpty() ? std::string() : held.type().name;
         MobHands mobHands;
-        mobs_->render(viewProj, camPos, m.species->id, pose, mobFogColor, mobFogRange, envFog, held.isEmpty() ? nullptr : &mobHands);
-        if (mobHands.valid) hand_.renderItemInHand(renderer_, viewProj, held, mobHands.right, false, sky, block);  // (ItemInHandLayer)
+        mobs_->render(viewProj, camPos, m.species->id, pose, mobFogColor, mobFogRange, envFog, &mobHands);
+        if (m.carried != Block::Air) hand_.renderCarriedBlock(renderer_, viewProj, m.carried, mobHands.carried, sky, block);
+        if (mobHands.valid && !held.isEmpty()) hand_.renderItemInHand(renderer_, viewProj, held, mobHands.right, false, sky, block);  // (ItemInHandLayer)
         // A mob that is on fire wears the game's flames (EntityRenderDispatcher draws them for every entity that is burning, whatever set it alight: the sun, lava or a blow).
         if (m.burn > 0 && !m.dead()) {
             mobs_->renderFlame(viewProj, camPos, pose.position, m.width, m.height, static_cast<long long>(playerAgeTicks_ + partialTick_), mobFogColor, mobFogRange, envFog);

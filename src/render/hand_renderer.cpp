@@ -1061,6 +1061,23 @@ void HandRenderer::renderItemInHand(WorldRenderer& world, const Matrix4f& viewPr
     gl::FrontFace(gl::CCW);
 }
 
+void HandRenderer::renderCarriedBlock(WorldRenderer& world, const Matrix4f& viewProj, Block carried, const std::array<double, 16>& place, int sky, int block) {
+    const Item item = itemRegistry().itemOfBlock(blockRegistry().state(carried).block);
+    if (item == Item::Air) return;
+    const DisplayModel& model = modelFor(ItemStack(item, 1), "none", {});
+    if (model.empty) return;
+    gl::Enable(gl::DEPTH_TEST);
+    gl::Disable(gl::CULL_FACE);  // (the place mirrors the block)
+    M4 pose;
+    pose.m = place;
+    std::vector<MeshVertex> vertices = model.vertices;
+    for (MeshVertex& v : vertices) {
+        v.sky = static_cast<std::uint8_t>(sky * 17);
+        v.block = static_cast<std::uint8_t>(block * 17);
+    }
+    world.drawHeld(viewProj * pose.toFloat(), pose.toFloat(), IrisObject::Entities, vertices, fogColor_, fogRange_, envFog_, model.texture, model.sheet);
+}
+
 void HandRenderer::renderBlockEntities(WorldRenderer& world, const Matrix4f& viewProj, const std::vector<FallingBlock>& falling, const std::vector<PrimedTnt>& tnt,
                                        const std::array<double, 3>& cam, double partialTick) {
     if (falling.empty() && tnt.empty()) return;

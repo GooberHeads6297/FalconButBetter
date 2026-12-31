@@ -120,6 +120,8 @@ public:
                           const ItemModelProperties& properties = {});
 
     // Draws the blocks that fall and the TNT that burns (FallingBlockRenderer, TntRenderer): a whole block, the TNT swelling and flashing white at the end.
+    // A block a mob is holding (an enderman's), at the place MobRenderer gave.
+    void renderCarriedBlock(WorldRenderer& world, const Matrix4f& viewProj, Block carried, const std::array<double, 16>& place, int sky, int block);
     void renderBlockEntities(WorldRenderer& world, const Matrix4f& viewProj, const std::vector<FallingBlock>& falling, const std::vector<PrimedTnt>& tnt, const std::array<double, 3>& cam,
                              double partialTick);
     // Draws the blocks whose state has a block entity but no geometry in the block model files -- shulker boxes, banners,

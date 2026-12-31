@@ -187,6 +187,17 @@ std::string variantPicture(const std::string& type, int variant, const char* usu
     return usual;
 }
 
+// One face of a block worn or grown by a mob: four corners in the block's own 0..1 space, the picture's top left first, going round.
+void blockFace(std::vector<Vertex>& out, const Xf& place, const std::array<V3, 4>& corners, float shade) {
+    constexpr float kUv[4][2] = {{0, 0}, {0, 1}, {1, 1}, {1, 0}};
+    std::array<Vertex, 4> v;
+    for (std::size_t i = 0; i < 4; ++i) {
+        const V3 p = apply(place, corners[i]);
+        v[i] = {static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z), kUv[i][0], kUv[i][1], shade};
+    }
+    out.insert(out.end(), {v[0], v[1], v[2], v[0], v[2], v[3]});
+}
+
 bool isIllager(const std::string& type) { return type == "vindicator" || type == "evoker" || type == "illusioner" || type == "pillager"; }
 
 // IllagerModel.setupAnim's arm poses, and which arms show: the folded pair, or the two that move.
@@ -405,6 +416,18 @@ int MobRenderer::villagerHat(const std::string& path) {
     }
     villagerHats_.emplace(path, hat);
     return hat;
+}
+
+const Texture2D* MobRenderer::blockPicture(const std::string& name) {
+    const std::string key = "block/" + name;
+    auto it = armorTextures_.find(key);
+    if (it == armorTextures_.end()) {
+        std::unique_ptr<Texture2D> texture;
+        const auto bytes = resources_->readBytes(ResourceLocation("minecraft", "textures/" + key + ".png"));
+        if (const auto image = bytes ? decodePng(*bytes) : std::nullopt) texture = std::make_unique<Texture2D>(*image, FilterMode::Nearest);
+        it = armorTextures_.emplace(key, std::move(texture)).first;
+    }
+    return it->second.get();
 }
 
 const Texture2D* MobRenderer::entityPicture(const std::string& path, bool baby) {
@@ -664,6 +687,10 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
     }
     if (isIllager(type)) poseIllager(type, model, pose);
     animateMobModel(type, model, pose);
+    if (type == "enderman" && pose.carrying) {  // EndermanModel.setupAnim: both arms forward under the block
+        if (EntityPart* arm = model.find("right_arm")) arm->rotation = {-0.5f, arm->rotation[1], 0.05f};
+        if (EntityPart* arm = model.find("left_arm")) arm->rotation = {-0.5f, arm->rotation[1], -0.05f};
+    }
     // (a baby is drawn at half its species' size: AgeableMob's scale, which the game applies to the whole model, the 1.501 drop included)
     const double k = static_cast<double>(loaded.scale) * static_cast<double>(pose.scale);
     Xf entity;
@@ -697,6 +724,19 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         entity = mul(rotY((180.0 - static_cast<double>(pose.bodyYaw)) * static_cast<double>(kDegrees)), entity);
     }
     entity = mul(translation({pose.position[0] - cam[0], pose.position[1] - cam[1], pose.position[2] - cam[2]}), entity);
+    if (hands != nullptr) {
+        // CarriedBlockLayer: in front of the enderman's middle, tipped, turned and half the size.
+        const double deg = static_cast<double>(kDegrees);
+        const Xf held = mul(entity, mul(translation({0.0, 0.6875, -0.75}),
+                        mul(rotX(20.0 * deg), mul(rotY(45.0 * deg), mul(translation({0.25, 0.1875, 0.25}), mul(scaling({-0.5, -0.5, 0.5}), rotY(90.0 * deg)))))));
+        for (int c = 0; c < 3; ++c) {
+            for (int r = 0; r < 3; ++r) hands->carried[static_cast<std::size_t>(c * 4 + r)] = held.m[r][c];
+        }
+        hands->carried[12] = held.t.x;
+        hands->carried[13] = held.t.y;
+        hands->carried[14] = held.t.z;
+        hands->carried[15] = 1.0;
+    }
     if (hands != nullptr) {  // where the arms are, in the same form PlayerBodyRenderer hands its own over: what a held item is placed from
         const auto column = [](const Xf& f, std::array<double, 16>& out) {
             for (int c = 0; c < 3; ++c) {
@@ -787,6 +827,52 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
                 if (const Texture2D* badge = entityPicture(root + "profession_level/" + kBadges[level - 1], false)) draw(vertices, *badge, 1.0f, 1.0f, 1.0f);
             }
         }
+    }
+    // What grows on a mob or sits on it: blocks, placed by the game's own numbers.
+    const double deg = static_cast<double>(kDegrees);
+    const Xf centre = translation({-0.5, -0.5, -0.5});
+    if (type == "mooshroom" && !pose.baby) {  // MushroomCowMushroomLayer: two on its back, one on its head
+        if (const Texture2D* mushroom = blockPicture("red_mushroom")) {
+            const auto placed = [&](const Xf& at) { return mul(at, mul(scaling({-1.0, -1.0, 1.0}), centre)); };
+            std::vector<Xf> places;
+            places.push_back(placed(mul(entity, mul(translation({0.2, -0.35, 0.5}), rotY(-48.0 * deg)))));
+            places.push_back(placed(mul(entity, mul(translation({0.2, -0.35, 0.5}), mul(rotY(42.0 * deg), mul(translation({0.1, 0.0, -0.6}), rotY(-48.0 * deg)))))));
+            if (const EntityPart* head = model.find("head")) {
+                const Xf neck = mul(entity, mul(partTransform(model), partTransform(*head)));
+                places.push_back(placed(mul(neck, mul(translation({0.0, -0.7, -0.2}), rotY(-78.0 * deg)))));
+            }
+            std::vector<Vertex> list;
+            constexpr double a = 0.05, b = 0.95;  // block/cross: two upright planes on the diagonals
+            for (const Xf& place : places) {
+                blockFace(list, place, {V3{a, 1, a}, V3{a, 0, a}, V3{b, 0, b}, V3{b, 1, b}}, 1.0f);
+                blockFace(list, place, {V3{a, 1, b}, V3{a, 0, b}, V3{b, 0, a}, V3{b, 1, a}}, 1.0f);
+            }
+            draw(list, *mushroom, 1.0f, 1.0f, 1.0f);
+        }
+    }
+    if (type == "snow_golem" && !pose.sheared) {  // SnowGolemHeadLayer: a carved pumpkin, its face to the front
+        const EntityPart* head = model.find("head");
+        const Texture2D* face = blockPicture("carved_pumpkin");
+        const Texture2D* side = blockPicture("pumpkin_side");
+        const Texture2D* top = blockPicture("pumpkin_top");
+        if (head != nullptr && face != nullptr && side != nullptr && top != nullptr) {
+            const Xf place = mul(entity, mul(partTransform(model), mul(partTransform(*head),
+                             mul(translation({0.0, -0.34375, 0.0}), mul(rotY(180.0 * deg), mul(scaling({0.625, -0.625, -0.625}), centre))))));
+            std::vector<Vertex> front, sides, ends;
+            blockFace(front, place, {V3{1, 1, 0}, V3{1, 0, 0}, V3{0, 0, 0}, V3{0, 1, 0}}, 0.8f);  // north
+            blockFace(sides, place, {V3{0, 1, 1}, V3{0, 0, 1}, V3{1, 0, 1}, V3{1, 1, 1}}, 0.8f);  // south
+            blockFace(sides, place, {V3{0, 1, 0}, V3{0, 0, 0}, V3{0, 0, 1}, V3{0, 1, 1}}, 0.65f); // west
+            blockFace(sides, place, {V3{1, 1, 1}, V3{1, 0, 1}, V3{1, 0, 0}, V3{1, 1, 0}}, 0.65f); // east
+            blockFace(ends, place, {V3{0, 1, 0}, V3{0, 1, 1}, V3{1, 1, 1}, V3{1, 1, 0}}, 1.0f);   // up
+            blockFace(ends, place, {V3{0, 0, 1}, V3{0, 0, 0}, V3{1, 0, 0}, V3{1, 0, 1}}, 0.55f);  // down
+            draw(front, *face, 1.0f, 1.0f, 1.0f);
+            draw(sides, *side, 1.0f, 1.0f, 1.0f);
+            draw(ends, *top, 1.0f, 1.0f, 1.0f);
+        }
+    }
+    if (type == "iron_golem" && pose.healthFraction < 0.75f) {  // IronGolemCrackinessLayer (Crackiness.GOLEM)
+        const char* level = pose.healthFraction < 0.25f ? "high" : pose.healthFraction < 0.5f ? "medium" : "low";
+        if (const Texture2D* cracks = entityPicture(std::string("iron_golem/iron_golem_crackiness_") + level, false)) draw(vertices, *cracks, 1.0f, 1.0f, 1.0f);
     }
     if (loaded.eyesTexture) {  // EyesLayer: the same model again, unlit
         if (!drawThroughPack(pack_, vertices, *loaded.eyesTexture, 1.0f, 1.0f, 1.0f, 1.0f, 15, 15, type.c_str(), false)) {

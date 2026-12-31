@@ -46,6 +46,8 @@ struct MobPose {
     int variant = 0;  // which of the type's pictures (an axolotl's colour, a frog's climate)
     float action = 0.0f;  // how far into the species' own pose it is (Mob::action)
     float scale = 1.0f;
+    float healthFraction = 1.0f;        // an iron golem cracks as it loses health
+    bool carrying = false;              // an enderman with a block holds its arms forward
     bool angry = false;                 // a wolf that was provoked wears the angry picture, red eyes and all
     bool tamed = false;                 // a tamed wolf wears the game's tame picture
     bool saddled = false;               // a horse, a donkey, a mule, a pig or a strider with a saddle on
@@ -79,6 +81,7 @@ struct MobHands {
     std::array<double, 16> right{};
     std::array<double, 16> left{};
     bool valid = false;
+    std::array<double, 16> carried{};  // where an enderman's block goes (CarriedBlockLayer), from the block's own 0..1 space
 };
 
 // The mobs of a server, drawn from the game's own models (entity-models.json) and pictures (textures/entity): the mob types in the table of mob_renderer.cpp (about fifty of
@@ -187,6 +190,7 @@ private:
     const Texture2D* armorTexture(const std::string& layer, const std::string& material);
     // A picture under textures/entity/ by its path, read once; a foal's if it has one. Null when there is none.
     const Texture2D* entityPicture(const std::string& path, bool baby);
+    const Texture2D* blockPicture(const std::string& name);  // a picture under textures/block/
     // How a villager layer's .mcmeta says it covers the hat: 0 not at all, 1 partly, 2 fully.
     int villagerHat(const std::string& path);
     std::map<std::string, int> villagerHats_;
