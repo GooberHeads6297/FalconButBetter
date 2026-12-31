@@ -53,6 +53,7 @@ int ambientSoundInterval(std::string_view species) {
     for (const std::string_view s : kGuardian) {
         if (s == species) return 160;
     }
+    if (species == "turtle") return 200;  // Turtle.getAmbientSoundInterval
     return 80;
 }
 
