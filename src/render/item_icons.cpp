@@ -819,13 +819,16 @@ ItemIcons::Rendered ItemIcons::renderPart(const IconPart& part, int size, int st
         // says (a head and a shield are modelled upside down) and shown by the item's "gui" transform.
         {
             struct Piece {
-                const char* model;
-                const char* picture;
-                const char* skip;  // a part of the model not to draw
+                std::string model;
+                std::string picture;     // under textures/entity/
+                const char* skip;        // a part of the model not to draw
+                std::uint32_t tint = 0xFFFFFFu;  // multiplied into the picture (a banner's flag takes its dye)
+                bool closedLid = false;  // a shulker box's lid, pinned shut
             };
             std::vector<Piece> pieces;
             std::array<float, 3> move{0.0f, 0.0f, 0.0f};
             float flip = -1.0f;  // y and z
+            float scale = 1.0f;  // the model's size (a banner and a shulker box are not full size)
             const auto head = [&](const char* model, const char* picture) {
                 pieces.push_back({model, picture, ""});
                 move = {0.5f, 0.0f, 0.5f};
@@ -850,12 +853,24 @@ ItemIcons::Rendered ItemIcons::renderPart(const IconPart& part, int size, int st
                 pieces.push_back({"decorated_pot_sides", "decorated_pot/decorated_pot_side", ""});
                 pieces.push_back({"decorated_pot_base", "decorated_pot/decorated_pot_base", "bottom"});  // (drawn over the sides: the bottom is not seen)
                 flip = 1.0f;
+            } else if (part.special == "shulker_box") {
+                // ShulkerBoxRenderer at rest, facing up (the world's transform, with the item's own size): the lid pinned shut.
+                const std::string texture = part.specialTexture.empty() ? std::string("shulker") : part.specialTexture;
+                pieces.push_back({"shulker_box", "shulker/" + texture, "", 0xFFFFFFu, true});
+                move = {0.5f, 0.5f + 0.9995f, 0.5f};
+                scale = 0.9995f;
+            } else if (part.special == "banner") {
+                // BannerRenderer: the cloth and pole in white, the flag in the dye's colour, at two thirds of a block.
+                pieces.push_back({"standing_banner#main", "banner/banner_base", ""});
+                pieces.push_back({"standing_banner#flag", "banner/banner_base", "", dyeColor(part.specialDetail), false});
+                move = {0.5f, 0.0f, 0.5f};
+                scale = 0.6666667f;
             }
             Image whole = blankImage(size);
             bool drawn = !pieces.empty();
             for (const Piece& piece : pieces) {
                 std::string error;
-                const std::string key = std::string("minecraft:") + piece.model + (std::strchr(piece.model, '#') != nullptr ? "" : "#main");
+                const std::string key = std::string("minecraft:") + piece.model + (piece.model.find('#') != std::string::npos ? "" : "#main");
                 const auto model = loadEntityModel(models_.resources().dataRoot(), key, error);
                 const std::string textureName = std::string("entity/") + piece.picture;
                 auto it = textures_.find(textureName);
@@ -888,17 +903,35 @@ ItemIcons::Rendered ItemIcons::renderPart(const IconPart& part, int size, int st
                         ModelQuad q;
                         for (std::size_t i = 0; i < 4; ++i) {
                             const std::array<float, 3> v = here({poly.vertex[i][0], poly.vertex[i][1], poly.vertex[i][2]});
-                            q.pos[i] = {v[0] / 16.0f + move[0], flip * v[1] / 16.0f + move[1], flip * v[2] / 16.0f + move[2]};
+                            q.pos[i] = {scale * v[0] / 16.0f + move[0], flip * scale * v[1] / 16.0f + move[1], flip * scale * v[2] / 16.0f + move[2]};
                             q.uv[i] = {poly.vertex[i][3], poly.vertex[i][4]};
                         }
                         quads.push_back(q);
                     }
                     for (const EntityPart& child : p.children) {
-                        if (child.name != piece.skip) self(self, child, std::function<std::array<float, 3>(std::array<float, 3>)>(here));
+                        if (child.name == piece.skip) continue;
+                        if (piece.closedLid && child.name == "lid") {
+                            EntityPart lid = child;  // the lid's offset is absolute in the game's pose (ShulkerBoxRenderer): 24 is shut
+                            lid.offset[1] = 24.0f;
+                            self(self, lid, std::function<std::array<float, 3>(std::array<float, 3>)>(here));
+                        } else {
+                            self(self, child, std::function<std::array<float, 3>(std::array<float, 3>)>(here));
+                        }
                     }
                 };
                 addPart(addPart, *model, std::function<std::array<float, 3>(std::array<float, 3>)>([](std::array<float, 3> v) { return v; }));
-                drawOver(whole, rasterize(models_, quads, info->display.count("gui") != 0 ? info->display.at("gui") : defaultGui(), true, {}, size, &it->second));
+                Image tinted;  // a flag in its dye: the picture with the colour multiplied in
+                const Image* picture = &it->second;
+                if (piece.tint != 0xFFFFFFu) {
+                    tinted = it->second;
+                    for (std::size_t i = 0; i + 2 < tinted.rgba.size(); i += 4) {
+                        tinted.rgba[i] = static_cast<unsigned char>(tinted.rgba[i] * ((piece.tint >> 16) & 0xFFu) / 255u);
+                        tinted.rgba[i + 1] = static_cast<unsigned char>(tinted.rgba[i + 1] * ((piece.tint >> 8) & 0xFFu) / 255u);
+                        tinted.rgba[i + 2] = static_cast<unsigned char>(tinted.rgba[i + 2] * (piece.tint & 0xFFu) / 255u);
+                    }
+                    picture = &tinted;
+                }
+                drawOver(whole, rasterize(models_, quads, info->display.count("gui") != 0 ? info->display.at("gui") : defaultGui(), true, {}, size, picture));
             }
             if (drawn) {
                 r.kind = "entity";
