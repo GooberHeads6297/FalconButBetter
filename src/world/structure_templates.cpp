@@ -224,13 +224,13 @@ std::vector<std::pair<std::array<int, 3>, Block>> Structures::stampPiece(Placer&
         };
         for (const worldgen::StructureTemplate::Block& block : templ->blocks) {
             const std::string& stateText = templ->palette[block.palette];
-            if (stateText.rfind("minecraft:structure_block", 0) != 0 || !block.hasNbt) continue;
-            if (upper(block.nbt.getString("mode")) != "DATA") continue;
+            if (stateText.rfind("minecraft:structure_block", 0) != 0 || block.tag < 0) continue;
+            if (upper(templ->tags[static_cast<std::size_t>(block.tag)].getString("mode")) != "DATA") continue;
             const int bx = piece.mirror != 0 ? -block.x : block.x;
             const std::array<int, 3> local = worldgen::rotateAboutCorner(bx, block.y, block.z, piece.rotation & 3);
             const int wx = zero[0] + local[0], wy = zero[1] + local[1], wz = zero[2] + local[2];
             const int lx = wx - at.ox, lz = wz - at.oz;
-            const std::string meta = block.nbt.getString("metadata");
+            const std::string meta = templ->tags[static_cast<std::size_t>(block.tag)].getString("metadata");
             // The piece's handleDataMarker replaces the marker block itself; the marker is never left as terrain.
             at.put(lx, wy, lz, Block::Air);
             if (piece.name == "igloo/bottom" && meta == "chest") {

@@ -70,18 +70,23 @@ struct JigsawSpec {
     std::function<int(int, int)> firstFreeHeight;
 };
 
-struct PlacedStructureBlock {
-    int x = 0, y = 0, z = 0;  // world coordinates
-    Block state = Block::Air;
-    // A container whose template named a loot table (LootTable in its block entity NBT): the table's path under
+// A container whose template named a loot table (LootTable in its block entity NBT): the table's path under
     // data/minecraft/loot_table and the LootTableSeed it was pinned to (0 / none: drawn fresh when rolled).
+struct PlacedLoot {
     std::string lootTable;
     std::int64_t lootSeed = 0;
     bool hasLootSeed = false;
 };
 
+struct PlacedStructureBlock {
+    int x = 0, y = 0, z = 0;  // world coordinates
+    Block state = Block::Air;
+    std::uint32_t loot = 0;  // 1 + an index into the list's `loot`, 0 for none (kept apart: a layout is millions of blocks)
+};
+
 struct JigsawResult {
     std::vector<PlacedStructureBlock> blocks;
+    std::vector<PlacedLoot> loot;
     int pieces = 0;
     int connectorsLeft = 0;  // connectors no piece could be fitted into
     bool started = false;
@@ -101,6 +106,7 @@ struct PlacedJunction {
 
 struct JigsawPlacement {
     std::vector<PlacedStructureBlock> blocks;
+    std::vector<PlacedLoot> loot;
     std::vector<PlacedPiece> pieces;
     std::vector<PlacedJunction> junctions;
     bool started = false;

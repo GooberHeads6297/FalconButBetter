@@ -601,7 +601,10 @@ bool Structures::dataJigsaw(Placer& at, const std::string& name) const {
     }
     for (const worldgen::PlacedStructureBlock& block : layout->blocks) {
         at.put(block.x - at.ox, block.y, block.z - at.oz, block.state);
-        if (!block.lootTable.empty()) at.lootAtWorld(block.x, block.y, block.z, block.lootTable, block.lootSeed, block.hasLootSeed);
+        if (block.loot != 0) {
+            const worldgen::PlacedLoot& loot = layout->loot[block.loot - 1];
+            at.lootAtWorld(block.x, block.y, block.z, loot.lootTable, loot.lootSeed, loot.hasLootSeed);
+        }
     }
     if (std::getenv("FALCON_STRUCTURE_LOG") != nullptr) {
         falcon::log::line("[structure] %s layout: %zu pieces, %zu blocks, %zu junctions (start chunk %d %d)\n", name.c_str(), layout->pieces.size(),

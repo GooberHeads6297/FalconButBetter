@@ -233,8 +233,8 @@ PlacementStats placeTemplate(const StructureTemplate& templ, const TemplateProce
             // JigsawReplacementProcessor: the connector is replaced by its block entity's final_state (air when the file
             // does not write one), and the element's own processors then run on that state.
             state = Block::Air;
-            if (block.hasNbt) {
-                const std::string finalState = block.nbt.getString("final_state");
+            if (block.tag >= 0) {
+                const std::string finalState = templ.tags[static_cast<std::size_t>(block.tag)].getString("final_state");
                 if (!finalState.empty() && finalState != "minecraft:air") state = registry.parse(finalState).value_or(Block::Air);
             }
         }
@@ -278,8 +278,8 @@ PlacementStats placeTemplate(const StructureTemplate& templ, const TemplateProce
         const Block placedState = rotateBlockState(registry, state, quarter);
         target.set(x, y, z, placedState);
         // A block entity's NBT travels with the block it was written on; a jigsaw connector's NBT belongs to the connector.
-        if (block.hasNbt && target.setBlockEntity && paletteText.rfind("minecraft:jigsaw", 0) != 0 && !registry.isAir(placedState)) {
-            target.setBlockEntity(x, y, z, block.nbt);
+        if (block.tag >= 0 && target.setBlockEntity && paletteText.rfind("minecraft:jigsaw", 0) != 0 && !registry.isAir(placedState)) {
+            target.setBlockEntity(x, y, z, templ.tags[static_cast<std::size_t>(block.tag)]);
         }
         ++stats.placed;
         if (stats.maxX < stats.minX) {

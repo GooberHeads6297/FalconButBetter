@@ -374,14 +374,14 @@ const std::vector<Assembler::RawJig>& Assembler::rawJigs(const StructureTemplate
             if (frontDir >= 0) { jig.front = frontDir; jig.hasFront = true; }
             if (topDir >= 0) { jig.top = topDir; jig.hasTop = true; }
         }
-        if (block.hasNbt) {
-            jig.hasName = block.nbt.get("name") != nullptr;
-            jig.name = block.nbt.getString("name");
-            jig.target = block.nbt.getString("target");
-            jig.pool = block.nbt.getString("pool");
-            jig.rollable = block.nbt.getString("joint") == "rollable";
-            jig.selectionPriority = static_cast<int>(block.nbt.getInt("selection_priority", 0));
-            jig.placementPriority = static_cast<int>(block.nbt.getInt("placement_priority", 0));
+        if (block.tag >= 0) {
+            jig.hasName = templ.tags[static_cast<std::size_t>(block.tag)].get("name") != nullptr;
+            jig.name = templ.tags[static_cast<std::size_t>(block.tag)].getString("name");
+            jig.target = templ.tags[static_cast<std::size_t>(block.tag)].getString("target");
+            jig.pool = templ.tags[static_cast<std::size_t>(block.tag)].getString("pool");
+            jig.rollable = templ.tags[static_cast<std::size_t>(block.tag)].getString("joint") == "rollable";
+            jig.selectionPriority = static_cast<int>(templ.tags[static_cast<std::size_t>(block.tag)].getInt("selection_priority", 0));
+            jig.placementPriority = static_cast<int>(templ.tags[static_cast<std::size_t>(block.tag)].getInt("placement_priority", 0));
         }
         list.push_back(std::move(jig));
     }
@@ -606,9 +606,9 @@ JigsawPlacement Assembler::run(int minY, int maxY) {
             if (drape) y = spec_.firstFreeHeight(x, z) - 1 + (y - piece.y);
             for (auto it = out.blocks.rbegin(); it != out.blocks.rend(); ++it) {
                 if (it->x == x && it->y == y && it->z == z) {
-                    it->lootTable = std::move(table);
-                    it->lootSeed = nbt.getInt("LootTableSeed", 0);
-                    it->hasLootSeed = it->lootSeed != 0;
+                    const std::int64_t lootSeed = nbt.getInt("LootTableSeed", 0);
+                    out.loot.push_back(PlacedLoot{std::move(table), lootSeed, lootSeed != 0});
+                    it->loot = static_cast<std::uint32_t>(out.loot.size());
                     break;
                 }
             }
@@ -764,7 +764,7 @@ std::shared_ptr<const JigsawPlacement> assembleJigsawAt(const JigsawSpec& spec, 
     slot->layout = std::make_shared<const JigsawPlacement>(assembler.run(falcon::kMinY, falcon::kMaxY - 1));
     // What is kept is bounded by its size, not by its number: the structures near the player are of many kinds, most of them small (six layouts, the old limit, were fewer
     // than the structures within reach of a few chunks, so they were assembled again and again).
-    constexpr std::size_t kKeptBlocks = 3'000'000, kMinKept = 6, kMaxKept = 128;
+    constexpr std::size_t kKeptBlocks = 600'000, kMinKept = 6, kMaxKept = 128;
     std::lock_guard<std::mutex> lock(layoutMutex());
     layoutOrder().push_back({key, slot->layout->blocks.size()});
     std::size_t blocks = 0;

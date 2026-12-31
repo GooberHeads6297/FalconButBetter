@@ -267,11 +267,11 @@ std::vector<Connector> connectorsOf(const StructureTemplate& templ, const BlockR
         connector.x = block.x;
         connector.y = block.y;
         connector.z = block.z;
-        if (!block.hasNbt) continue;
-        connector.name = block.nbt.getString("name");
-        connector.target = block.nbt.getString("target");
-        connector.pool = block.nbt.getString("pool");
-        if (const std::string finalState = block.nbt.getString("final_state"); !finalState.empty() && finalState != "minecraft:air") {
+        if (block.tag < 0) continue;
+        connector.name = templ.tags[static_cast<std::size_t>(block.tag)].getString("name");
+        connector.target = templ.tags[static_cast<std::size_t>(block.tag)].getString("target");
+        connector.pool = templ.tags[static_cast<std::size_t>(block.tag)].getString("pool");
+        if (const std::string finalState = templ.tags[static_cast<std::size_t>(block.tag)].getString("final_state"); !finalState.empty() && finalState != "minecraft:air") {
             connector.finalState = registry.parse(finalState).value_or(Block::Air);
         }
         const Block state = registry.parse(stateText).value_or(Block::Air);
@@ -540,8 +540,8 @@ JigsawResult buildJigsaw(const JigsawSpec& spec, const std::string& dataRoot, co
                 // A jigsaw block is never placed: the game's jigsaw_replacement processor puts the block entity's final
                 // state there, and air when it has none.
                 state = Block::Air;
-                if (block.hasNbt) {
-                    const std::string finalState = block.nbt.getString("final_state");
+                if (block.tag >= 0) {
+                    const std::string finalState = piece.templ->tags[static_cast<std::size_t>(block.tag)].getString("final_state");
                     if (!finalState.empty() && finalState != "minecraft:air") state = registry.parse(finalState).value_or(Block::Air);
                 }
             } else {
@@ -558,13 +558,13 @@ JigsawResult buildJigsaw(const JigsawSpec& spec, const std::string& dataRoot, co
             if (state == Block::Air) continue;
             PlacedStructureBlock placed{wx, wy, wz, state};
             // A container's block entity NBT names the loot table to roll: keep the path (and pinned seed) for the chunk.
-            if (block.hasNbt && stateText.rfind("minecraft:jigsaw", 0) != 0) {
-                std::string table = block.nbt.getString("LootTable");
+            if (block.tag >= 0 && stateText.rfind("minecraft:jigsaw", 0) != 0) {
+                std::string table = piece.templ->tags[static_cast<std::size_t>(block.tag)].getString("LootTable");
                 if (!table.empty()) {
                     if (table.rfind("minecraft:", 0) == 0) table.erase(0, 10);
-                    placed.lootTable = std::move(table);
-                    placed.lootSeed = block.nbt.getInt("LootTableSeed", 0);
-                    placed.hasLootSeed = placed.lootSeed != 0;
+                    const std::int64_t lootSeed = piece.templ->tags[static_cast<std::size_t>(block.tag)].getInt("LootTableSeed", 0);
+                    result.loot.push_back(PlacedLoot{std::move(table), lootSeed, lootSeed != 0});
+                    placed.loot = static_cast<std::uint32_t>(result.loot.size());
                 }
             }
             result.blocks.push_back(std::move(placed));

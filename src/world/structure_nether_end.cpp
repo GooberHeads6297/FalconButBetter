@@ -80,8 +80,8 @@ bool Structures::placeTemplate(Placer& at, const char* name, int dx, int dy, int
         // A data marker is not a block of the template (BlockIgnoreProcessor): the chest it speaks of is the block under it, already there.
         if (stateText.rfind("minecraft:structure_block", 0) == 0) {
             // EndCityPiece.handleDataMarker: a "Chest..." marker gives the chest under it the End city's treasure table.
-            if (block.hasNbt && block.nbt.getString("metadata").rfind("Chest", 0) == 0) {
-                std::string mode = block.nbt.getString("mode");
+            if (block.tag >= 0 && templ->tags[static_cast<std::size_t>(block.tag)].getString("metadata").rfind("Chest", 0) == 0) {
+                std::string mode = templ->tags[static_cast<std::size_t>(block.tag)].getString("mode");
                 for (char& c : mode) {
                     if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
                 }
