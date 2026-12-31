@@ -29,6 +29,17 @@ float meleeKnockbackResistance(std::string_view species) {
     return 0.0f;
 }
 
+// LivingEntity.getAmbientSoundInterval: the ticks between one ambient sound and the next. Mob keeps 80; Animal
+// (and every mob under it) says 120, so the animals sound less often than the monsters.
+int ambientSoundInterval(std::string_view species) {
+    static constexpr std::string_view kAnimal[] = {"pig", "cow", "sheep", "chicken", "mooshroom", "wolf", "cat", "goat", "fox", "polar_bear", "panda", "hoglin",
+                                                   "rabbit", "axolotl", "frog", "armadillo", "sniffer", "parrot", "bee", "strider"};
+    for (const std::string_view s : kAnimal) {
+        if (s == species) return 120;
+    }
+    return 80;
+}
+
 // The mobs Falcon knows. Health, speed, damage, follow range and drops are the game's.
 std::vector<MobSpecies> buildSpeciesTable() {
     std::vector<MobSpecies> table = {
@@ -3010,7 +3021,7 @@ void Mobs::tickMob(Mob& m, const MobTick& in) {
         }
         // Ambient sounds: LivingEntity ambient timer (one in a thousand a tick, once the counter is up).
         if (randomInt(1000) < m.ambientTimer++) {
-            m.ambientTimer = -80;
+            m.ambientTimer = -ambientSoundInterval(sp.id);
             if (host_.sound) host_.sound(std::string("entity.") + sp.id + ".ambient", m.x, m.y + 0.5, m.z, 1.0f, 1.0f + (random() - random()) * 0.2f, sp.kind != MobKind::Passive);
         }
     }
