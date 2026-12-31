@@ -157,6 +157,7 @@ constexpr MobSpec kMobs[] = {
     {"end_crystal", "end_crystal", "end_crystal/end_crystal", 'C', 1.0f, 2.0f, 2.0f},
     {"arrow", "arrow", "projectiles/arrow", 'A', 1.0f, 0.5f, 0.5f},
     {"spectral_arrow", "arrow", "projectiles/arrow_spectral", 'A', 1.0f, 0.5f, 0.5f},
+    {"llama_spit", "llama_spit", "llama/llama_spit", 'A', 1.0f, 0.5f, 0.5f},
     // An evoker's fang, raised out of the ground: no pose of its own (the game lifts it as it comes up, which the shot's own countdown is for here).
     {"evoker_fangs", "evoker_fangs", "illager/evoker_fangs", 's', 1.0f, 0.5f, 0.8f},
 };
@@ -730,6 +731,7 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         entity = mul(translation({0.0, 0.375, 0.0}), entity);
     } else if (loaded.kind == 'A') {  // ArrowRenderer: turned about Y (the yaw less a quarter turn) and tilted about Z (the pitch, up being positive): its length is along its flight
         entity = mul(rotY((static_cast<double>(pose.bodyYaw) - 90.0) * static_cast<double>(kDegrees)), rotZ(static_cast<double>(pose.headPitch) * static_cast<double>(kDegrees)));
+        if (type == "llama_spit") entity = mul(translation({0.0, 0.15, 0.0}), entity);  // LlamaSpitRenderer: lifted 0.15 before it is turned
     } else if (loaded.kind == 'C') {  // EndCrystalRenderer.submit: the model twice its size, half a block down (not a living entity's mirrored, dropped space)
         entity = mul(scaling({2.0, 2.0, 2.0}), translation({0.0, -0.5, 0.0}));
     } else {  // LivingEntityRenderer: turned about Y, the model's y-down mirrored space flipped, dropped by 1.501 (and the size of the type)

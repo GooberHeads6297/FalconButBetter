@@ -226,7 +226,17 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
             renderer_.lightAtWithCarried(static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y + 0.5)), static_cast<int>(std::floor(p.z)), sky, block);
             pose.light = entityLightColor(sky, block, effectiveGamma());
             if (p.age < p.warmup + 20) mobs_->render(viewProj, camPos, "evoker_fangs", pose, mobFogColor, mobFogRange, envFog);
-        } else if (p.kind != Projectile::Kind::Spit) {  // (a llama's spit is the specks it leaves)
+        } else if (p.kind == Projectile::Kind::Spit) {  // LlamaSpitRenderer: turned to its flight as an arrow is, and lifted a little
+            MobPose pose;
+            pose.position = {p.xo + (p.x - p.xo) * partialTick_, p.yo + (p.y - p.yo) * partialTick_, p.zo + (p.z - p.zo) * partialTick_};
+            const double horizontal = std::sqrt(p.vx * p.vx + p.vz * p.vz);
+            pose.bodyYaw = static_cast<float>(std::atan2(p.vx, p.vz) * 180.0 / 3.14159265358979);
+            pose.headPitch = static_cast<float>(std::atan2(p.vy, horizontal) * 180.0 / 3.14159265358979);
+            int sky = 15, block = 0;
+            renderer_.lightAtWithCarried(static_cast<int>(std::floor(pose.position[0])), static_cast<int>(std::floor(pose.position[1])), static_cast<int>(std::floor(pose.position[2])), sky, block);
+            pose.light = entityLightColor(sky, block, effectiveGamma());
+            mobs_->render(viewProj, camPos, "llama_spit", pose, mobFogColor, mobFogRange, envFog);
+        } else {  // (the spit's own picture is drawn above)
             const auto charge = itemRegistry().find(p.kind == Projectile::Kind::WindCharge ? "wind_charge" : p.kind == Projectile::Kind::Snowball ? "snowball" : p.kind == Projectile::Kind::Potion ? "splash_potion" : p.kind == Projectile::Kind::Trident ? "trident" : "fire_charge");
             if (!charge) continue;
             ItemEntity e;
