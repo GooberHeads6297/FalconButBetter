@@ -226,6 +226,9 @@ foreach ($worldSeed in $worldSeeds) {   # (the parameter itself is not reused: i
                 # The square `Falcon --compare-vanilla` looks at (16 x 16 chunks from -8, -8 to 7, 7), and a good sample of the middle of a seed.
                 $x1 = -8; $z1 = -8; $x2 = 7; $z2 = 7
                 $cx = 0; $cz = 0; $wy = 64; $found = 'origin'
+            } elseif ($area.what -match '^@(-?\d+)_(-?\d+)$') {
+                # "<dimension>:@<chunkX>_<chunkZ>": a square round that chunk (a place somebody reported).
+                $cx = [int]$matches[1]; $cz = [int]$matches[2]; $wy = 64; $found = 'chunk'
             } else {
                 # `locate biome` searches a bounded square round where it is run: if a biome is not near the origin, ask from further out (the same world, the same seed).
                 $answer = $null
