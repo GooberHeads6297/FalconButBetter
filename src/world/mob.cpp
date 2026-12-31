@@ -907,6 +907,14 @@ void Mobs::die(Mob& m) {
             if (n <= 0 || !item) continue;
             host_.dropItem(ItemStack(*item, n), m.x, m.y + 0.3, m.z);
         }
+        if (std::string_view(m.species->id) == "witch" && loot) {  // entities/witch: the ingredient pool (sticks twice as likely), then the redstone
+            constexpr std::array<const char*, 7> kPool = {"glowstone_dust", "sugar", "spider_eye", "glass_bottle", "gunpowder", "stick", "stick"};
+            const auto spill = [&](const char* name, int n) {
+                if (const auto item = itemRegistry().find(name); item && n > 0) host_.dropItem(ItemStack(*item, n), m.x, m.y + 0.3, m.z);
+            };
+            for (int roll = 1 + randomInt(3); roll > 0; --roll) spill(kPool[static_cast<std::size_t>(randomInt(7))], randomInt(3));
+            spill("redstone", 4 + randomInt(5));
+        }
         // The rare drops no row above holds: a zombie's iron, carrot or potato and a wither skeleton's skull, one kill in forty.
         const std::string_view id = m.species->id;
         if (byPlayer && random() < 0.025f) {
