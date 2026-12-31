@@ -72,7 +72,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"polar_bear", MobKind::Neutral, 30.0f, 0.25f, 6.0f, 20.0f, kMobAngryWhenHurt, 1, {{{"cod", 0, 2, 1.0f}}}},
         {"panda", MobKind::Passive, 20.0f, 0.15f, 0.0f, 16.0f, 0, 1, {{{"bamboo", 1, 1, 1.0f}}}},
         {"hoglin", MobKind::Hostile, 40.0f, 0.3f, 6.0f, 35.0f, kMobFireImmune, 5, {{{"porkchop", 2, 4, 1.0f}, {"leather", 0, 1, 1.0f}}}},
-        {"rabbit", MobKind::Passive, 3.0f, 0.3f, 0.0f, 16.0f, kMobNoFallDamage, 1, {{{"rabbit", 0, 1, 1.0f}, {"rabbit_hide", 0, 1, 1.0f}}}},
+        {"rabbit", MobKind::Passive, 3.0f, 0.3f, 0.0f, 16.0f, kMobNoFallDamage, 1, {{{"rabbit", 1, 1, 1.0f}, {"rabbit_hide", 0, 1, 1.0f}, {"rabbit_foot", 1, 1, 0.1f}}}},
         {"bat", MobKind::Passive, 6.0f, 0.1f, 0.0f, 16.0f, kMobFlies | kMobNoFallDamage, 0, {{}}},
         {"silverfish", MobKind::Hostile, 8.0f, 0.25f, 1.0f, 16.0f, 0, 5, {{}}},
         {"endermite", MobKind::Hostile, 8.0f, 0.25f, 2.0f, 16.0f, 0, 3, {{}}},
