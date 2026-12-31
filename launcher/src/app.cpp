@@ -223,6 +223,7 @@ App::App(HttpClient& http, AppOptions options, AppHooks hooks, Blob bundledClien
                   {"settings", {{"keepOpen", true}, {"autoUpdate", true}, {"fullscreen", false}, {"vsync", true}}},
                   {"mods", {{"dir", narrow(modsDir().wstring())}, {"gameVersion", options_.gameVersion}, {"installed", json::object()}, {"busy", json::object()}, {"blocked", json::array()}}},
                   {"shaders", {{"dir", narrow(shaderpacksDir().wstring())}, {"gameVersion", options_.gameVersion}, {"installed", json::object()}, {"busy", json::object()}, {"enabled", enabledShader}}}};
+    updatePresence();  // (no other thread yet)
 }
 
 App::~App() { shutdown(); }
@@ -238,6 +239,8 @@ void App::shutdown() {
     modsWake_.notify_all();
     if (modsThread_.joinable()) modsThread_.join();
     if (job_.joinable()) job_.join();
+    std::lock_guard<std::mutex> lock(mutex_);
+    discord_.reset();
 }
 
 void App::waitIdle() {
@@ -255,9 +258,22 @@ void App::mutate(const std::function<void(json&)>& change) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         change(state_);
+        updatePresence();
         text = dump(state_);
     }
     if (hooks_.emit) hooks_.emit("{\"event\":\"state\",\"state\":" + text + "}");
+}
+
+void App::updatePresence() {
+    if (!options_.discordPresence) return;
+    if (stopping_ || state_["game"]["status"] == "running") {
+        discord_.reset();
+    } else if (!discord_) {
+        // The game's switch (Falcon Extras) is for the launcher too. Read when the presence would come up: at the start and after a game.
+        if (!falcon::OptionsFile::load(clientGameDir() / "falcon_options.txt").getBool("discordPresence", true)) return;
+        discord_.emplace();
+        discord_->set("In the launcher", "");
+    }
 }
 
 void App::setStep(const std::string& id, const std::string& status, const std::string& detail) {

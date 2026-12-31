@@ -426,6 +426,7 @@ int launcherMain(Instance instance, const Args& args) {
     hooks.cancelSignIn = [&hostPointer] {
         if (hostPointer != nullptr) hostPointer->cancelSignIn();
     };
+    options.discordPresence = !testRun || std::getenv("FALCON_DISCORD") != nullptr;  // (the variable: to try it from a test run)
     App app(*http, options, hooks, embeddedResource(L"FALCON_CLIENT"));
     appPointer = &app;
 

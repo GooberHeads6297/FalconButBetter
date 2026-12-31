@@ -245,4 +245,5 @@ Text outside the bitmap font sheets (CJK, Hindi, Thai, ...) uses the game's Unif
 With a Discord app open on the same machine, your profile shows Falcon: in the menus, singleplayer or multiplayer, the dimension and the time played. No world name,
 server address or player name is sent. Falcon Extras has the switch (on unless you turn it off). It works on Windows, Linux (also Flatpak, Snap and Vesktop) and macOS;
 Android has none, as its Discord app offers nothing to connect to. Test runs (`--capture`, `--background`) show nothing unless `FALCON_DISCORD=1`; `FALCON_DISCORD_LOG=1` logs the replies.
+The launcher shows "In the launcher" while it is open and no game is running, and follows the same switch.
 (`platform/discord_presence.hpp`)

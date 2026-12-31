@@ -1,6 +1,7 @@
 #pragma once
 
 #include "auth.hpp"
+#include "falcon/platform/discord_presence.hpp"
 #include "game_files.hpp"
 #include "http.hpp"
 #include "mods.hpp"
@@ -13,6 +14,7 @@
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -28,6 +30,7 @@ struct AppOptions {
     // running, error.
     bool mock = false;
     std::string mockState;
+    bool discordPresence = false;      // "In the launcher" on the player's Discord profile; the window's program asks for it, tests do not
 };
 
 // What the controller needs from the window around it.
@@ -115,6 +118,8 @@ private:
     bool modsSleep(int milliseconds);
 
     bool sleepUnlessCancelled(int milliseconds);
+    // Shows the launcher on Discord, and takes it down while the game runs (which shows itself). Called with mutex_ held.
+    void updatePresence();
     void mutate(const std::function<void(nlohmann::json&)>& change);
     void setStep(const std::string& id, const std::string& status, const std::string& detail = {});
     void setAuthError(const Error& error);
@@ -136,6 +141,7 @@ private:
 
     mutable std::mutex mutex_;
     nlohmann::json state_;
+    std::optional<falcon::DiscordPresence> discord_;  // (guarded by mutex_)
     std::atomic<bool> cancel_{false};
     std::atomic<bool> stopping_{false};
     std::atomic<bool> busy_{false};
