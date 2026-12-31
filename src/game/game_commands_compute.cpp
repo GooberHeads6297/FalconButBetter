@@ -22,22 +22,6 @@ namespace {
 
 using Json = nlohmann::json;
 
-Json jsonOf(const NbtTag& tag) {
-    if (tag.type == NbtTag::Type::Compound) {
-        Json out = Json::object();
-        for (const auto& [key, value] : tag.fields) out[key] = jsonOf(value);
-        return out;
-    }
-    if (tag.type == NbtTag::Type::List) {
-        Json out = Json::array();
-        for (const NbtTag& value : tag.items) out.push_back(jsonOf(value));
-        return out;
-    }
-    if (tag.type == NbtTag::Type::String) return tag.text;
-    if (tag.isInteger()) return tag.integer;
-    return tag.real;
-}
-
 // Java's exact arithmetic: what does not fit is an error, not a wrap.
 std::int32_t whole(std::int64_t value) {
     if (value < std::numeric_limits<std::int32_t>::min() || value > std::numeric_limits<std::int32_t>::max()) throw std::runtime_error("integer overflow");
@@ -55,6 +39,22 @@ std::filesystem::path providerFile(const std::filesystem::path& root, const std:
 }
 
 }  // namespace
+
+Json CommandRunner::jsonOfNbt(const NbtTag& tag) {
+    if (tag.type == NbtTag::Type::Compound) {
+        Json out = Json::object();
+        for (const auto& [key, value] : tag.fields) out[key] = jsonOfNbt(value);
+        return out;
+    }
+    if (tag.type == NbtTag::Type::List) {
+        Json out = Json::array();
+        for (const NbtTag& value : tag.items) out.push_back(jsonOfNbt(value));
+        return out;
+    }
+    if (tag.type == NbtTag::Type::String) return tag.text;
+    if (tag.isInteger()) return tag.integer;
+    return tag.real;
+}
 
 struct ComputeContext {
     CommandRunner& run;
@@ -81,7 +81,7 @@ void CommandRunner::computeCommand() {
     if (!text.empty() && (text[0] == '{' || text[0] == '[')) {
         const std::optional<NbtTag> tag = parseSnbt(text);
         if (!tag) return fail(tr("argument.nbt.expected.value"));
-        provider = jsonOf(*tag);
+        provider = jsonOfNbt(*tag);
     } else if (!text.empty() && (std::isdigit(static_cast<unsigned char>(text[0])) != 0 || text[0] == '-')) {
         provider = std::atof(text.c_str());
     } else {

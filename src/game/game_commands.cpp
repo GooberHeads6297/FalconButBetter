@@ -95,6 +95,7 @@ void CommandRunner::run() {
     if (command == "fillbiome") return fillBiomeCommand();
     if (command == "place") return placeCommand();
     if (command == "compute") return computeCommand();
+    if (command == "dialog") return dialogCommand();
     if (command == "gamerule") return gamerule();
     if (command == "experience") return experience();
     if (command == "difficulty") return difficulty();

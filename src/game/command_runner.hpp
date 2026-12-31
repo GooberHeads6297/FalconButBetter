@@ -500,6 +500,13 @@ struct CommandRunner {
     void fillBiomeCommand();
     void placeCommand();
     // /compute (game_commands_compute.cpp)
+    // /dialog (game_commands_dialog.cpp)
+    void dialogCommand();
+    bool openDialog(const std::string& text);
+    [[nodiscard]] std::shared_ptr<const struct Dialog> readDialog(const nlohmann::json& doc);
+    [[nodiscard]] nlohmann::json dialogFile(const std::string& id, const char* folder) const;
+    [[nodiscard]] std::vector<nlohmann::json> dialogsNamed(const nlohmann::json& field, int depth) const;
+    [[nodiscard]] static nlohmann::json jsonOfNbt(const NbtTag& tag);
     void computeCommand();
     int computeInt(struct ComputeContext& context, const nlohmann::json& provider);
     float computeFloat(struct ComputeContext& context, const nlohmann::json& provider);

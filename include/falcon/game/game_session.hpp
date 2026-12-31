@@ -272,6 +272,11 @@ public:
     [[nodiscard]] Inventory& inventory() { return inventory_; }
     [[nodiscard]] InventoryMenu& inventoryMenu() { return *inventoryMenu_; }
     [[nodiscard]] ItemIcons& itemIcons() { return itemIcons_; }
+    // /dialog: the dialog waiting to be put on screen, and a number that changes whenever the one shown is to give way.
+    [[nodiscard]] std::shared_ptr<const struct Dialog> takeDialog() { return std::move(dialogRequest_); }
+    [[nodiscard]] std::uint32_t dialogGeneration() const { return dialogGeneration_; }
+    void runDialogCommand(const std::string& text) { runCommand(text); }  // a dialog button's run_command
+    void showDialog(const std::string& text);
     // Main thread, between frames, after the resource packs in use changed: everything this world keeps of the old ones is read again.
     void reloadResources();
     // The player in the inventory screens (the game's extractEntityInInventoryFollowsMouse): the player model in the box (x0, y0)-(x1, y1) of the
@@ -1445,6 +1450,8 @@ private:
     std::map<std::tuple<int, int, int>, std::map<int, std::string>> biomeEdits_;
     std::map<std::pair<int, int>, std::weak_ptr<const BiomeGrid>> biomeApplied_;
     void applyBiomeEdits();
+    std::shared_ptr<const struct Dialog> dialogRequest_;
+    std::uint32_t dialogGeneration_ = 0;
     bool writePlaced(int x, int y, int z, Block block);
     Player player_;
 
