@@ -431,6 +431,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
         return true;
     }
     if (name == "anvil" || name == "chipped_anvil" || name == "damaged_anvil") {  // AnvilBlock.use: the window; how worn the block is only
+        addStat("custom/interact_with_anvil");
         openAnvil(x, y, z);                                                     // changes its picture (and one use in eight wears it further)
         return true;
     }
