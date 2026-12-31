@@ -840,7 +840,9 @@ int BlockPhysics::explode(double cx, double cy, double cz, float radius, bool fi
         float impact;
         const double px = (p.box.minX + p.box.maxX) * 0.5, pz = (p.box.minZ + p.box.maxZ) * 0.5;
         if (p.hurtable && affect(px, p.box.minY, pz, p.eyeY, seenPercent(cx, cy, cz, p.box), dx, dy, dz, impact) && impact > 0.0f) {
-            if (host_.hurtPlayer) host_.hurtPlayer(static_cast<float>(static_cast<int>((impact * impact + impact) / 2.0f * 7.0f * diameter + 1.0f)));
+            const auto damage = static_cast<float>(static_cast<int>((impact * impact + impact) / 2.0f * 7.0f * diameter + 1.0f));
+            if (host_.blastPlayer) host_.blastPlayer(damage, cx, cz);
+            else if (host_.hurtPlayer) host_.hurtPlayer(damage);
             if (host_.pushPlayer) host_.pushPlayer(dx * impact, dy * impact, dz * impact);
         }
     }

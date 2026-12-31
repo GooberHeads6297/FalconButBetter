@@ -34,7 +34,9 @@ void GameSession::tickContact() {
     if (!survivalBars()) return;
     const bool fireHurts = gameRuleOn("fire_damage") && !hasEffect("fire_resistance");
     // MagmaBlock.stepOn: whoever walks on it without sneaking is burnt (minecraft:hot_floor, one point).
-    if (player_.onGround && !player_.sneaking && fireHurts) {
+    // (frost_walker.json's damage_immunity: the boots keep the feet off it)
+    const bool frostBoots = !inventory_.item(Inventory::kFeet).enchantments.empty() && enchantmentLevel(inventory_.item(Inventory::kFeet), "minecraft:frost_walker") > 0;
+    if (player_.onGround && !player_.sneaking && fireHurts && !frostBoots) {
         const int x = static_cast<int>(std::floor(player_.x)), y = static_cast<int>(std::floor(player_.y - 0.2)), z = static_cast<int>(std::floor(player_.z));
         if (registry_->type(renderer_.level().block(x, y, z)).name == "magma_block") hurt(1.0f, false, false, DamageKind::Fire, "hotFloor");
     }

@@ -209,6 +209,8 @@ bool GameSession::releaseTrident(ItemStack& trident, bool offhand, int useTicks)
     (void)offhand;
     if (remote_ || trident.isEmpty() || trident.type().name != "trident") return false;
     if (useTicks < projectiles::kTridentMinUseTicks) return false;
+    // TridentItem.use: a trident whose next point of wear would break it cannot be used at all.
+    if (!creative() && trident.maxDamage() > 0 && trident.damage + 1 >= trident.maxDamage()) return false;
     const int riptide = trident.enchantments.empty() ? 0 : enchantmentLevel(trident, "minecraft:riptide");
     // LivingEntity.isInWaterOrRain: the body in water, or the rain falling on the block it stands in.
     const bool wet = player_.inWater || rainsAt(static_cast<int>(std::floor(player_.x)), static_cast<int>(std::floor(player_.y)), static_cast<int>(std::floor(player_.z)));
@@ -248,11 +250,13 @@ bool GameSession::releaseTrident(ItemStack& trident, bool offhand, int useTicks)
         shot.vz = dir[2];
         tridents_.push_back(std::move(shot));
         playWorldSound("item.trident.throw", SoundSource::Players, 1.0f, 1.0f);
+        if (!creative()) {  // the trident leaves the hand (a stack of one, which is all a trident is)
+            trident.shrink(1);
+            if (trident.isEmpty()) trident = ItemStack();
+        }
+        return true;
     }
-    if (!creative()) {  // the trident leaves the hand (a stack of one, which is all a trident is)
-        trident.shrink(1);
-        if (trident.isEmpty()) trident = ItemStack();
-    }
+    if (!wearSkipped(trident)) wearTool(trident, 1);  // (a riptide trident stays in the hand and wears)
     return true;
 }
 
@@ -601,7 +605,16 @@ void GameSession::tickPlayerTridents() {
             }
             // minecraft:post_attack's channeling: a bolt comes down where the trident struck, if a storm is over the place (the game
             // asks it of both what it hit and the block it stuck in).
-            if (weatherState().thundering && !t.stack.enchantments.empty() && enchantmentLevel(t.stack, "minecraft:channeling") > 0) {
+            // Both need the sky: a mob that sees it, or a lightning rod that does (channeling.json's hit_block).
+            const int hitX = static_cast<int>(std::floor(t.x)), hitY = static_cast<int>(std::floor(t.y)), hitZ = static_cast<int>(std::floor(t.z));
+            const auto seesSky = [&](int x, int y, int z) {
+                int sky = 15, light = 0;
+                renderer_.lightAt(x, y, z, sky, light);
+                return sky >= 15;
+            };
+            const bool struck = hitMob ? seesSky(hitX, hitY, hitZ)
+                                       : registry_->type(world.block(hitBlockX, hitBlockY, hitBlockZ)).name.ends_with("lightning_rod") && seesSky(hitBlockX, hitBlockY + 1, hitBlockZ);
+            if (struck && weatherState().thundering && !t.stack.enchantments.empty() && enchantmentLevel(t.stack, "minecraft:channeling") > 0) {
                 strikeLightning(static_cast<int>(std::floor(t.x)), static_cast<int>(std::floor(t.y)), static_cast<int>(std::floor(t.z)));
             }
             const int loyalty = t.stack.enchantments.empty() ? 0 : enchantmentLevel(t.stack, "minecraft:loyalty");

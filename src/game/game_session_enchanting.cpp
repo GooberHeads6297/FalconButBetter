@@ -184,24 +184,21 @@ bool GameSession::enchantItem(int button) {
     return true;
 }
 
-// Player.giveExperiencePoints' repair_with_xp: every item the player wears or holds that has mending is repaired by the experience
-// before the player is given any, two points of durability a point of experience, the most damaged first.
+// ExperienceOrb.repairPlayerItems: one damaged item with mending, picked at random from what is worn and held, takes the experience before
+// the player is given any, two points of durability a point of experience; what it does not need goes on to another.
 void GameSession::repairWithMending(int& points) {
-    if (points <= 0 || remote_) return;
-    std::vector<ItemStack*> worn;
-    for (int slot = 0; slot < Inventory::kSize; ++slot) {
-        ItemStack& stack = inventory_.item(slot);
-        if (stack.isEmpty() || !stack.isDamageable() || stack.damage <= 0 || stack.enchantments.empty()) continue;
-        if (enchantmentLevel(stack, "minecraft:mending") <= 0) continue;
-        worn.push_back(&stack);
-    }
-    if (worn.empty()) return;  // (nothing enchanted: the game's data files are not read for nothing)
-    if (enchantments() == nullptr) return;
-    std::sort(worn.begin(), worn.end(), [](const ItemStack* a, const ItemStack* b) { return a->damage > b->damage; });
-    for (ItemStack* stack : worn) {
-        if (points <= 0) break;
-        const int repaired = std::min(stack->damage, points * 2);
-        stack->damage -= repaired;
+    while (points > 0 && !remote_) {
+        std::vector<ItemStack*> worn;
+        for (ItemStack* stack : {&inventory_.selectedItem(), &inventory_.offhand(), &inventory_.item(Inventory::kFeet), &inventory_.item(Inventory::kLegs),
+                                 &inventory_.item(Inventory::kChest), &inventory_.item(Inventory::kHead)}) {
+            if (stack->isEmpty() || !stack->isDamageable() || stack->damage <= 0 || stack->enchantments.empty()) continue;
+            if (enchantmentLevel(*stack, "minecraft:mending") > 0) worn.push_back(stack);
+        }
+        if (worn.empty()) return;  // (nothing enchanted: the game's data files are not read for nothing)
+        if (enchantments() == nullptr) return;
+        ItemStack& stack = *worn[std::min(worn.size() - 1, static_cast<std::size_t>(randomFloat() * static_cast<float>(worn.size())))];
+        const int repaired = std::min(stack.damage, points * 2);
+        stack.damage -= repaired;
         points -= (repaired + 1) / 2;
     }
 }

@@ -17,6 +17,11 @@ inline float effectAttackDamageBonus(int amplifier) {
     return amplifier < 0 ? 0.0f : 3.0f * static_cast<float>(amplifier + 1);
 }
 
+// MobEffects.WEAKNESS: ATTACK_DAMAGE -4 a level.
+inline float effectAttackDamagePenalty(int amplifier) {
+    return amplifier < 0 ? 0.0f : 4.0f * static_cast<float>(amplifier + 1);
+}
+
 // Player.getDigSpeed: haste multiplies the dig speed by 1 + 0.2 a level, then mining fatigue by the game's own table for its level (0.3, 0.09,
 // 0.0027, then 8.1E-4). The two run at once only for a tamed wolf and a beacon, but the game multiplies them the same way.
 inline float effectDigSpeedMultiplier(int haste, int fatigue) {

@@ -52,19 +52,6 @@ bool hasItemNamed(const Inventory& inventory, std::uint16_t item) {
     return false;
 }
 
-// Takes one of an item out of the player's own slots: the loom spends the pattern item the chosen pattern needs (from the slot if it is there,
-// else from wherever in the inventory it is).
-bool takeOneFromInventory(Inventory& inventory, std::uint16_t item) {
-    for (int slot = 0; slot < Inventory::kSize; ++slot) {
-        ItemStack& stack = inventory.item(slot);
-        if (stack.isEmpty() || itemId(stack.item) != item) continue;
-        stack.shrink(1);
-        if (stack.isEmpty()) stack = ItemStack();
-        return true;
-    }
-    return false;
-}
-
 }  // namespace
 
 // The recipes and patterns the windows need. They are read from the game's files on the loading thread at start-up (with the recipes, as they are the
@@ -234,7 +221,7 @@ void GameSession::chooseLoomPattern(int index) {
     }
 }
 
-// LoomMenu's result slot onTake: a banner, a dye, and, when the chosen pattern is not one the game gives away, one of its items.
+// LoomMenu's result slot onTake: a banner and a dye. The pattern item is not used up.
 void GameSession::takeLoomResult() {
     RemoteMenu* menu = remoteMenu_.get();
     const StationData* data = stationData();
@@ -246,16 +233,6 @@ void GameSession::takeLoomResult() {
         stack.shrink(1);
         if (stack.isEmpty()) stack = ItemStack();
         menu->slot(slot).setChanged();
-    }
-    if (!pattern->noItemRequired && pattern->item != 0) {
-        ItemStack& patternStack = menu->slot(2).getItem();
-        if (!patternStack.isEmpty() && itemId(patternStack.item) == pattern->item) {
-            patternStack.shrink(1);
-            if (patternStack.isEmpty()) patternStack = ItemStack();
-            menu->slot(2).setChanged();
-        } else {
-            takeOneFromInventory(inventory_, pattern->item);  // (the game takes it from the pattern slot; a player who only carries it has it spent anyway)
-        }
     }
     updateLoomResult();
     if (stationPos_) {
@@ -308,7 +285,12 @@ void GameSession::takeGrindstoneResult() {
         menu->slot(slot).getItem() = ItemStack();
         menu->slot(slot).setChanged();
     }
-    if (experience > 0) addExperience(experience);
+    // GrindstoneMenu's getExperienceAmount: from half the sum (rounded up) to just under twice that, thrown out of the stone as orbs.
+    if (experience > 0 && stationPos_) {
+        const int half = (experience + 1) / 2;
+        const int paid = half + static_cast<int>(randomFloat() * static_cast<float>(half));
+        awardExperienceOrbs(paid, (*stationPos_)[0] + 0.5, (*stationPos_)[1] + 0.5, (*stationPos_)[2] + 0.5);
+    }
     updateGrindstoneResult();
     if (stationPos_) {
         const std::array<double, 3> where = {(*stationPos_)[0] + 0.5, (*stationPos_)[1] + 0.5, (*stationPos_)[2] + 0.5};
@@ -389,6 +371,11 @@ void GameSession::takeSmithingResult() {
 
 int GameSession::beaconLevelAt(int x, int y, int z) const {
     if (!blockTags_) return 0;
+    // BeaconBlockEntity's beam: anything opaque above, bedrock excepted, cuts it off and the beacon does nothing.
+    for (int up = y + 1; up < kMaxY; ++up) {
+        const Block above = renderer_.level().block(x, up, z);
+        if (registry_->state(above).dampening >= 15 && registry_->type(above).name != "bedrock") return 0;
+    }
     const auto isBase = [this, x, y, z](int dx, int dy, int dz) {
         const Block block = renderer_.level().block(x + dx, y - dy, z + dz);
         return blockTags_->contains("#minecraft:beacon_base_blocks", static_cast<std::size_t>(registry_->state(block).block));

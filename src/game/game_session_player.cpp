@@ -112,16 +112,16 @@ void GameSession::tickPlayer(double seconds, bool steering) {
         }
         if (sleeping_) {  // the player lies still while the clock and the world go on
             ++sleepTicks_;
-            if (!sleepSpawnSet_ && sleepTicks_ >= 20) {
+            if (!sleepSpawnSet_ && sleepTicks_ >= 20) {  // (the bed is the spawn point as soon as it is lain in)
                 spawn_ = sleepBed_;
                 spawnDimension_ = 0;
                 spawnSet_ = personalSpawn_ = true;
                 spawnAnchor_ = false;
-                // SleepStatus: more than 100 % of the players can never be in bed, so the night is not skipped.
-                if (std::atoi(gameRuleValue("players_sleeping_percentage").c_str()) <= 100) setDayTime((dayTime() / 24000 + 1) * 24000);
                 sleepSpawnSet_ = true;
             }
-            if (sleepTicks_ >= 60) {
+            if (sleepTicks_ >= 100) {  // Player.isSleepingLongEnough
+                // SleepStatus: more than 100 % of the players can never be in bed, so the night is not skipped.
+                if (std::atoi(gameRuleValue("players_sleeping_percentage").c_str()) <= 100) setDayTime((dayTime() / 24000 + 1) * 24000);
                 sleeping_ = false;
                 player_.setSleeping(false);
             }
@@ -240,7 +240,8 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                                         for (int dx = -radius; dx <= radius; ++dx) {
                                             if (dx * dx + dz * dz > radius * radius) continue;  // (a disc, not the square)
                                             const int x = footX + dx, z = footZ + dz;
-                                            if (registry_->type(renderer_.level().block(x, by, z)).name != "water") continue;
+                                            const Block water = renderer_.level().block(x, by, z);
+                                            if (registry_->type(water).name != "water" || registry_->state(water).fluidLevel != 0) continue;  // (only a source freezes)
                                             if (!registry_->isAir(renderer_.level().block(x, by + 1, z))) continue;
                                             setBlock(x, by, z, *ice);  // (through the world, so that it starts to melt)
                                         }
@@ -436,7 +437,7 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
     if (mobSim_) {
         for (const Projectile& shot : mobSim_->projectiles()) {
             if (std::abs(shot.x - fromX) > 2.0 || std::abs(shot.z - fromZ) > 2.0) continue;
-            kind = shot.kind == Projectile::Kind::Arrow || shot.kind == Projectile::Kind::ShulkerBullet || shot.kind == Projectile::Kind::WindCharge || shot.kind == Projectile::Kind::WitherSkull || shot.kind == Projectile::Kind::Spit || shot.kind == Projectile::Kind::Trident ? DamageKind::Projectile : DamageKind::Fire;
+            kind = shot.kind == Projectile::Kind::Arrow || shot.kind == Projectile::Kind::ShulkerBullet || shot.kind == Projectile::Kind::WindCharge || shot.kind == Projectile::Kind::WitherSkull || shot.kind == Projectile::Kind::Spit || shot.kind == Projectile::Kind::Trident ? DamageKind::Projectile : shot.kind == Projectile::Kind::Fangs ? DamageKind::Generic : DamageKind::Fire;
             cause = shot.kind == Projectile::Kind::Trident ? "trident" : shot.kind == Projectile::Kind::Spit ? "spit" : shot.kind == Projectile::Kind::Arrow ? "arrow" : shot.kind == Projectile::Kind::Fangs ? "indirectMagic" : "fireball";
             if (shot.ownerId > 0) source = mobSim_->find(shot.ownerId);
             break;
@@ -695,11 +696,6 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
     // Creative and spectator players cannot be hurt, except that the void and /kill take a creative one (the damage types that bypass invulnerability).
     const bool creativeVoid = kind == DamageKind::OutOfWorld && info_.gameType == 1 && !remote_;
     if ((!survivalBars() && !creativeVoid) || dead_ || amount <= 0.0f) return false;
-    if (const int resistance = effectAmplifier("resistance"); resistance >= 0) {
-        // ResistanceMobEffect: the hit is cut by a fifth a level (level IV takes everything).
-        amount *= std::max(0.0f, 1.0f - 0.2f * static_cast<float>(std::min(resistance, 4) + 1));
-        if (amount <= 0.0f) return false;
-    }
     if (!bypassArmor) {  // CombatRules.getDamageAfterAbsorb: armor takes up to four fifths of a hit (more of a small one), toughness helps against big ones
         const float armor = armorPoints();
         if (armor > 0.0f) {
@@ -707,6 +703,11 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
             const float g = std::clamp(armor - amount / f, armor * 0.2f, 20.0f);
             amount *= 1.0f - g / 25.0f;
         }
+    }
+    if (const int resistance = effectAmplifier("resistance"); resistance >= 0) {
+        // ResistanceMobEffect: the hit is cut by a fifth a level (level IV takes everything).
+        amount *= std::max(0.0f, 1.0f - 0.2f * static_cast<float>(std::min(resistance, 4) + 1));
+        if (amount <= 0.0f) return false;
     }
     // CombatRules.getDamageAfterMagicAbsorb with what the armor is enchanted with (EnchantmentHelper.getDamageProtection): a point of
     // protection takes 4 % off, and no more than 20 points are ever counted.

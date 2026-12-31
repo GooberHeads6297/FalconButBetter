@@ -95,6 +95,8 @@ public:
         std::function<std::vector<ItemStack>(Block)> drops;                                       // what a block gives when it is destroyed
         std::function<PhysicsPlayer()> player;
         std::function<void(float)> hurtPlayer;
+        // The same for an explosion, with where it went off (a shield may face it); hurtPlayer when this is not set.
+        std::function<void(float amount, double fromX, double fromZ)> blastPlayer;
         std::function<void(int, int, int, int&, int&)> light;                                      // the sky and block light of a cell (crops and grass need some)
         // Whether the weather falls on a block right now (Level.isRainingAt: the world's own answer, see world/weather.hpp): the rain
         // waters farmland and puts fire out. Unset: no weather (a world with none, or a test).

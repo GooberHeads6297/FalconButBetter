@@ -36,7 +36,7 @@ enum class RailShape : std::uint8_t {
 // The shape of a rail block state, or nothing if the block is not one of the four rails.
 [[nodiscard]] std::optional<RailShape> railShapeOf(const BlockRegistry& registry, Block block);
 [[nodiscard]] bool isRail(const BlockRegistry& registry, Block block);
-// PoweredRailBlock: powered_rail and activator_rail (a powered rail is one that is pushed or set off by redstone).
+// The powered rail, which pushes a cart when lit and brakes it when not.
 [[nodiscard]] bool isPoweredRail(const BlockRegistry& registry, Block block);
 // DetectorRailBlock: the rail that gives a signal while a cart stands on it.
 [[nodiscard]] bool isDetectorRail(const BlockRegistry& registry, Block block);

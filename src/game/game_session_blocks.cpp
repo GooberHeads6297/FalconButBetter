@@ -95,6 +95,7 @@ MeleeResult GameSession::blowDamage(bool targetLiving, std::string_view victimSp
     MeleeAttacker attacker;
     // MobEffects.DAMAGE_BOOST puts +3 on the ATTACK_DAMAGE attribute a level (the "effect.strength" modifier): it is part of the base the cooldown scales.
     attacker.attackDamage = (held.isEmpty() ? 1.0f : held.type().attackDamage()) + effectAttackDamageBonus(effectAmplifier("strength"));
+    attacker.attackDamage = std::max(0.0f, attacker.attackDamage - effectAttackDamagePenalty(effectAmplifier("weakness")));
     attacker.attackSpeed = held.isEmpty() ? 4.0f : held.type().attackSpeed();
     attacker.ticksSinceAttack = sinceAttack_;
     attacker.fallDistance = player_.fallDistance;
@@ -731,6 +732,16 @@ void GameSession::interact(double dt, bool active) {
                           clicked.find("_stem") != std::string::npos || clicked.find("_hyphae") != std::string::npos || clicked == "bamboo_block" ||
                           clicked.find("copper") != std::string::npos;
             }
+        }
+    }
+    // ShovelItem and HoeItem pass on a block they cannot change, so a shield in the other hand comes up.
+    const bool shovel = mainName.ends_with("_shovel");
+    if (mainUse && (shovel || mainName.ends_with("_hoe")) && !inventory_.offhand().isEmpty() && inventory_.offhand().type().name == "shield") {
+        mainUse = false;
+        if (target_) {
+            const std::string& clicked = registry_->type(registry_->state(renderer_.level().block(target_->x, target_->y, target_->z)).block).name;
+            mainUse = clicked == "grass_block" || clicked == "dirt" || clicked == "coarse_dirt" || clicked == "rooted_dirt" ||
+                      (shovel ? clicked == "podzol" || clicked == "mycelium" || clicked.ends_with("campfire") : clicked == "dirt_path");
         }
     }
     const bool useOffHand = !mainUse && !inventory_.offhand().isEmpty();

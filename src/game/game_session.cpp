@@ -377,7 +377,16 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                     p.flying = player_.flying || player_.fallFlying;  // SimpleExplosionDamageCalculator.getKnockbackMultiplier: a flying player is not thrown
                     return p;
                 };
-                host.hurtPlayer = [this](float amount) { hurt(amount, false, false, DamageKind::Explosion); };  // (what block_physics asks about is an explosion)
+                host.hurtPlayer = [this](float amount) { hurt(amount, false, false, DamageKind::Explosion); };  // (falling stalactites and anvils)
+                host.blastPlayer = [this](float amount, double fromX, double fromZ) {
+                    if (blockingWithShield() && projectiles::shieldCovers(fromX, fromZ, player_.x, player_.z, player_.yaw)) {
+                        playWorldSound("item.shield.block", SoundSource::Players, 1.0f, 0.8f + 0.4f * randomFloat());
+                        ItemStack& shield = inventory_.item(usedSlot_);
+                        for (int i = projectiles::shieldWear(amount); i > 0 && shield.isDamageable(); --i) wearTool(shield, 1);
+                        return;
+                    }
+                    hurt(amount, false, false, DamageKind::Explosion);
+                };
                 host.light = [this](int lx, int ly, int lz, int& sky, int& blockLight) { renderer_.lightAt(lx, ly, lz, sky, blockLight); };
                 host.rainsAt = [this](int x, int y, int z) { return rainsAt(x, y, z); };  // (the rain waters farmland and puts fire out)
                 // What falls on a cell: the rain or the snow, or nothing (where the sky over it is closed, or the biome has no precipitation).
@@ -895,6 +904,7 @@ void GameSession::save(bool inBackground) {
         other.items = dim.items;
         other.orbs = dim.orbs;
         other.boats = dim.boats;
+        other.minecarts = dim.minecarts;
         other.hangings = dim.hangings;
         other.modEntities = dim.modEntities;
         other.containers = dim.containers;
