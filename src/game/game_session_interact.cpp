@@ -204,6 +204,7 @@ bool GameSession::useItemOnBlock(ItemStack& stack, const BlockHit& hit) {
             vitals_.food = std::min(20, vitals_.food + 2);
             vitals_.saturation = std::min(vitals_.saturation + 0.4f, static_cast<float>(vitals_.food));
             setBlock(x, y, z, registry_->with(*cake, "bites", "1"));
+            addStat("custom/eat_cake_slice");
             popItem(block.substr(0, block.size() - 5).c_str(), 1, x, y, z);
             return true;
         }
@@ -212,6 +213,7 @@ bool GameSession::useItemOnBlock(ItemStack& stack, const BlockHit& hit) {
     if (block == "cake" && handFree && (creative() || vitals_.food < 20)) {
         vitals_.food = std::min(20, vitals_.food + 2);
         vitals_.saturation = std::min(vitals_.saturation + 0.4f, static_cast<float>(vitals_.food));
+        addStat("custom/eat_cake_slice");
         const int bites = std::atoi(std::string(registry_->get(clicked, "bites")).c_str());
         setBlock(x, y, z, bites < 6 ? registry_->with(clicked, "bites", std::to_string(bites + 1)) : Block::Air);
         return true;
