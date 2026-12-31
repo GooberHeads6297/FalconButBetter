@@ -197,6 +197,12 @@ private:
     };
 public:
     std::vector<Aabb> solidBoxes;  // entities the player cannot walk into and can stand on (boats)
+    // A tick as a passenger: nothing is walked, so the view's bob dies away.
+    void restBob() {
+        walkDistO_ = walkDist_;
+        bobO_ = bob_;
+        bob_ -= bob_ * 0.4f;
+    }
 private:
     struct Collider {
         VoxelShape shape;

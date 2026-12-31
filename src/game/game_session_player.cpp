@@ -94,7 +94,7 @@ void GameSession::tickPlayer(double seconds, bool steering) {
         if (remote_) remote_->releaseActions();  // (what the clicks and keys since the last tick sent: before this tick's movement)
         // ItemInHandRenderer.tick belongs to the game tick: its two heights are drawn between on that tick's partialTick_. A second accumulator of its own
         // (tickHud) fell out of step on a server, which ticks the player while the world loads, and the hand then jumped back and forth whenever it moved.
-        hand_.tick(inventory_.selectedItem(), inventory_.offhand(), player_.yaw, player_.pitch, handsBusy_);
+        hand_.tick(inventory_.selectedItem(), inventory_.offhand(), player_.yaw, player_.pitch);
         playerAgeTicks_ += 1.0;
         tickChestLids();
         for (int slot = 0; slot < inventory_.size(); ++slot) {
@@ -1244,8 +1244,13 @@ void GameSession::tickBody() {
     swimAmount_ = player_.isVisuallySwimming() ? std::min(1.0f, swimAmount_ + 0.09f) : std::max(0.0f, swimAmount_ - 0.09f);
     const double dx = player_.x - player_.xo, dz = player_.z - player_.zo;
     walkSpeedOld_ = walkSpeed_;
-    walkSpeed_ += (std::min(static_cast<float>(std::sqrt(dx * dx + dz * dz)) * 4.0f, 1.0f) - walkSpeed_) * 0.4f;
-    walkPosition_ += walkSpeed_;
+    if (riding() || ridingLocalBoat() || ridingLocalMinecart() || ridingMobId_ >= 0) {  // LivingEntity.calculateEntityAnimation: a passenger's limbs stop
+        walkSpeed_ = walkSpeedOld_ = walkPosition_ = 0.0f;
+        player_.restBob();
+    } else {
+        walkSpeed_ += (std::min(static_cast<float>(std::sqrt(dx * dx + dz * dz)) * 4.0f, 1.0f) - walkSpeed_) * 0.4f;
+        walkPosition_ += walkSpeed_;
+    }
     const auto wrap = [](float degrees) {
         float d = std::fmod(degrees, 360.0f);
         if (d >= 180.0f) d -= 360.0f;
