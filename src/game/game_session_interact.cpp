@@ -224,6 +224,7 @@ bool GameSession::useItemOnBlock(ItemStack& stack, const BlockHit& hit) {
         if (const auto full = registry_->find(potted)) {
             setBlock(x, y, z, *full);
             useUpOne(stack);
+            addStat("custom/pot_flower");
             return true;
         }
     }
