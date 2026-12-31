@@ -451,6 +451,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
         return true;
     }
     if (name == "grindstone") {  // GrindstoneBlock.useWithoutItem
+        addStat("custom/interact_with_grindstone");
         openGrindstone(x, y, z);
         return true;
     }
