@@ -456,6 +456,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
         return true;
     }
     if (name == "smithing_table") {  // SmithingTableBlock.useWithoutItem
+        addStat("custom/interact_with_smithing_table");
         if (!openSmithingTable(x, y, z)) addChatMessage("\xC2\xA7" "7The game's smithing recipes are missing: this table makes nothing.");
         return true;
     }
