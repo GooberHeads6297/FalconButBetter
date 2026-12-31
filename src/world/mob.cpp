@@ -67,7 +67,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"goat", MobKind::Neutral, 10.0f, 0.2f, 2.0f, 16.0f, kMobAngryWhenHurt, 1, {{}}},
         {"fox", MobKind::Passive, 10.0f, 0.3f, 0.0f, 16.0f, kMobNoFallDamage, 1, {{}}, 32.0f},
         {"ocelot", MobKind::Passive, 10.0f, 0.3f, 0.0f, 16.0f, kMobNoFallDamage, 1, {{}}},
-        {"cat", MobKind::Passive, 10.0f, 0.3f, 0.0f, 16.0f, kMobNoFallDamage, 1, {{}}},
+        {"cat", MobKind::Passive, 10.0f, 0.3f, 0.0f, 16.0f, kMobNoFallDamage, 1, {{{"string", 0, 2, 1.0f}}}},
         {"llama", MobKind::Neutral, 30.0f, 0.2f, 2.0f, 16.0f, kMobAngryWhenHurt, 1, {{{"leather", 0, 2, 1.0f}}}},
         {"polar_bear", MobKind::Neutral, 30.0f, 0.25f, 6.0f, 20.0f, kMobAngryWhenHurt, 1, {{{"cod", 0, 2, 1.0f}}}},
         {"panda", MobKind::Passive, 20.0f, 0.15f, 0.0f, 16.0f, 0, 1, {{{"bamboo", 0, 2, 1.0f}}}},
