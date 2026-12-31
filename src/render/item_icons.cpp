@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <random>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -112,6 +113,16 @@ void resolveNode(const json& node, const BlockModels* colors, ResolvedItemModel&
                     break;
                 }
             }
+        } else if (property == "context_dimension" && cases != node.end() && cases->is_array()) {
+            // ContextDimension.get: the case whose "when" is the dimension the player is in.
+            static const char* const kDimensions[3] = {"overworld", "the_nether", "the_end"};
+            const std::string dimension = kDimensions[std::clamp(properties.dimension, 0, 2)];
+            for (const json& c : *cases) {
+                if (c.contains("when") && c["when"].is_string() && stripNamespace(c["when"].get<std::string>()) == dimension && c.contains("model")) {
+                    chosen = &c["model"];
+                    break;
+                }
+            }
         } else if (property == "charge_type" && properties.charged && cases != node.end() && cases->is_array()) {
             // CrossbowItem.ChargeType (Charge.get): what a loaded crossbow holds picks the case. Falcon's crossbow loads arrows
             // (CrossbowItem.tryLoadProjectile into `charged`), so that is the case it takes; the empty crossbow falls through to
@@ -144,6 +155,10 @@ void resolveNode(const json& node, const BlockModels* colors, ResolvedItemModel&
         if (property == "compass" && properties.hasCompass) {
             // ItemProperties.COMPASS: how far round the needle points.
             value = static_cast<double>(properties.compassAngle) * scale;
+            known = true;
+        } else if (property == "time" && properties.hasClock) {
+            // Time.calculate (the needle, from ItemIcons::stackProperties), times the model's "scale" (64 frames for a clock).
+            value = static_cast<double>(properties.clockAngle) * scale;
             known = true;
         } else if (property == "use_duration") {
             // UseDuration.get: the ticks the use has run (a bow's draw: 0.05 a tick, so 13 ticks is 0.65 of the draw),
@@ -936,6 +951,12 @@ std::string ItemModelProperties::keySuffix() const {
         if (frame < 0) frame += 32;
         out += "c" + std::to_string(frame) + (lodestone ? "l" : "s");
     }
+    if (hasClock) {
+        // a clock's 64 frames, and the dimension (which picks its source and so its case)
+        int frame = static_cast<int>(std::floor(clockAngle * 64.0f + 0.5f)) % 64;
+        if (frame < 0) frame += 64;
+        out += "k" + std::to_string(frame) + (dimension == 0 ? "o" : "d");
+    }
     if (usingItem) out += "|u" + std::to_string(std::min<long long>(std::llround(useDuration), 40));  // the ticks of the use
     if (crossbowPull > 0.0f) out += "|p" + std::to_string(static_cast<long long>(std::llround(crossbowPull * 20.0f)));
     if (charged) out += "|C";
@@ -943,6 +964,52 @@ std::string ItemModelProperties::keySuffix() const {
     if (damaged) out += "|D";
     return out;
 }
+
+namespace {
+
+// The clock's needle (Time.calculate). Falcon keeps one wobbler: the game keeps one per clock model, and only one of the two sources is
+// read in any dimension. The wobbler moves once a tick (Wobbler.shouldUpdate: only for a tick it has not seen), and only where a clock is drawn.
+struct ClockWorld {
+    long long gameTick = 0;
+    float sunTurn = 0.0f;
+    int dimension = 0;
+};
+ClockWorld g_clockWorld;
+
+struct ClockWobbler {
+    long long lastUpdateTick = 0;
+    float rotation = 0.0f;
+    float deltaRotation = 0.0f;
+};
+ClockWobbler g_clockWobbler;
+
+// Mth.positiveModulo
+float positiveModulo(float x, float y) { return std::fmod(std::fmod(x, y) + y, y); }
+
+// RandomSource.nextFloat, which the random source of the other dimensions reads.
+float randomClockTurn() {
+    static std::mt19937 rng{std::random_device{}()};
+    return std::uniform_real_distribution<float>(0.0f, 1.0f)(rng);
+}
+
+// Time.calculate: the source's value (DAYTIME: the sun's turn, in the Overworld; RANDOM elsewhere), smoothed by the wobbler (standardWobbler,
+// factor 0.9): the needle turns the short way towards the value and carries on a little past it.
+float clockNeedle(int dimension, long long gameTick) {
+    const float value = dimension == 0 ? g_clockWorld.sunTurn : randomClockTurn();
+    ClockWobbler& w = g_clockWobbler;
+    if (w.lastUpdateTick != gameTick) {
+        w.lastUpdateTick = gameTick;
+        const float diff = positiveModulo(value - w.rotation + 0.5f, 1.0f) - 0.5f;
+        w.deltaRotation += diff * 0.1f;
+        w.deltaRotation *= 0.9f;
+        w.rotation = positiveModulo(w.rotation + w.deltaRotation, 1.0f);
+    }
+    return w.rotation;
+}
+
+}  // namespace
+
+void ItemIcons::setWorldContext(long long gameTick, float sunTurn, int dimension) { g_clockWorld = ClockWorld{gameTick, sunTurn, dimension}; }
 
 // What a stack is like by its own components: worn down, loaded, broken. The game answers these from the stack wherever it is
 // drawn (ItemStack.nextDamageWillBreak, isDamaged, the charged_projectiles), with or without an owner.
@@ -952,6 +1019,12 @@ ItemModelProperties ItemIcons::stackProperties(const ItemStack& stack) {
     properties.broken = stack.isDamageable() && stack.damage >= stack.maxDamage() - 1;
     properties.damaged = stack.isDamaged();
     properties.charged = stack.charged;
+    if (stack.type().name == "clock") {
+        // ItemProperties time: the needle of the clock in this dimension (ContextDimension picks the case, Time.calculate the turn).
+        properties.hasClock = true;
+        properties.dimension = g_clockWorld.dimension;
+        properties.clockAngle = clockNeedle(properties.dimension, g_clockWorld.gameTick);
+    }
     return properties;
 }
 

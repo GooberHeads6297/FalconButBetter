@@ -11,6 +11,7 @@
 #include "falcon/platform/memory.hpp"
 #include "falcon/util/text_util.hpp"
 #include "falcon/world/recipes.hpp"
+#include "falcon/render/item_icons.hpp"
 #include "falcon/world/water_fog.hpp"
 #include "falcon/world/projectile_rules.hpp"
 #include "falcon/worldgen/underground.hpp"
@@ -320,6 +321,13 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
     renderer_.setSky(skyNow);
     renderer_.setGameTime(skyTime);
     renderer_.setLevelGameTime(static_cast<double>(gameTime_));
+    {
+        // The clock's needle (ItemIcons): the sun's turn, from the sky the daylight detectors read (0 at noon), and the dimension.
+        const daycycle::Sky over = timeline_ ? timeline_->sky(static_cast<double>(dayTime_)) : daycycle::sky(static_cast<double>(dayTime_));
+        double angle = std::atan2(-static_cast<double>(over.sunDir[0]), static_cast<double>(over.sunDir[1]));
+        if (angle < 0.0) angle += 6.283185307179586;
+        ItemIcons::setWorldContext(gameTime_, static_cast<float>(angle / 6.283185307179586), dimension_);
+    }
     renderer_.setSkyElements(services_.options.skyEnabled, services_.options.sunEnabled, services_.options.moonEnabled, services_.options.starsEnabled);
     // (the Nether and the End have no sky to hang clouds in: the game draws them only under an open Overworld sky)
     renderer_.setClouds(dimension_ == 0 && services_.options.cloudStatus != CloudStatus::Off, services_.options.cloudStatus == CloudStatus::Fancy, services_.options.cloudRange);

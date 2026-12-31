@@ -73,6 +73,11 @@ struct ItemModelProperties {
     bool charged = false;
     bool broken = false;   // Broken.get: ItemStack.nextDamageWillBreak — an elytra one point of wear from tearing
     bool damaged = false;  // Damaged.get: ItemStack.isDamaged
+    // Time.calculate of a clock: the needle's turn (0..1) after the game's wobbler, and the dimension, which picks the overworld's
+    // daytime source over the random one the other dimensions take (ContextDimension).
+    bool hasClock = false;
+    float clockAngle = 0.0f;
+    int dimension = 0;  // 0 the Overworld, 1 the Nether, 2 the End
     // What these add to a picture's cache key: two states of one item are two pictures (a bow drawn and a bow at rest) only
     // when the numbers that pick the model differ.
     [[nodiscard]] std::string keySuffix() const;
@@ -169,6 +174,9 @@ public:
     [[nodiscard]] ItemModelProperties propertiesFor(const ItemStack& stack) const;
     // What the stack alone says, with no owner: worn down, loaded, broken.
     [[nodiscard]] static ItemModelProperties stackProperties(const ItemStack& stack);
+    // The world a frame is drawn in, for a clock: the game time in ticks, the sun's turn (0 at noon, 0..1) and the dimension. Set once
+    // a frame, before the pictures and the hand are made.
+    static void setWorldContext(long long gameTick, float sunTurn, int dimension);
     // The item and its own colour, without any state: the key a held model of it is built under (HandRenderer).
     [[nodiscard]] static std::string iconKey(const ItemStack& stack);
     [[nodiscard]] std::string kindOfModel(const std::string& itemModel);
