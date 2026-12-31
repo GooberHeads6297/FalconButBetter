@@ -541,6 +541,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
             return true;
         }
         case StorageKind::BrewingStand:  // BrewingStandBlock.useWithoutItem: no sound of its own, the window just opens
+            addStat("custom/interact_with_brewingstand");
             openLocalMenu(RemoteMenuKind::BrewingStand, 0, &containerStorage(pos, kind).items, false, text("container.brewing"), kind, &pos);
             return true;
         case StorageKind::ModContainer: {
