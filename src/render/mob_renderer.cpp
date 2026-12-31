@@ -121,7 +121,7 @@ constexpr MobSpec kMobs[] = {
     {"elder_guardian", "elder_guardian", "guardian/guardian_elder", 's', 1.0f, 1.9975f, 1.9975f},
     {"turtle", "turtle", "turtle/turtle", 's', 1.0f, 1.2f, 0.4f},
     {"parrot", "parrot", "parrot/parrot_red_blue", 's', 1.0f, 0.5f, 0.9f},
-    {"bee", "bee", "bee/bee", 's', 1.0f, 0.7f, 0.6f},
+    {"bee", "bee", "bee/bee", 's', 1.0f, 0.55f, 0.5f},
     {"strider", "strider", "strider/strider", 's', 1.0f, 0.9f, 1.7f},
     {"phantom", "phantom", "phantom/phantom", 's', 1.0f, 0.9f, 0.5f},
     {"warden", "warden", "warden/warden", 'b', 1.0f, 0.9f, 2.9f},
