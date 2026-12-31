@@ -496,6 +496,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
         case StorageKind::Chest: {
             if (blockedAbove(x, y, z)) return true;  // ChestBlock.isChestBlockedAt: a solid block on top keeps it shut
             BlockStorage& self = containerStorage(pos, kind);
+            addStat(name == "trapped_chest" ? "custom/trigger_trapped_chest" : "custom/open_chest");
             const std::string_view type = registry_->get(block, "type");
             const int facing = directionOf(registry_->get(block, "facing"));
             if ((type == "left" || type == "right") && facing >= 0) {
