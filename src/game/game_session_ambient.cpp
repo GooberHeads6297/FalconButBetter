@@ -18,7 +18,7 @@ constexpr double kHalfTurn = 3.14159265358979323846;
 
 enum Ambient : std::uint8_t {
     kUnknown, kNone, kTorch, kSoulTorch, kCopperTorch, kWallTorch, kSoulWallTorch, kCopperWallTorch, kRedstoneTorch, kRedstoneWallTorch, kFurnace, kBlastFurnace, kSmoker,
-    kCampfire, kSoulCampfire, kCandle, kCandleCake, kPortal, kEndPortal, kFire, kEndRod, kCryingObsidian, kMycelium, kLeaves, kCherryLeaves, kPaleLeaves, kAzaleaLeaves,
+    kCampfire, kSoulCampfire, kCandle, kCandleCake, kPortal, kEndPortal, kPotentSulfur, kFire, kEndRod, kCryingObsidian, kMycelium, kLeaves, kCherryLeaves, kPaleLeaves, kAzaleaLeaves,
     kBrewingStand, kEnchantingTable, kLava, kRedstoneWire, kWater, kSporeBlossom, kFireflyBush, kRedstoneOre, kRepeater, kBeehive, kWetSponge, kEnderChest, kBubbleUp, kRespawnAnchor, kLightningRod,
     kWitherRose, kLever, kSand, kDeadBush, kDryGrass, kCreakingHeart, kEyeblossom, kHangingMoss, kDriedGhast,
 };
@@ -41,6 +41,7 @@ Ambient ambientOf(const std::string& n) {
     if (n.ends_with("candle")) return kCandle;
     if (n == "nether_portal") return kPortal;
     if (n == "end_portal") return kEndPortal;
+    if (n == "potent_sulfur") return kPotentSulfur;
     if (n == "fire" || n == "soul_fire") return kFire;
     if (n == "end_rod") return kEndRod;
     if (n == "crying_obsidian") return kCryingObsidian;
@@ -248,6 +249,17 @@ void GameSession::animateBlock(std::uint8_t kind, Block block, int x, int y, int
         case kEndPortal:  // EndPortalBlock.animateTick: a smoke wisp rises from every point of its surface, no chance involved
             put("smoke", x + r(), y + 0.8, z + r());
             break;
+        case kPotentSulfur: {  // PotentSulfurBlock.animateTick: a dry one is quiet; one standing under a water source bubbles (always visible), and now and then hisses
+            if (registry_->get(block, "state") == "dry") break;
+            const bool sourceAbove = registry_->type(renderer_.level().block(x, y + 1, z)).name == "water" && registry_->get(renderer_.level().block(x, y + 1, z), "level") == "0";
+            if (!sourceAbove) break;
+            for (int i = 0; i < 2; ++i) particles_.spawnNamed("sulfur_bubbles", x + r(), y + 1 + r(), z + r(), 0.0, 0.0, 0.0, true);  // spawnBubbleParticlesAt, twice at the same point
+            if (randomInt(10) == 0) {
+                const std::array<double, 3> at = {static_cast<double>(x), static_cast<double>(y), static_cast<double>(z)};
+                playWorldSound("block.potent_sulfur.noxious_gas", SoundSource::Ambient, 1.0f, 1.0f, &at);
+            }
+            break;
+        }
         case kFire:
             if (randomInt(24) == 0) say("block.fire.ambient", 1.0f + randomFloat(), randomFloat() * 0.7f + 0.3f);
             for (int i = 0; i < 3; ++i) put("large_smoke", x + r(), y + r() * 0.5 + 0.5, z + r());  // (fire standing on a block)
