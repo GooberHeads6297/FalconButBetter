@@ -94,7 +94,7 @@ public:
         std::function<bool(bool tnt)> explosionDecay;                                             // the *_explosion_drop_decay game rules
         std::function<std::vector<ItemStack>(Block)> drops;                                       // what a block gives when it is destroyed
         std::function<PhysicsPlayer()> player;
-        std::function<void(float)> hurtPlayer;
+        std::function<void(float, const char*)> hurtPlayer;  // (the damage type's message id)
         // The same for an explosion, with where it went off (a shield may face it); hurtPlayer when this is not set.
         std::function<void(float amount, double fromX, double fromZ)> blastPlayer;
         std::function<void(int, int, int, int&, int&)> light;                                      // the sky and block light of a cell (crops and grass need some)

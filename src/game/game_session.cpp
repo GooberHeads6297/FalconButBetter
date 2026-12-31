@@ -377,7 +377,7 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                     p.flying = player_.flying || player_.fallFlying;  // SimpleExplosionDamageCalculator.getKnockbackMultiplier: a flying player is not thrown
                     return p;
                 };
-                host.hurtPlayer = [this](float amount) { hurt(amount, false, false, DamageKind::Explosion); };  // (falling stalactites and anvils)
+                host.hurtPlayer = [this](float amount, const char* cause) { hurt(amount, false, false, DamageKind::Generic, cause); };  // (falling stalactites and anvils)
                 host.blastPlayer = [this](float amount, double fromX, double fromZ) {
                     if (blockingWithShield() && projectiles::shieldCovers(fromX, fromZ, player_.x, player_.z, player_.yaw)) {
                         playWorldSound("item.shield.block", SoundSource::Players, 1.0f, 0.8f + 0.4f * randomFloat());

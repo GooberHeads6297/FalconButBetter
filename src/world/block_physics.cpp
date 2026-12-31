@@ -366,7 +366,7 @@ void BlockPhysics::landFalling(FallingBlock& e) {
         const int fell = static_cast<int>(std::ceil(e.fallDistance - 1.0));
         if (fell > 0 && registry_.get(e.block, "thickness") == "tip" && host_.player && host_.hurtPlayer) {
             const PhysicsPlayer player = host_.player();
-            if (player.hurtable && e.box().intersects(player.box)) host_.hurtPlayer(std::min(static_cast<float>(fell) * 6.0f, 40.0f));
+            if (player.hurtable && e.box().intersects(player.box)) host_.hurtPlayer(std::min(static_cast<float>(fell) * 6.0f, 40.0f), "fallingStalactite");
         }
         if (host_.sound) host_.sound("block.pointed_dripstone.land", 1.0f, 1.0f, e.x, e.y, e.z);
         const Item item = itemRegistry().itemOfBlock(index);
@@ -380,7 +380,7 @@ void BlockPhysics::landFalling(FallingBlock& e) {
             const float damage = std::min(std::floor(static_cast<float>(i) * 2.0f), 40.0f);  // Fallable: fallDamagePerDistance 2, max 40
             if (damage > 0.0f && host_.player) {
                 const PhysicsPlayer player = host_.player();
-                if (player.hurtable && e.box().intersects(player.box) && host_.hurtPlayer) host_.hurtPlayer(damage);
+                if (player.hurtable && e.box().intersects(player.box) && host_.hurtPlayer) host_.hurtPlayer(damage, "anvil");
             }
             if (damage > 0.0f && nextFloat() < 0.05f + static_cast<float>(i) * 0.05f) {  // AnvilBlock.damage: anvil, chipped, damaged, gone
                 const std::string& name = registry_.type(index).name;
@@ -842,7 +842,7 @@ int BlockPhysics::explode(double cx, double cy, double cz, float radius, bool fi
         if (p.hurtable && affect(px, p.box.minY, pz, p.eyeY, seenPercent(cx, cy, cz, p.box), dx, dy, dz, impact) && impact > 0.0f) {
             const auto damage = static_cast<float>(static_cast<int>((impact * impact + impact) / 2.0f * 7.0f * diameter + 1.0f));
             if (host_.blastPlayer) host_.blastPlayer(damage, cx, cz);
-            else if (host_.hurtPlayer) host_.hurtPlayer(damage);
+            else if (host_.hurtPlayer) host_.hurtPlayer(damage, "explosion");
             if (host_.pushPlayer) host_.pushPlayer(dx * impact, dy * impact, dz * impact);
         }
     }
