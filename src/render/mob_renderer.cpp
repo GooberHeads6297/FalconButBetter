@@ -36,6 +36,7 @@ struct MobSpec {
 
 constexpr MobSpec kMobs[] = {
     {"zombie", "zombie", "zombie/zombie", 'a', 1.0f, 0.6f, 1.95f},
+    {"giant", "giant", "zombie/zombie", 'a', 1.0f, 3.6f, 12.0f},
     {"husk", "husk", "zombie/husk", 'a', 1.0f, 0.6f, 1.95f},
     {"drowned", "drowned", "zombie/drowned", 'a', 1.0f, 0.6f, 1.95f},
     {"zombified_piglin", "zombified_piglin", "piglin/zombified_piglin", 'a', 1.0f, 0.6f, 1.95f},
