@@ -281,6 +281,7 @@ bool GameSession::useJukebox(ItemStack& stack, int x, int y, int z) {
     useUpOne(stack);
     setBlock(x, y, z, registry_->with(box, "has_record", "true"));
     playWorldSound(song, SoundSource::Records, 4.0f, 1.0f, &where);
+    addStat("custom/play_record");
     particles_.spawnNamed("note", x + 0.5, y + 1.2, z + 0.5, randomFloat(), 0.0, 0.0);
     return true;
 }
