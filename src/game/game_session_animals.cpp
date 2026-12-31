@@ -249,6 +249,7 @@ bool GameSession::interactAnimal(int mobId, bool offhand) {
         const bool healed = species == "wolf" && mob->tamed && mob->health < mob->healthValue();
         if (healed) mob->health = std::min(mob->healthValue(), mob->health + 2.0f);
         if (fed == Mobs::Fed::Nothing && !healed) return false;
+        if (fed != Mobs::Fed::Nothing) advancementEvent("player_interacted_with_entity", std::string(species), itemName);
         useOne();
         return true;
     }
