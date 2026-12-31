@@ -153,6 +153,7 @@ bool GameSession::washInCauldron(ItemStack& stack, const BlockHit& hit) {
         event = "item.dye.use";
     }
     if (event == nullptr) return false;
+    addStat(name.ends_with("_shulker_box") ? "custom/clean_shulker_box" : name.ends_with("_banner") ? "custom/clean_banner" : "custom/clean_armor");
     const cauldron::Contents before = cauldron::contentsOf(*registry_, at);
     const cauldron::Contents after = before.level > 1 ? cauldron::Contents{cauldron::Fill::Water, before.level - 1} : cauldron::Contents{};
     setBlock(hit.x, hit.y, hit.z, cauldron::stateOf(*registry_, after));
