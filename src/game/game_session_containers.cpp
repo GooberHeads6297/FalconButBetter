@@ -466,6 +466,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
         return true;
     }
     if (name == "cartography_table") {  // CartographyTableBlock.useWithoutItem: the map, what is put with it, and what it becomes
+        addStat("custom/interact_with_cartography_table");
         openCartographyTable(x, y, z);
         return true;
     }
