@@ -496,6 +496,7 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
         if (axe) disableShield();
         return;  // (the blow does not reach the player: no damage, no knockback)
     }
+    if (source != nullptr && std::string_view(cause) == "mob" && std::string_view(source->species->id) == "bee") cause = "sting";  // (DamageTypes.STING)
     if (source != nullptr) {
         attackerName_ = services_.language.get("entity.minecraft." + std::string(source->species->id));
         attackerTick_ = gameTime_;

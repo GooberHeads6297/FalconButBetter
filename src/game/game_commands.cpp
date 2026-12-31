@@ -2158,7 +2158,7 @@ void GameSession::composeDeathMessage() {
     deathMessage_.clear();
     if (remote_) return;
     const bool recent = !attackerName_.empty() && gameTime_ - attackerTick_ < 100;
-    const bool byMob = hurtCause_ == "mob" || hurtCause_ == "arrow" || hurtCause_ == "fireball" || hurtCause_ == "witherSkull" || hurtCause_ == "indirectMagic";
+    const bool byMob = hurtCause_ == "mob" || hurtCause_ == "arrow" || hurtCause_ == "fireball" || hurtCause_ == "witherSkull" || hurtCause_ == "sting" || hurtCause_ == "indirectMagic";
     std::string key = "death.attack." + hurtCause_;
     if (hurtCause_ == "fall" && lastHurt_ > 5.0f) key = "death.fell.accident.generic";
     if (byMob && !recent) key = "death.attack.generic";
