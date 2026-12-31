@@ -302,7 +302,7 @@ bool GameSession::throwThrowable(ItemStack& stack, bool offhand) {
         shot.vz = dir[2];
     }
     playWorldSound(name == "ender_eye" ? "entity.ender_eye.launch" : name == "ender_pearl" ? "entity.ender_pearl.throw" : name.ends_with("egg") ? "entity.egg.throw" : name == "experience_bottle" ? "entity.experience_bottle.throw" :
-                   name == "wind_charge" ? "item.wind_charge.throw" : "entity.snowball.throw",
+                   name == "wind_charge" ? "entity.wind_charge.throw" : "entity.snowball.throw",
                    name == "ender_eye" ? SoundSource::Neutral : SoundSource::Players, 0.5f, 0.4f / (randomFloat() * 0.4f + 0.8f) + 0.1f);
     if (name == "ender_eye") {
         int sx = 0, sz = 0;
