@@ -557,6 +557,18 @@ MobRenderer::Loaded& MobRenderer::load(const std::string& type, bool baby, int v
             gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, static_cast<gl::GLint>(gl::REPEAT));
         }
     }
+    if (type == "wither") {  // WitherArmorLayer (an EnergySwirlLayer): the swirl over a wither at half health, from its own model and picture
+        std::string armorError;
+        auto armor = loadEntityModel(dataDir_, "minecraft:wither#armor", armorError);
+        const auto image = readPicture("textures/entity/wither/wither_armor.png");
+        if (armor && image && !image->empty()) {
+            entry.charge = std::move(*armor);
+            entry.chargeTexture = std::make_unique<Texture2D>(*image, FilterMode::Nearest);
+            entry.chargeTexture->bind(0);  // (the swirl slides round: it has to repeat)
+            gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_S, static_cast<gl::GLint>(gl::REPEAT));
+            gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, static_cast<gl::GLint>(gl::REPEAT));
+        }
+    }
     if (type == "slime") {  // the see-through shell round the little one (SlimeOuterLayer)
         std::string outerError;
         if (auto outer = loadEntityModel(dataDir_, "minecraft:slime#outer", outerError)) entry.outer = std::move(*outer);
@@ -985,14 +997,18 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
         gl::Disable(gl::BLEND);
     }
-    if (pose.charged && loaded.charge && loaded.chargeTexture) {
-        // RenderTypes.energySwirl: added onto what is there, at half grey, unlit, the picture sliding 0.01 of itself a tick.
+    // CreeperPowerLayer when charged; WitherArmorLayer when the wither is at or under half health (WitherBoss.isPowered).
+    const bool swirled = type == "wither" ? pose.healthFraction <= 0.5f : pose.charged;
+    if (swirled && loaded.charge && loaded.chargeTexture) {
+        // RenderTypes.energySwirl: added onto what is there, at half grey, unlit, the picture sliding 0.01 of itself a tick
+        // (a wither's sideways by cos(age * 0.02) * 3 instead: EnergySwirlLayer.xOffset).
         EntityPart armor = *loaded.charge;
         copyPose(armor, model);
         std::vector<Vertex> list;
         collect(armor, Xf{}, entity, all, list);
         const float slide = static_cast<float>(std::fmod(pose.ageTicks * 0.01, 1.0));
-        for (Vertex& v : list) v.u += slide, v.v += slide;
+        const float slideU = type == "wither" ? static_cast<float>(std::fmod(std::cos(pose.ageTicks * 0.02) * 3.0, 1.0)) : slide;
+        for (Vertex& v : list) v.u += slideU, v.v += slide;
         if (!list.empty()) {
             bindShader();
             gl::Uniform3f(uLight_, 1.0f, 1.0f, 1.0f);
