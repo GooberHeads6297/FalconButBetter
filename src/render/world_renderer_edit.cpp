@@ -127,17 +127,16 @@ bool WorldRenderer::setBlock(int x, int y, int z, Block block) {
         }
         return true;
     }
-    for (const SectionKey& k : touched) meshNow(k);
-    // The light changes too (a torch, a roof, a hole in the ground): redo it for the chunk and the ones
-    // the edit can reach, but only if the edit changes what dims or gives off light at all.
+    // Light first, then the mesh: a newly opened hole is otherwise drawn with the old solid block's light (0) until a worker finishes.
     if (lightChanges) {
         for (int dz = -1; dz <= 1; ++dz) {
             for (int dx = -1; dx <= 1; ++dx) {
                 const ChunkPos c{cx + dx, cz + dz};
-                if (lightReaches(c, x, z)) requestLight(c, true);
+                if (lightReaches(c, x, z)) relightNow(c);
             }
         }
     }
+    for (const SectionKey& k : touched) meshNow(k);
     return true;
 }
 
@@ -149,6 +148,8 @@ void WorldRenderer::endBatch() {
     for (const SectionKey& k : touched) level_.compactSection({k.x, k.z}, k.y);
     // A few sections are made at once, so that an edit shows in the frame it was made in. A great many (a crater, a fill, a chain of TNT) are made by the
     // worker threads, the nearest to the player first: the frame no longer waits for dozens of meshes, and the old ones are drawn for a frame or two.
+    for (const ChunkPos& c : batchLight_) relightNow(c);
+    batchLight_.clear();
     constexpr std::size_t kMeshNowMax = 4;
     if (touched.size() <= kMeshNowMax) {
         for (const SectionKey& k : touched) meshNow(k);
@@ -159,8 +160,6 @@ void WorldRenderer::endBatch() {
         });
         for (const SectionKey& k : touched) meshLater(k);
     }
-    for (const ChunkPos& c : batchLight_) requestLight(c, true);
-    batchLight_.clear();
 }
 
 TerrainGenerator::Spawn WorldRenderer::findSpawn() const {

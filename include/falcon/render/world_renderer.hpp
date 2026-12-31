@@ -465,6 +465,7 @@ private:
         std::shared_ptr<const ChunkLight> light;
     };
     void requestLight(ChunkPos pos, bool force);
+    void relightNow(ChunkPos pos);  // edit path: light this chunk on this thread, then remesh what changed
     void applyLight(LightResult&& result);
     void applyServerLight(ChunkPos pos, const ChunkLightPatch& patch);
     void requestSectionMesh(const SectionKey& key, float priority, bool keep = false);  // keep: built even out of range
