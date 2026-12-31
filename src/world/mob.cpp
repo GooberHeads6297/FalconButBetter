@@ -73,7 +73,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"hoglin", MobKind::Hostile, 40.0f, 0.3f, 6.0f, 35.0f, kMobFireImmune, 5, {{{"porkchop", 1, 3, 1.0f}, {"leather", 0, 2, 1.0f}}}},
         {"rabbit", MobKind::Passive, 3.0f, 0.3f, 0.0f, 16.0f, kMobNoFallDamage, 1, {{{"rabbit", 0, 1, 1.0f}, {"rabbit_hide", 0, 1, 1.0f}}}},
         {"bat", MobKind::Passive, 6.0f, 0.1f, 0.0f, 16.0f, kMobFlies | kMobNoFallDamage, 0, {{}}},
-        {"silverfish", MobKind::Hostile, 8.0f, 0.3f, 1.0f, 16.0f, 0, 5, {{}}},
+        {"silverfish", MobKind::Hostile, 8.0f, 0.25f, 1.0f, 16.0f, 0, 5, {{}}},
         {"endermite", MobKind::Hostile, 8.0f, 0.3f, 2.0f, 16.0f, 0, 3, {{}}},
         {"slime", MobKind::Hostile, 16.0f, 0.2f, 0.0f, 16.0f, kMobCube, 1, {{{"slime_ball", 0, 2, 1.0f}}}},
         {"magma_cube", MobKind::Hostile, 16.0f, 0.2f, 0.0f, 16.0f, kMobCube | kMobFireImmune | kMobNoFallDamage, 1, {{{"magma_cream", -2, 1, 1.0f}}}},
