@@ -1750,7 +1750,7 @@ void CommandRunner::advancementCommand() {
     if (find("criterion") != nullptr) {  // only <advancement> <criterion>: that one requirement, and the advancement when it was the last
         const std::string path = stripNamespace(arg("advancement")), criterion = arg("criterion");
         const int index = tree->indexOf(path);
-        if (index < 0) return fail(tr("commands.advancement.advancementNotFound", {"minecraft:" + path}));
+        if (index < 0) return fail(tr("advancement.advancementNotFound", {"minecraft:" + path}));
         const AdvancementDef& def = tree->all()[static_cast<std::size_t>(index)];
         const std::string shownAs = "[" + tr(def.titleKey()) + "]";
         if (def.criteria.count(criterion) == 0) return fail(tr("commands.advancement.criterionNotFound", {shownAs, criterion}));
