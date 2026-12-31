@@ -1266,6 +1266,8 @@ void GameSession::interact(double dt, bool active) {
                 note = (note + 1) % 25;
                 setBlock(target_->x, target_->y, target_->z, registry_->with(clicked, "note", std::to_string(note)));
                 playNoteBlock(target_->x, target_->y, target_->z);
+                addStat("custom/tune_noteblock");
+                addStat("custom/play_noteblock");
                 swingArm(useOffHand);
                 return;
             }
