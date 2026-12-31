@@ -51,6 +51,59 @@ void collectItemsOf(const std::filesystem::path& dataDir, const nlohmann::json& 
     }
 }
 
+// The names a condition allows: an id, a list of them, or a #tag of the given folder.
+void collectNames(const std::filesystem::path& base, const char* folder, const nlohmann::json& value, std::set<std::string>& out, int depth = 0) {
+    if (value.is_array()) {
+        for (const auto& v : value) collectNames(base, folder, v, out, depth);
+        return;
+    }
+    if (value.is_object()) {
+        if (value.contains("id")) collectNames(base, folder, value["id"], out, depth);
+        return;
+    }
+    if (!value.is_string()) return;
+    const std::string entry = value.get<std::string>();
+    if (entry.empty() || entry[0] != '#') {
+        out.insert(withoutNamespace(entry));
+        return;
+    }
+    if (depth > 4) return;
+    const auto json = readJson(base / "minecraft" / "tags" / folder / (withoutNamespace(entry.substr(1)) + ".json"));
+    if (json && json->contains("values")) collectNames(base, folder, (*json)["values"], out, depth + 1);
+}
+
+// An entity condition Falcon can check: nothing but the type.
+bool entityTypeOnly(const std::filesystem::path& base, const nlohmann::json& condition, std::set<std::string>& out) {
+    if (condition.is_array()) {
+        for (const auto& c : condition) {
+            if (!entityTypeOnly(base, c, out)) return false;
+        }
+        return true;
+    }
+    if (!condition.is_object()) return false;
+    const nlohmann::json& predicate = condition.contains("predicate") ? condition["predicate"] : condition;
+    for (const auto& [key, value] : predicate.items()) {
+        if (key != "minecraft:entity_type" && key != "type") return false;
+        collectNames(base, "entity_type", value, out);
+    }
+    return !out.empty();
+}
+
+// What an event must be about, from a criterion's conditions.
+void readEventConditions(const std::filesystem::path& base, const nlohmann::json& conditions, AdvancementDef::Criterion& c) {
+    for (const auto& [key, value] : conditions.items()) {
+        if (key == "entity" || key == "child") {
+            if (!entityTypeOnly(base, value, c.entities)) c.unchecked = true;
+        } else if (key == "item" && value.is_object() && value.size() == 1 && value.contains("items")) {
+            collectNames(base, "item", value["items"], c.items);
+        } else if (key == "blocks") {
+            collectNames(base, "block", value, c.blocks);
+        } else {
+            c.unchecked = true;
+        }
+    }
+}
+
 bool met(const AdvancementDef::Criterion& c, const AdvancementContext& context) {
     if (c.trigger == "minecraft:tick") return true;
     if (c.trigger == "minecraft:changed_dimension") return !c.dimension.empty() && c.dimension == context.dimension;
@@ -140,6 +193,7 @@ std::shared_ptr<const AdvancementTree> AdvancementTree::load(const std::filesyst
                             }
                         }
                         if (conditions.contains("to") && conditions["to"].is_string()) c.dimension = withoutNamespace(conditions["to"].get<std::string>());
+                        if (c.trigger != "minecraft:inventory_changed" && c.trigger != "minecraft:changed_dimension") readEventConditions(base, conditions, c);
                     }
                     d.criteria[name] = std::move(c);
                 }
@@ -203,16 +257,37 @@ void AdvancementTree::evaluate(std::set<std::string>& progress, const Advancemen
             const std::string key = d.id + "#" + name;
             if (progress.count(key) == 0 && met(criterion, context)) progress.insert(key);
         }
-        bool done = !d.requirements.empty();
-        for (const auto& group : d.requirements) {
-            bool any = false;
-            for (const std::string& name : group) any = any || progress.count(d.id + "#" + name) != 0;
-            done = done && any;
+        complete(progress, d, onDone);
+    }
+}
+
+void AdvancementTree::complete(std::set<std::string>& progress, const AdvancementDef& d, const std::function<void(const AdvancementDef&)>& onDone) const {
+    bool done = !d.requirements.empty();
+    for (const auto& group : d.requirements) {
+        bool any = false;
+        for (const std::string& name : group) any = any || progress.count(d.id + "#" + name) != 0;
+        done = done && any;
+    }
+    if (done) {
+        progress.insert(d.id);
+        if (onDone) onDone(d);
+    }
+}
+
+void AdvancementTree::happened(std::set<std::string>& progress, const std::string& trigger, const std::string& entity, const std::string& item, const std::string& block,
+                               const std::function<void(const AdvancementDef&)>& onDone) const {
+    const std::string full = "minecraft:" + trigger;
+    for (const AdvancementDef& d : defs_) {
+        if (progress.count(d.id) != 0) continue;
+        bool changed = false;
+        for (const auto& [name, c] : d.criteria) {
+            if (c.trigger != full || c.unchecked) continue;
+            if (!c.entities.empty() && c.entities.count(entity) == 0) continue;
+            if (!c.items.empty() && c.items.count(item) == 0) continue;
+            if (!c.blocks.empty() && c.blocks.count(block) == 0) continue;
+            changed = progress.insert(d.id + "#" + name).second || changed;
         }
-        if (done) {
-            progress.insert(d.id);
-            if (onDone) onDone(d);
-        }
+        if (changed) complete(progress, d, onDone);
     }
 }
 
