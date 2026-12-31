@@ -96,6 +96,7 @@ constexpr MobSpec kMobs[] = {
     {"bat", "bat", "bat/bat", 's', 1.0f, 0.5f, 0.9f},
     {"blaze", "blaze", "blaze/blaze", 's', 1.0f, 0.6f, 1.8f},
     {"ghast", "ghast", "ghast/ghast", 's', 1.0f, 4.0f, 4.0f},
+    {"happy_ghast", "happy_ghast", "ghast/happy_ghast", 's', 1.0f, 4.0f, 4.0f},
     {"cod", "cod", "fish/cod", 's', 1.0f, 0.5f, 0.3f},
     {"salmon", "salmon", "fish/salmon", 's', 1.0f, 0.7f, 0.4f},
     {"pufferfish", "pufferfish_small", "fish/pufferfish", 's', 1.0f, 0.35f, 0.35f},
