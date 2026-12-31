@@ -426,6 +426,7 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
     const std::string& name = registry_->type(block).name;
     const auto text = [this](const std::string& key) { return services_.language.get(key); };
     if (name == "crafting_table") {
+        addStat("custom/interact_with_crafting_table");
         openLocalMenu(RemoteMenuKind::Crafting, 0, nullptr, true, text("container.crafting"), StorageKind::None, nullptr);
         return true;
     }
