@@ -1963,7 +1963,7 @@ int Client::run() {
             overlayUntilMillis = millis + 5000.0;
             falcon::log::line("%s\n", pattern.c_str());
         }
-        window.setCursor(graphics.requestedCursor());
+        window.setCursor(gameOptions.allowCursorChanges ? graphics.requestedCursor() : CursorType::Default);  // (Window.setAllowCursorChanges)
 
         if (!memFirstFrame) {
             // Loading is over: return everything it used up and no longer needs.
