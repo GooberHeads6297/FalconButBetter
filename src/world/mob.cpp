@@ -889,6 +889,7 @@ void Mobs::die(Mob& m) {
             // killed_by_player in the tables: a blaze's rod, a spider's eye and the undead's rare iron only come of the player's own kill.
             if (!byPlayer && (drop.playerOnly || name == "blaze_rod" || name == "spider_eye" || drop.chance < 0.2f)) continue;
             if (random() >= drop.chance) continue;
+            if (name == "cod" && std::string_view(m.species->id) == "polar_bear" && randomInt(4) == 0) name = "salmon";  // (one pool, weighted 3 to 1)
             // Sheep's loot goes by its colour, and a shorn one has none to leave.
             std::string wool;
             if (name == "white_wool") {
