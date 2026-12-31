@@ -92,6 +92,7 @@ bool GameSession::interactAnimal(int mobId, bool offhand) {
         }
         const std::array<double, 3> at = {mob->x, mob->y + 0.3, mob->z};
         playWorldSound("entity.armadillo.brush", SoundSource::Neutral, 1.0f, 1.0f, &at);
+        advancementEvent("player_interacted_with_entity", "armadillo", "brush");
         if (!creative()) damageHeldTool(16);
         return true;
     }
