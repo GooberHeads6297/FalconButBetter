@@ -805,6 +805,7 @@ bool Mobs::hurt(int id, float amount, double fromX, double fromZ, float knockbac
     const bool hostile = m->species->kind != MobKind::Passive;
     const std::string base = std::string("entity.") + m->species->id + ".";
     if (host_.sound && !m->dead()) host_.sound(base + "hurt", m->x, m->y + 0.5, m->z, 1.0f, 1.0f + (random() - random()) * 0.2f, hostile);
+    m->ambientTimer = -ambientSoundInterval(m->species->id);  // (LivingEntity.playHurtSound: resetAmbientSoundTime, so the ambient sound waits again after a hurt)
     if (dragon) {
         // EnderDragon.hurt / handleKillingBlow: a sitting dragon that has taken more than a quarter of its health in a perch gets up; a killing blow while sitting ends
         // it there, while one in the air leaves it at one health in the DYING phase, to fly down to the podium and die there.
