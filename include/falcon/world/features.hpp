@@ -102,6 +102,10 @@ public:
     [[nodiscard]] Block snowLayer() const;  // snow[layers=1], what freeze_top_layer lays
     void decorate(Chunk& chunk, int chunkX, int chunkZ, const worldgen::ChunkExtras& extras, std::vector<StepReport>* report = nullptr) const;
 
+    // /place feature: the one configured feature (worldgen/feature/<id>.json) at a position, into the nine chunks about
+    // chunkX, chunkZ. False when there is no such feature or it found no room.
+    [[nodiscard]] bool placeAt(const Nine& nine, int chunkX, int chunkZ, const std::string& id, int x, int y, int z, std::uint64_t seed, std::vector<Write>& writes) const;
+
     // Decorates only the placed features whose configured feature is of `configuredType` ("minecraft:ore"), with the
     // game's steps, seeds and order: the ores of a chunk on their own, which is what the terrain tests check (a dimension
     // decorates with the whole table through decorate()).

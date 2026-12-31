@@ -741,7 +741,7 @@ bool Structures::fortressAt(int chunkX, int chunkZ) const {
     return false;
 }
 
-void Structures::fortressChunk(Chunk& chunk, int chunkX, int chunkZ, bool lod) const {
+void Structures::fortressChunk(Chunk& chunk, int chunkX, int chunkZ, bool lod, const Forced* forced) const {
     const Group* group = nullptr;
     const Kind* fortress = nullptr;
     for (const Group& entry : groups_) {
@@ -770,19 +770,23 @@ void Structures::fortressChunk(Chunk& chunk, int chunkX, int chunkZ, bool lod) c
     const Box area = canvas.area();
     const int spacing = group->placement.spacing;
     const auto cellOf = [spacing](int c) { return c >= 0 ? c / spacing : -((-c + spacing - 1) / spacing); };
-    for (int cellX = cellOf(chunkX - kReach); cellX <= cellOf(chunkX + kReach); ++cellX) {
-        for (int cellZ = cellOf(chunkZ - kReach); cellZ <= cellOf(chunkZ + kReach); ++cellZ) {
-            const auto [sx, sz] = worldgen::potentialStructureChunk(group->placement, seed_, cellX, cellZ);
+    const int firstX = forced != nullptr ? 0 : cellOf(chunkX - kReach), lastX = forced != nullptr ? 0 : cellOf(chunkX + kReach);
+    const int firstZ = forced != nullptr ? 0 : cellOf(chunkZ - kReach), lastZ = forced != nullptr ? 0 : cellOf(chunkZ + kReach);
+    for (int cellX = firstX; cellX <= lastX; ++cellX) {
+        for (int cellZ = firstZ; cellZ <= lastZ; ++cellZ) {
+            std::array<int, 2> place = worldgen::potentialStructureChunk(group->placement, seed_, cellX, cellZ);
+            if (forced != nullptr) place = {forced->chunkX, forced->chunkZ};
+            const int sx = place[0], sz = place[1];
             if (std::abs(sx - chunkX) > kReach || std::abs(sz - chunkZ) > kReach) continue;
-            if (!worldgen::structureRolls(group->placement, seed_, sx, sz)) continue;
+            if (forced == nullptr && !worldgen::structureRolls(group->placement, seed_, sx, sz)) continue;
             // The set's weighted draw, as ChunkGenerator.createStructures makes it: a structure that does not fit is dropped
             // and the draw made again among the rest.
             std::vector<const Kind*> left;
             for (const Kind& kind : group->kinds) left.push_back(&kind);
             worldgen::JavaRandom pick;
             pick.setLargeFeatureSeed(seed_, sx, sz);
-            bool here = false;
-            while (!left.empty()) {
+            bool here = forced != nullptr;
+            while (!here && !left.empty()) {
                 int total = 0;
                 for (const Kind* kind : left) total += std::max(1, kind->weight);
                 int roll = pick.nextInt(total);

@@ -183,7 +183,7 @@ private:
 
 }  // namespace
 
-void Structures::mineshaftChunk(Chunk& chunk, int chunkX, int chunkZ) const {
+void Structures::mineshaftChunk(Chunk& chunk, int chunkX, int chunkZ, const Forced* forced) const {
     if (std::getenv("FALCON_NO_MINESHAFT") != nullptr) return;  // (a test switch: what the comparison looked like before the port)
     const Group* group = nullptr;
     for (const Group& entry : groups_) {
@@ -240,7 +240,12 @@ void Structures::mineshaftChunk(Chunk& chunk, int chunkX, int chunkZ) const {
         const auto id = generator_.quartBiomeAt((chunkXIn * 16 + 8) >> 2, y >> 2, (chunkZIn * 16) >> 2);
         return id < kind.allowed.size() && kind.allowed[id];
     };
-    for (int sx = chunkX - kReach; sx <= chunkX + kReach; ++sx) {
+    if (forced != nullptr) {
+        const Kind* kind = forced->name == "mineshaft_mesa" ? mesa : normal;
+        if (kind == nullptr || std::abs(forced->chunkX - chunkX) > kReach || std::abs(forced->chunkZ - chunkZ) > kReach) return;
+        starts.push_back({forced->chunkX, forced->chunkZ, kind, layoutOf(*kind, forced->chunkX, forced->chunkZ)});
+    }
+    for (int sx = chunkX - kReach; forced == nullptr && sx <= chunkX + kReach; ++sx) {
         for (int sz = chunkZ - kReach; sz <= chunkZ + kReach; ++sz) {
             if (!worldgen::structureRolls(group->placement, seed_, sx, sz)) continue;
             // The set's own dice: WorldgenRandom over a legacy source, seeded with the level seed and this chunk.

@@ -93,6 +93,7 @@ void CommandRunner::run() {
     if (command == "setblock") return setblock();
     if (command == "fill") return fillBlocks();
     if (command == "fillbiome") return fillBiomeCommand();
+    if (command == "place") return placeCommand();
     if (command == "gamerule") return gamerule();
     if (command == "experience") return experience();
     if (command == "difficulty") return difficulty();

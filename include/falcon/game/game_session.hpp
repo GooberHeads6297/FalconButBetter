@@ -1445,6 +1445,7 @@ private:
     std::map<std::tuple<int, int, int>, std::map<int, std::string>> biomeEdits_;
     std::map<std::pair<int, int>, std::weak_ptr<const BiomeGrid>> biomeApplied_;
     void applyBiomeEdits();
+    bool writePlaced(int x, int y, int z, Block block);
     Player player_;
 
     Inventory inventory_;

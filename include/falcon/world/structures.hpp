@@ -70,6 +70,9 @@ public:
     // The same for a blank LOD chunk: only the buildings that show above ground, none of the underground ones (mineshafts,
     // trial chambers, ancient cities) whose whole shape would cost a lot and never be seen from the surface.
     void decorateLod(Chunk& chunk, int chunkX, int chunkZ) const;
+    // /place structure: one chunk's part of the named structure as it would be had it started in chunk (startX, startZ),
+    // whatever the grid, the biomes and the ground say.
+    void placeStructure(std::string_view name, Chunk& chunk, int chunkX, int chunkZ, int startX, int startZ) const;
 
     // The beardifier of one chunk (Beardifier.forStructuresInChunk): the pieces and junctions of the structures this client
     // builds that reach into it, with the structure's terrain_adaptation. The generator asks for this before it fills a
@@ -107,6 +110,10 @@ private:
     enum class Anchor { Surface, SeaFloor, Underground, Beach, Nether, EndIsland, Jigsaw, NetherFossil, Portal };
 
     struct Kind;
+    struct Forced {
+        std::string_view name;
+        int chunkX, chunkZ;
+    };
 
     // What a building writes through: blocks by the offset from the middle of its footprint, and the ground of a column.
     struct Placer {
@@ -120,6 +127,7 @@ private:
         // The building's own dice, seeded from the seed and the place, so every chunk that draws a part of the same building
         // draws the same building (a chunk only keeps the edits that fall inside it).
         std::uint64_t rng = 1;
+        bool anyBiome = false;  // /place structure: it stands wherever it was asked for
 
         [[nodiscard]] int groundAt(int lx, int lz) const { return self.generator_.surfaceHeightAt(ox + lx, oz + lz); }
         // Whether a part of the building that covers this local box reaches into the chunk being drawn. A big building (a
@@ -257,7 +265,7 @@ private:
     // The nether fortress (structure_fortress.cpp, a port of NetherFortressPieces): whether the start in this chunk has the biome
     // it needs, and the blocks of every fortress that reaches into a chunk.
     [[nodiscard]] bool fortressAt(int chunkX, int chunkZ) const;
-    void fortressChunk(Chunk& chunk, int chunkX, int chunkZ, bool lod) const;
+    void fortressChunk(Chunk& chunk, int chunkX, int chunkZ, bool lod, const Forced* forced = nullptr) const;
     // The end city: the game's own templates (structure/end_city/*.nbt) stacked into a tower, the bridges out of it, and the ship at
     // the end of one of them. The pieces are the game's; the assembly is this client's reading of EndCityPieces.
     void endCity(Placer& at) const;
@@ -275,11 +283,11 @@ private:
     [[nodiscard]] int weightOf(const std::string& set, const std::string& structure) const;
     void readSetOrder(Group& group) const;
     // The blocks of the strongholds whose middle falls in this chunk.
-    void decorateImpl(Chunk& chunk, int chunkX, int chunkZ, bool lod) const;
-    void decorateStrongholds(Chunk& chunk, int chunkX, int chunkZ) const;
+    void decorateImpl(Chunk& chunk, int chunkX, int chunkZ, bool lod, const Forced* forced = nullptr) const;
+    void decorateStrongholds(Chunk& chunk, int chunkX, int chunkZ, const Forced* forced = nullptr) const;
     // The mineshafts: the pieces of every start whose box reaches this chunk, placed the way StructureStart.placeInChunk does
     // (the game's own piece layout, its own decoration random, its own cave_air fills). See structure_mineshaft.cpp.
-    void mineshaftChunk(Chunk& chunk, int chunkX, int chunkZ) const;
+    void mineshaftChunk(Chunk& chunk, int chunkX, int chunkZ, const Forced* forced = nullptr) const;
     // Structure.step() and each structure's place among the structures of that step (worldgen/structure/*.json's `step`),
     // which is what WorldgenRandom.setFeatureSeed takes when the game places a structure's pieces in a chunk.
     void readSteps();

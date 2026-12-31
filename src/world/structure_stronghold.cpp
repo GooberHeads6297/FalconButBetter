@@ -106,8 +106,8 @@ private:
 
 }  // namespace
 
-void Structures::decorateStrongholds(Chunk& chunk, int chunkX, int chunkZ) const {
-    if (strongholdPlaces_.empty()) return;
+void Structures::decorateStrongholds(Chunk& chunk, int chunkX, int chunkZ, const Forced* forced) const {
+    if (strongholdPlaces_.empty() && forced == nullptr) return;
     if (std::getenv("FALCON_NO_STRONGHOLD") != nullptr) return;  // (a test switch)
     const StrongholdBox area = chunkArea(chunkX, chunkZ);
     const StrongholdBlocks blocks = worldgen::strongholdBlocks(registry_);
@@ -124,7 +124,10 @@ void Structures::decorateStrongholds(Chunk& chunk, int chunkX, int chunkZ) const
     // The biome search moves a ring place up to seven chunks (112 blocks), so a place further than kReach + 7 from this
     // chunk cannot put a stronghold here and is not searched yet.
     static constexpr int kRingSearchChunks = 7;
-    for (StrongholdPlace& place : strongholdPlaces_) {
+    std::vector<StrongholdPlace> asked;
+    if (forced != nullptr) asked.push_back({{}, true, {forced->chunkX, forced->chunkZ}});
+    if (forced != nullptr) asked.front().candidate.chunk = asked.front().chunk;
+    for (StrongholdPlace& place : forced != nullptr ? asked : strongholdPlaces_) {
         if (std::abs(place.candidate.chunk[0] - chunkX) > kReach + kRingSearchChunks || std::abs(place.candidate.chunk[1] - chunkZ) > kReach + kRingSearchChunks) continue;
         int startX = 0, startZ = 0;
         {

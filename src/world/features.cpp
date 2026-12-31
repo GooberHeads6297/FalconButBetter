@@ -2082,6 +2082,22 @@ void Features::decorateOnce(const Nine& nine, int chunkX, int chunkZ, std::vecto
     runFeaturePass(impl, world, PassTarget{chunkX, chunkZ, &biomes, true, false, chunkX * 16, chunkZ * 16}, nullptr, report);
 }
 
+bool Features::placeAt(const Nine& nine, int chunkX, int chunkZ, const std::string& id, int x, int y, int z, std::uint64_t seed, std::vector<Write>& writes) const {
+    const Impl& impl = *impl_;
+    const auto found = std::find_if(impl.configured.begin(), impl.configured.end(), [&id](const features::ConfiguredFeature& c) { return c.id == id; });
+    if (found == impl.configured.end()) return false;
+    features::FeatureWorld world(nine, chunkX, chunkZ, *impl.generator, *impl.registry, *impl.tags, &writes);
+    features::DecorationRandom random(static_cast<std::int64_t>(seed));
+    features::Context context{world, random, *impl.generator, *impl.registry, *impl.support, *impl.tags, impl};
+    context.bounds = impl.bounds;
+    try {
+        return features::placeConfigured(context, *found, x, y, z);
+    } catch (const nlohmann::json::exception& e) {
+        falcon::log::line("feature %s cannot be placed: %s\n", id.c_str(), e.what());
+        return false;
+    }
+}
+
 namespace {
 
 // A geode placed at a fixed height well over the sea: an island in the sky.

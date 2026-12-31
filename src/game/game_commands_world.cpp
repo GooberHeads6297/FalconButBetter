@@ -1,10 +1,16 @@
-// The commands that change the world itself: /fillbiome.
+// The commands that change the world itself: /fillbiome and /place.
 
 #include "command_runner.hpp"
+
+#include "falcon/world/decoration.hpp"
+#include "falcon/world/features.hpp"
+#include "falcon/world/structures.hpp"
+#include "falcon/worldgen/structure_place.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <random>
 
 namespace falcon {
 
@@ -60,6 +66,15 @@ void CommandRunner::fillBiomeCommand() {
                                                 std::to_string(y1 * 4), std::to_string(z1 * 4)}));
 }
 
+// A block of something /place built: written as the game writes it, with no neighbour updates, and what stood there spills.
+bool GameSession::writePlaced(int x, int y, int z, Block block) {
+    const Block old = renderer_.level().block(x, y, z);
+    if (old == block || !renderer_.setBlock(x, y, z, block)) return false;
+    storageBlockReplaced(old, block, x, y, z);
+    if (isBlockNamed(block, "spawner")) spawnerScanned_.erase({chunkOf(x), chunkOf(z)});  // (to be found again)
+    return true;
+}
+
 // The biomes /fillbiome set, laid over each chunk they belong to whenever it is loaded (the generator makes it from the seed again).
 void GameSession::applyBiomeEdits() {
     if (biomeEdits_.empty()) return;
@@ -86,6 +101,145 @@ void GameSession::applyBiomeEdits() {
         changed = true;
     }
     if (changed) renderer_.reloadChunks();  // (grass, leaf and water colours are baked into the meshes)
+}
+
+
+// PlaceCommand: /place feature | jigsaw | structure | template.
+void CommandRunner::placeCommand() {
+    const std::string positionArgument = find("position") != nullptr ? "position" : "pos";
+    Pos at{origin.x, origin.y, origin.z, true};
+    if (find(positionArgument) != nullptr) at = position(arg(positionArgument), true);
+    if (!at.ok) return;
+    const int x = static_cast<int>(std::floor(at.x)), y = static_cast<int>(std::floor(at.y)), z = static_cast<int>(std::floor(at.z));
+    const int chunkX = chunkOf(x), chunkZ = chunkOf(z);
+    Level& level = s.renderer_.level();
+    if (level.chunk({chunkX, chunkZ}) == nullptr) return fail(tr("argument.pos.unloaded"));
+    const std::vector<std::string> coordinates{std::to_string(x), std::to_string(y), std::to_string(z)};
+    const auto said = [&](const std::string& key, const std::string& id) {
+        std::vector<std::string> values;
+        if (!id.empty()) values.push_back(id);
+        values.insert(values.end(), coordinates.begin(), coordinates.end());
+        result = 1;
+        say(tr(key, values));
+    };
+    const auto lootFrom = [&](int bx, int by, int bz, const std::string& table, std::int64_t seed, bool hasSeed) {
+        Chunk holder;
+        holder.pendingLoot.push_back({bx, by, bz, table, seed, hasSeed});
+        s.adoptChunkLoot(holder);
+    };
+
+    if (has("feature")) {
+        const std::string id = "minecraft:" + stripNamespace(arg("feature"));
+        const Features* features = s.dimension_ == 0 ? (s.dims_[0].decorator ? s.dims_[0].decorator->features() : nullptr) : s.dims_[static_cast<std::size_t>(s.dimension_)].features.get();
+        if (features == nullptr) return fail(tr("commands.place.feature.failed"));
+        Features::Nine nine;
+        for (int dz = -1; dz <= 1; ++dz) {
+            for (int dx = -1; dx <= 1; ++dx) nine.chunks[Features::Nine::index(dx, dz)] = level.chunk({chunkX + dx, chunkZ + dz});
+        }
+        std::vector<Features::Write> writes;
+        std::random_device device;
+        if (!features->placeAt(nine, chunkX, chunkZ, id, x, y, z, device(), writes)) return fail(tr("commands.place.feature.failed"));
+        s.renderer_.beginBatch();
+        for (const Features::Write& write : writes) (void)s.writePlaced(write.x, write.y, write.z, write.block);
+        s.renderer_.endBatch();
+        return said("commands.place.feature.success", id);
+    }
+
+    if (has("structure")) {
+        const std::string id = "minecraft:" + stripNamespace(arg("structure"));
+        const std::string name = stripNamespace(id);
+        const Structures* structures = s.dims_[static_cast<std::size_t>(s.dimension_)].structures;
+        if (structures == nullptr || std::find(structures->kinds().begin(), structures->kinds().end(), name) == structures->kinds().end()) {
+            return fail(tr("commands.place.structure.failed"));
+        }
+        // The structure starts in the chunk of the position, and each loaded chunk it may reach gets its part: built on a copy, and what differs written.
+        constexpr int kReach = 9;
+        int changed = 0;
+        s.renderer_.beginBatch();
+        for (int cx = chunkX - kReach; cx <= chunkX + kReach; ++cx) {
+            for (int cz = chunkZ - kReach; cz <= chunkZ + kReach; ++cz) {
+                const Chunk* live = level.chunk({cx, cz});
+                if (live == nullptr) continue;
+                Chunk built = *live;
+                built.pendingLoot.clear();
+                structures->placeStructure(name, built, cx, cz, chunkX, chunkZ);
+                for (int section = 0; section < kSectionCount; ++section) {
+                    const SectionPtr after = built.sections[static_cast<std::size_t>(section)];
+                    if (after == level.chunk({cx, cz})->sections[static_cast<std::size_t>(section)]) continue;
+                    for (int i = 0; i < kSectionVolume; ++i) {
+                        const int bx = cx * 16 + (i & 15), bz = cz * 16 + ((i >> 4) & 15), by = kMinY + section * 16 + (i >> 8);
+                        if (s.writePlaced(bx, by, bz, after ? after->atIndex(i) : Block::Air)) ++changed;
+                    }
+                }
+                s.adoptChunkLoot(built);
+            }
+        }
+        s.renderer_.endBatch();
+        if (changed == 0) return fail(tr("commands.place.structure.failed"));
+        return said("commands.place.structure.success", id);
+    }
+
+    if (has("jigsaw")) {
+        worldgen::JigsawSpec spec;
+        spec.startPool = "minecraft:" + stripNamespace(arg("pool"));
+        spec.startJigsawName = arg("target");
+        spec.size = std::clamp(std::atoi(arg("max_depth").c_str()), 1, 20);
+        spec.maxDistanceFromCenter = 128;
+        spec.startHeight = {worldgen::JigsawSpec::StartHeight::Kind::Constant, y, y};
+        spec.startAt = std::array<int, 2>{x, z};
+        spec.worldBlock = [&level](int bx, int by, int bz) { return level.block(bx, by, bz); };
+        const auto placed = worldgen::assembleJigsawAt(spec, s.dataRoot_.string(), *s.registry_, nullptr, s.info_.seed, chunkX, chunkZ);
+        if (!placed || placed->blocks.empty()) return fail(tr("commands.place.jigsaw.failed"));
+        s.renderer_.beginBatch();
+        for (const worldgen::PlacedStructureBlock& block : placed->blocks) (void)s.writePlaced(block.x, block.y, block.z, block.state);
+        s.renderer_.endBatch();
+        for (const worldgen::PlacedStructureBlock& block : placed->blocks) {
+            if (block.loot == 0 || block.loot > placed->loot.size()) continue;
+            const worldgen::PlacedLoot& loot = placed->loot[block.loot - 1];
+            lootFrom(block.x, block.y, block.z, loot.lootTable, loot.lootSeed, loot.hasLootSeed);
+        }
+        return said("commands.place.jigsaw.success", "");
+    }
+
+    const std::string id = "minecraft:" + stripNamespace(arg("template"));
+    const auto templ = worldgen::templateLibrary(s.dataRoot_.string()).get(id);
+    if (!templ) return fail(tr("commands.place.template.invalid", {id}));
+    int rotation = 0, mirror = 0;
+    const std::string turned = arg("rotation"), flipped = arg("mirror");
+    if (turned == "clockwise_90") rotation = 1;
+    else if (turned == "180") rotation = 2;
+    else if (turned == "counterclockwise_90") rotation = 3;
+    if (flipped == "front_back") mirror = 1;
+    else if (flipped == "left_right") mirror = 1, rotation += 2;  // (a flip of z is a flip of x turned half way round)
+    worldgen::TemplateProcessors processors;
+    const std::string integrity = arg("integrity");
+    const float kept = integrity.empty() ? 1.0f : static_cast<float>(std::atof(integrity.c_str()));
+    std::random_device device;
+    const std::string seedText = arg("seed");
+    worldgen::JavaRandom dice(seedText.empty() || std::atoll(seedText.c_str()) == 0 ? static_cast<std::int64_t>(device()) : std::atoll(seedText.c_str()));
+    worldgen::PlacementTarget target;
+    if (kept < 1.0f) {
+        worldgen::TemplateProcessors::Step rot;
+        rot.kind = worldgen::TemplateProcessors::Step::Kind::BlockRot;
+        rot.integrity = kept;
+        processors.steps.push_back(rot);
+        target.nextFloat = [&dice] { return dice.nextFloat(); };
+    }
+    int changed = 0;
+    std::vector<PendingLoot> loot;
+    target.set = [&](int bx, int by, int bz, Block block) {
+        if (s.writePlaced(bx, by, bz, block)) ++changed;
+    };
+    target.setBlockEntity = [&](int bx, int by, int bz, const NbtTag& tag) {
+        const std::string table = tag.getString("LootTable");
+        if (!table.empty()) loot.push_back({bx, by, bz, stripNamespace(table), 0, false});
+    };
+    s.renderer_.beginBatch();
+    (void)worldgen::placeTemplate(*templ, processors, *s.registry_, nullptr, x, y, z, rotation & 3, target, mirror);
+    s.renderer_.endBatch();
+    for (const PendingLoot& entry : loot) lootFrom(entry.x, entry.y, entry.z, entry.table, entry.seed, entry.hasSeed);
+    if (changed == 0) return fail(tr("commands.place.template.failed"));
+    said("commands.place.template.success", id);
 }
 
 }  // namespace falcon

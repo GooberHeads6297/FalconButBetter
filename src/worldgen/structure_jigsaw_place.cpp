@@ -542,7 +542,7 @@ JigsawPlacement Assembler::run(int minY, int maxY) {
     if (start == nullptr || start->empty || !start->hasParts()) return out;
     // The start piece's corner: the start position itself, or (with a named connector) the corner that puts that connector
     // on the start position (getRandomNamedJigsaw).
-    const int posX = chunkX_ * 16, posZ = chunkZ_ * 16;
+    const int posX = spec_.startAt ? (*spec_.startAt)[0] : chunkX_ * 16, posZ = spec_.startAt ? (*spec_.startAt)[1] : chunkZ_ * 16;
     int cornerX = posX, cornerY = startY, cornerZ = posZ;
     if (!spec_.startJigsawName.empty()) {
         const std::string wanted = withoutNamespace(spec_.startJigsawName);
@@ -786,6 +786,7 @@ std::deque<std::pair<LayoutKey, std::size_t>>& layoutOrder() {  // (oldest first
 
 std::shared_ptr<const JigsawPlacement> assembleJigsawAt(const JigsawSpec& spec, const std::string& dataRoot, const BlockRegistry& registry, const BlockTags* tags,
                                                        std::int64_t seed, int chunkX, int chunkZ) {
+    if (spec.startAt) return std::make_shared<const JigsawPlacement>(Assembler(spec, dataRoot, registry, tags, seed, chunkX, chunkZ).run(falcon::kMinY, falcon::kMaxY - 1));  // (asked for by hand: not kept)
     const LayoutKey key{dataRoot, spec.startPool, seed, chunkX, chunkZ};
     std::shared_ptr<LayoutSlot> slot;
     {

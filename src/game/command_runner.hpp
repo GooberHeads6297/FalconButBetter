@@ -498,6 +498,7 @@ struct CommandRunner {
     void setblock();
     void fillBlocks();
     void fillBiomeCommand();
+    void placeCommand();
     void gamerule();
     void timeCommand();
     void experience();

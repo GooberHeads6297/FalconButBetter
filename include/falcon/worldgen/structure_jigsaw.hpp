@@ -42,6 +42,7 @@ struct JigsawSpec {
     std::string projectStartToHeightmap;  // "WORLD_SURFACE_WG" or empty
     // ---- the fields of the game's own placement (assembleJigsawAt) ----
     std::string startJigsawName;       // "minecraft:city_anchor": the start piece is put by this connector, not by its corner
+    std::optional<std::array<int, 2>> startAt;  // /place jigsaw: the start position's x and z, instead of the chunk's corner
     // start_height: the y the start piece is moved to (its box bottom is one below it, the elements' ground level delta).
     struct StartHeight {
         enum class Kind : std::uint8_t { None, Constant, Uniform };

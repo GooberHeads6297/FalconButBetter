@@ -600,7 +600,7 @@ bool Structures::dataJigsaw(Placer& at, const std::string& name) const {
     // middle of the start piece, at the start height - deep down for these, not the ground above it.
     {
         const auto id = generator_.biomeAt(layout->stubX, layout->stubY, layout->stubZ);
-        if (id >= found->allowed.size() || !found->allowed[id]) return false;
+        if (!at.anyBiome && (id >= found->allowed.size() || !found->allowed[id])) return false;
     }
     for (const worldgen::PlacedStructureBlock& block : layout->blocks) {
         at.put(block.x - at.ox, block.y, block.z - at.oz, block.state);
@@ -747,7 +747,12 @@ bool Structures::nearestStructure(std::string_view name, int blockX, int blockZ,
     return true;
 }
 
-void Structures::decorateImpl(Chunk& chunk, int chunkX, int chunkZ, bool lod) const {
+void Structures::placeStructure(std::string_view name, Chunk& chunk, int chunkX, int chunkZ, int startX, int startZ) const {
+    const Forced forced{name, startX, startZ};
+    decorateImpl(chunk, chunkX, chunkZ, false, &forced);
+}
+
+void Structures::decorateImpl(Chunk& chunk, int chunkX, int chunkZ, bool lod, const Forced* forced) const {
     // FALCON_STRUCTURE_LEGACY_GRID puts the buildings back where this client used to put them (a hash of the cell, not
     // the game's dice), so the comparison tool can measure what the game's own placement is worth on the same binary.
     static const bool legacyGrid = std::getenv("FALCON_STRUCTURE_LEGACY_GRID") != nullptr;
@@ -757,9 +762,20 @@ void Structures::decorateImpl(Chunk& chunk, int chunkX, int chunkZ, bool lod) co
         // The grid of this set, cell by cell around the chunk. Each cell's one place is the game's own
         // (RandomSpreadStructurePlacement.getPotentialStructureChunk), so the buildings stand where the game's do.
         const int spacing = group.placement.spacing;
-        for (int cellX = floorDiv(chunkX - margin, spacing); cellX <= floorDiv(chunkX + margin, spacing); ++cellX) {
-            for (int cellZ = floorDiv(chunkZ - margin, spacing); cellZ <= floorDiv(chunkZ + margin, spacing); ++cellZ) {
+        const Kind* asked = nullptr;
+        if (forced != nullptr) {
+            for (const Kind& kind : group.kinds) {
+                if (kind.name == forced->name) asked = &kind;
+            }
+            // (the underground ones and the fortress are drawn below)
+            if (asked == nullptr || asked->anchor == Anchor::Underground || asked->anchor == Anchor::Nether) continue;
+        }
+        const int firstX = forced != nullptr ? 0 : floorDiv(chunkX - margin, spacing), lastX = forced != nullptr ? 0 : floorDiv(chunkX + margin, spacing);
+        const int firstZ = forced != nullptr ? 0 : floorDiv(chunkZ - margin, spacing), lastZ = forced != nullptr ? 0 : floorDiv(chunkZ + margin, spacing);
+        for (int cellX = firstX; cellX <= lastX; ++cellX) {
+            for (int cellZ = firstZ; cellZ <= lastZ; ++cellZ) {
                 std::array<int, 2> place = worldgen::potentialStructureChunk(group.placement, seed_, cellX, cellZ);
+                if (forced != nullptr) place = {forced->chunkX, forced->chunkZ};
                 std::uint64_t legacyHash = 0;
                 if (legacyGrid) {
                     const int range = std::max(1, group.placement.spacing - group.placement.separation);
@@ -772,7 +788,7 @@ void Structures::decorateImpl(Chunk& chunk, int chunkX, int chunkZ, bool lod) co
                 const int sx = place[0], sz = place[1];
                 if (std::abs(sx - chunkX) > margin || std::abs(sz - chunkZ) > margin) continue;
                 // Whether this place holds anything at all: the game rolls the set's frequency there.
-                if (legacyGrid ? (group.frequency < 1.0f &&
+                if (forced != nullptr ? false : legacyGrid ? (group.frequency < 1.0f &&
                                   static_cast<float>((mix64(legacyHash) >> 40) & 0xFFFFFFu) / static_cast<float>(0x1000000) >= group.frequency)
                                : !worldgen::structureRolls(group.placement, seed_, sx, sz))
                     continue;
@@ -807,19 +823,25 @@ void Structures::decorateImpl(Chunk& chunk, int chunkX, int chunkZ, bool lod) co
                         oy = 0;
                     } else {
                         oy = generator_.surfaceHeightAt(ox, oz);
-                        if (kind.anchor == Anchor::Surface && (oy < kSeaLevel - 2 || oy >= 200)) return false;
-                        if (kind.anchor == Anchor::SeaFloor && (oy > kSeaLevel - 2 || oy <= kMinY + 8)) return false;
-                        if (kind.anchor == Anchor::Beach && (oy < kSeaLevel - 4 || oy > kSeaLevel + 4)) return false;
+                        if (forced != nullptr) {
+                        } else if (kind.anchor == Anchor::Surface && (oy < kSeaLevel - 2 || oy >= 200)) {
+                            return false;
+                        } else if (kind.anchor == Anchor::SeaFloor && (oy > kSeaLevel - 2 || oy <= kMinY + 8)) {
+                            return false;
+                        } else if (kind.anchor == Anchor::Beach && (oy < kSeaLevel - 4 || oy > kSeaLevel + 4)) {
+                            return false;
+                        }
                     }
                     // The biome the game asks about is the one at the middle of the place (onTopOfChunkCenter), not every
                     // corner of the footprint: a village may straddle a border, and one that the game built must be built.
                     // (a jigsaw structure, a fossil and a portal ask it at their own generation point, inside their generators)
-                    if (kind.anchor != Anchor::Jigsaw && kind.anchor != Anchor::NetherFossil && kind.anchor != Anchor::Portal) {
+                    if (forced == nullptr && kind.anchor != Anchor::Jigsaw && kind.anchor != Anchor::NetherFossil && kind.anchor != Anchor::Portal) {
                         const auto id = generator_.biomeAt(ox, generator_.surfaceHeightAt(ox, oz), oz);
                         if (id >= kind.allowed.size() || !kind.allowed[id]) return false;
                     }
                     Placer at{*this, chunk, chunkX, chunkZ, ox, oy, oz, {}, {}, mix64(static_cast<std::uint64_t>(seed_) ^ (static_cast<std::uint64_t>(static_cast<std::uint32_t>(ox)) << 32) ^
                                                                                     static_cast<std::uint64_t>(static_cast<std::uint32_t>(oz)))};
+                    at.anyBiome = forced != nullptr;
                     kind.build(*this, kind, at);
                     if (at.edits.empty()) return false;  // (a building that found the site unfitting writes nothing)
                     at.apply();
@@ -827,6 +849,12 @@ void Structures::decorateImpl(Chunk& chunk, int chunkX, int chunkZ, bool lod) co
                     if (std::getenv("FALCON_STRUCTURE_LOG") != nullptr) falcon::log::line("[structure] %s at %d %d %d\n", kind.name.c_str(), ox, oy, oz);
                     return true;
                 };
+                if (asked != nullptr) {
+                    Kind anywhere = *asked;  // (the generators that ask for the biome themselves are told it is right)
+                    anywhere.allowed.assign(anywhere.allowed.size(), true);
+                    (void)tryKind(anywhere);
+                    continue;
+                }
                 if (group.kinds.size() == 1) {
                     (void)tryKind(group.kinds.front());
                     continue;
@@ -852,10 +880,10 @@ void Structures::decorateImpl(Chunk& chunk, int chunkX, int chunkZ, bool lod) co
             }
         }
     }
-    if (dimension_ == 1) fortressChunk(chunk, chunkX, chunkZ, lod);
+    if (dimension_ == 1 && (forced == nullptr || forced->name == "fortress")) fortressChunk(chunk, chunkX, chunkZ, lod, forced);
     if (!lod) {
-        decorateStrongholds(chunk, chunkX, chunkZ);
-        mineshaftChunk(chunk, chunkX, chunkZ);
+        if (forced == nullptr || forced->name == "stronghold") decorateStrongholds(chunk, chunkX, chunkZ, forced);
+        if (forced == nullptr || forced->name.starts_with("mineshaft")) mineshaftChunk(chunk, chunkX, chunkZ, forced);
     }
 }
 
