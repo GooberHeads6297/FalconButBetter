@@ -1152,7 +1152,7 @@ bool GameSession::setBlock(int x, int y, int z, Block block) {
     if (dimension_ == 1 && isBlockNamed(block, "wet_sponge")) {
         if (const auto dry = registry_->find("sponge")) {
             const std::array<double, 3> at = {x + 0.5, y + 0.5, z + 0.5};
-            playWorldSound("block.fire.extinguish", SoundSource::Blocks, 1.0f, (1.0f + randomFloat() * 0.2f) * 0.7f, &at);
+            playWorldSound("block.wet_sponge.dries", SoundSource::Blocks, 1.0f, (1.0f + randomFloat() * 0.2f) * 0.7f, &at);
             return setBlock(x, y, z, *dry);
         }
     }
