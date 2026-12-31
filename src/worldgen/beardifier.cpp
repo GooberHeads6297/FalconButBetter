@@ -95,6 +95,15 @@ Beardifier::Beardifier(std::vector<BeardPiece> pieces, std::vector<BeardJunction
     };
     for (const BeardPiece& piece : pieces_) include(piece.x0, piece.y0, piece.z0, piece.x1, piece.y1, piece.z1);
     for (const BeardJunction& junction : junctions_) include(junction.x, junction.y, junction.z, junction.x, junction.y, junction.z);
+    // Beardifier.forStructuresInChunk: affectedBox is that union inflated by 24, so the ground is shaped beyond the pieces themselves.
+    if (!first) {
+        x0_ -= 24;
+        y0_ -= 24;
+        z0_ -= 24;
+        x1_ += 24;
+        y1_ += 24;
+        z1_ += 24;
+    }
 }
 
 float Beardifier::sample(int x, int y, int z) const {
@@ -121,8 +130,8 @@ float Beardifier::sampleUnchecked(int x, int y, int z) const {
         }();
         switch (piece.adjustment) {
             case TerrainAdjustment::None: break;
-            case TerrainAdjustment::Bury:
-            case TerrainAdjustment::BeardThin: value += buryContribution(static_cast<float>(dx), static_cast<float>(adjust) / 2.0f, static_cast<float>(dz)); break;
+            case TerrainAdjustment::Bury: value += buryContribution(static_cast<float>(dx), static_cast<float>(adjust) / 2.0f, static_cast<float>(dz)); break;
+            case TerrainAdjustment::BeardThin:
             case TerrainAdjustment::BeardBox: value += beardContribution(dx, adjust, dz, dy) * 0.8f; break;
             case TerrainAdjustment::Encapsulate:
                 value += buryContribution(static_cast<float>(dx) / 2.0f, static_cast<float>(adjust) / 2.0f, static_cast<float>(dz) / 2.0f) * 0.8f;

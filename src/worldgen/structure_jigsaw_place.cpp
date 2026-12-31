@@ -168,6 +168,9 @@ public:
 private:
     const Pool& pool(const std::string& name);
     const Element* drawTemplate(const Pool& from);  // getRandomTemplate
+    int maxSize(const Pool& of) const;              // StructureTemplatePool.getMaxSize: its tallest element
+    // JigsawPlacement's expansion hack (villages): how far a low piece's box is stretched up, for what its own connectors might hold inside it.
+    int expansionFor(const Element& child, int rotation, const std::vector<Jig>& jigs);
     std::vector<int> shuffledTemplates(const Pool& from);
 
     // StructureTemplate.getJigsaws(pos, rotation) + Util.shuffle + the selection-priority sort.
@@ -330,6 +333,30 @@ const Element* Assembler::drawTemplate(const Pool& from) {
     if (from.flat.empty()) return &kEmpty;
     const int roll = random_.nextInt(static_cast<std::int32_t>(from.flat.size()));
     return &from.elements[static_cast<std::size_t>(from.flat[static_cast<std::size_t>(roll)])];
+}
+
+int Assembler::maxSize(const Pool& of) const {
+    int tallest = 0;
+    for (const int index : of.flat) {
+        const Element& element = of.elements[static_cast<std::size_t>(index)];
+        if (element.empty) continue;
+        const Box box = elementBox(element, 0, 0, 0, 0);
+        if (box.valid()) tallest = std::max(tallest, box.y1 - box.y0 + 1);
+    }
+    return tallest;
+}
+
+int Assembler::expansionFor(const Element& child, int rotation, const std::vector<Jig>& jigs) {
+    const Box box = elementBox(child, 0, 0, 0, rotation);
+    if (!spec_.expansionHack || box.y1 - box.y0 + 1 > 16) return 0;
+    int expansion = 0;
+    for (const Jig& jig : jigs) {
+        const int x = jig.x + kStep[jig.front][0], y = jig.y + kStep[jig.front][1], z = jig.z + kStep[jig.front][2];
+        if (x < box.x0 || x > box.x1 || y < box.y0 || y > box.y1 || z < box.z0 || z > box.z1 || jig.pool.empty()) continue;
+        const Pool& from = pool(aliasLookup(jig.pool));
+        expansion = std::max({expansion, maxSize(from), maxSize(pool(from.fallback))});
+    }
+    return expansion;
 }
 
 std::vector<int> Assembler::shuffledTemplates(const Pool& from) {
@@ -589,7 +616,8 @@ JigsawPlacement Assembler::run(int minY, int maxY) {
         worldgen::PlacementTarget target;
         // (the world is not read: protected_blocks keeps a block that is already there, and the pieces are written into a
         // fresh chunk; a piece placed over another piece's block is not a case vanilla's protected blocks covers)
-        target.existing = [](int, int, int) { return Block::Air; };
+        // (RuleProcessor runs before GravityProcessor, so its location_predicate is asked at the height the piece was made at)
+        target.existing = [this](int x, int y, int z) { return spec_.worldBlock ? spec_.worldBlock(x, y, z) : Block::Air; };
         // GravityProcessor(WORLD_SURFACE_WG, -1), which a terrain_matching element carries: each block keeps its height in the template but
         // over the ground of its own column, so a street climbs a hill instead of cutting through it.
         const bool drape = !piece.element->rigid && spec_.firstFreeHeight;
@@ -681,6 +709,9 @@ void Assembler::tryPlacingChildren(std::size_t pieceIndex, const std::shared_ptr
                     const int shift = joinYY - childBox.y0;
                     Box moved = childBox;
                     moved.move(shift);
+                    if (const int expansion = expansionFor(*child, rotation, childJigs); expansion > 0) {
+                        moved.y1 = std::max(moved.y1, moved.y0 + std::max(expansion + 1, moved.y1 - moved.y0));
+                    }
                     if (!fitsFree(*free, moved)) continue;
                     free->taken.push_back(moved);
                     Piece piece;
@@ -696,8 +727,13 @@ void Assembler::tryPlacingChildren(std::size_t pieceIndex, const std::shared_ptr
                     if (depth + 1 <= maxDepth) placing_[priority].push_back(PieceState{childIndex, free, depth + 1});
                     // The junctions, for the beardifier: the parent's at its front position, the child's at the connector,
                     // both with the height difference the join makes.
-                    out_->junctions.push_back(PlacedJunction{joinX, parentMinY + parentGroundDelta, joinZ, dy});
-                    out_->junctions.push_back(PlacedJunction{parentJig.x, parentJig.y - childJig.y + piece.groundDelta, parentJig.z, -dy});
+                    // (JigsawPlacement: the height the two meet at is the parent's connector when the parent stands rigid, the child's when only
+                    //  the child does, and otherwise the ground half way up the step between them)
+                    const int meet = parent.element->rigid ? parentMinY + jigY
+                                     : child->rigid        ? moved.y0 + childJig.y
+                                                           : (spec_.firstFreeHeight ? spec_.firstFreeHeight(parentJig.x, parentJig.z) : parentMinY + jigY) + dy / 2;
+                    out_->junctions.push_back(PlacedJunction{joinX, meet - jigY + parentGroundDelta, joinZ, dy});
+                    out_->junctions.push_back(PlacedJunction{parentJig.x, meet - childJig.y + piece.groundDelta, parentJig.z, -dy});
                     placed = true;
                     break;
                 }

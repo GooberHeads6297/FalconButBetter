@@ -239,7 +239,11 @@ Structures::Structures(std::filesystem::path dataRoot, const worldgen::Overworld
             kind.jigsaw = *spec;
             // `project_start_to_heightmap` (the outpost, a village): the start piece is lifted onto the terrain's first free
             // height over the middle of its footprint, which is this generator's own heightmap.
-            kind.jigsaw.firstFreeHeight = [this](int x, int z) { return worldSurfaceAt(x, z); };
+            kind.jigsaw.firstFreeHeight = [this](int x, int z) { return topOccupiedAt(x, z); };  // (WORLD_SURFACE_WG: water is ground too)
+            kind.jigsaw.worldBlock = [this, stone = registry.find("stone").value_or(Block::Air), water = registry.find("water").value_or(Block::Air)](int x, int y, int z) {
+                const int ground = oceanFloorAt(x, z);
+                return y < ground ? stone : y < topOccupiedAt(x, z) ? water : Block::Air;
+            };
             kind.hasJigsaw = true;
         }
         kind.build = buildFor(name);

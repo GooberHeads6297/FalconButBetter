@@ -68,6 +68,8 @@ struct JigsawSpec {
     // `project_start_to_heightmap`: the start piece is lifted onto this heightmap (ChunkGenerator.getFirstFreeHeight), which
     // needs the terrain. Empty when the structure is placed at its plain start height. Set by the caller that has a generator.
     std::function<int(int, int)> firstFreeHeight;
+    // What the ground holds where a piece goes, before it is placed: a village's streets turn to planks where that is water.
+    std::function<Block(int, int, int)> worldBlock;
 };
 
 // A container whose template named a loot table (LootTable in its block entity NBT): the table's path under
