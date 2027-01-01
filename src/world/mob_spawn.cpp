@@ -345,7 +345,39 @@ const std::vector<SpawnChoice>* Mobs::spawnList(const MobTick& in, SpawnCategory
     return in.spawns->list(biome, category);
 }
 
+// PhantomSpawner.tick: once every 1200 to 2400 ticks, with the sky dark enough (in the overworld), a player above sea level who can see the sky and
+// has not slept for three days (a roll against the time since rest, the statistic TIME_SINCE_REST) gets one to difficulty + 1 phantoms 20 to 34
+// blocks over their head. Not ported: the regional difficulty (the chunk's inhabited time), so the plain difficulty stands in for it.
+void Mobs::phantomSpawning(const MobTick& in) {
+    if (!in.spawnPhantoms || !in.spawnMonsters || in.difficulty == 0 || in.level == nullptr) return;
+    if (--phantomNextTick_ > 0) return;
+    phantomNextTick_ += (60 + randomInt(60)) * 20;
+    const bool skyLight = in.dimension == 0;  // (the Nether and the End have no sky light: no sky test)
+    if (skyLight && std::lround(in.darkSteps) < 5) return;  // (ServerLevel.getSkyDarken below 5: the day is too bright)
+    if (!in.playerAlive || in.playerSpectating) return;
+    const int px = fl(in.player[0]), py = fl(in.player[1]), pz = fl(in.player[2]);  // the block the player stands in
+    if (skyLight) {
+        if (py < 63) return;  // (the sea level, which is 63 here)
+        int sky = 0, block = 0;
+        if (host_.light) host_.light(px, py, pz, sky, block);
+        if (sky < 15) return;  // (ServerLevel.canSeeSky, taken as full sky light)
+    }
+    // DifficultyInstance.isHarderThan(nextFloat * 3)
+    if (!(static_cast<float>(in.difficulty) > random() * 3.0f)) return;
+    // ServerStatsCounter TIME_SINCE_REST: a roll of nextInt(ticks) must reach 72000, so the longer the player has gone without sleep, the likelier.
+    const int sinceRest = std::clamp(in.playerTimeSinceRest, 1, 2147483647);
+    if (randomInt(sinceRest) < 72000) return;
+    // The spot: 20 to 34 blocks up, and up to ten blocks out to either side (the game draws the height, then east, then south).
+    const int gy = py + 20 + randomInt(15);
+    const int gx = px + randomInt(21) - 10;
+    const int gz = pz + randomInt(21) - 10;
+    if (!airAround(*in.level, gx, gy, gz, 0, 1)) return;  // (NaturalSpawner.isValidEmptySpawnBlock: air the phantom can fill)
+    const int count = 1 + randomInt(in.difficulty + 1);  // (1 + nextInt(difficulty id + 1))
+    for (int i = 0; i < count; ++i) spawn("phantom", gx, gy, gz);
+}
+
 void Mobs::naturalSpawning(const MobTick& in) {
+    phantomSpawning(in);
     if (!in.spawnMobs) return;
     const Level& level = *in.level;
     const int spawnable = spawnableChunks(in);
