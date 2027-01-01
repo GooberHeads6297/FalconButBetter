@@ -191,6 +191,7 @@ struct Mob {
     }
     const MobSpecies* species = nullptr;
     float width = 0.6f, height = 1.8f;
+    bool screaming = false;  // a goat that screams (Goat.isScreamingGoat): it plays the screaming sounds
     float eyeHeight = 0.0f;  // the game's eye height for the species (EntityType.eyeHeight, scaled for a baby); 0: 0.85 of the box's height
     double x = 0.0, y = 0.0, z = 0.0;  // the middle of the feet
     double vx = 0.0, vy = 0.0, vz = 0.0;
