@@ -1055,7 +1055,7 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
                 if (pose.baby) at = mul(at, scaling({0.75, 0.75, 0.75}));
                 at = mul(at, rotY(static_cast<double>(pose.headYaw * kDegrees)));
                 at = mul(at, rotX(static_cast<double>(pose.headPitch * kDegrees)));
-                const std::array<double, 3> mouthAt = pose.baby ? std::array<double, 3>{0.06, 0.26, -0.5} : std::array<double, 3>{0.06, 0.27, -0.5};
+                const V3 mouthAt = pose.baby ? V3{0.06, 0.26, -0.5} : V3{0.06, 0.27, -0.5};
                 at = mul(at, translation(mouthAt));
                 at = mul(at, rotX(kPi / 2.0));
                 column(at, hands->mouth);
