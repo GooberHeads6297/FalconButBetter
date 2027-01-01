@@ -917,8 +917,9 @@ void CommandRunner::timeCommand() {
             if (has("repetition")) return say(tr("commands.time.query.timeline.repetitions", {arg("timeline"), std::to_string(s.dayTime_ / daycycle::kTicksPerDay)}));
             return say(tr("commands.time.query.timeline", {arg("timeline"), std::to_string(s.dayTime_ % daycycle::kTicksPerDay)}));
         }
-        result = static_cast<int>(s.dayTime_ % daycycle::kTicksPerDay);
-        return say(tr("commands.time.query", {std::to_string(result)}));
+        // TimeCommand.queryTime: the clock's total ticks (not the time of day), as "Clock <clock> is at <ticks> tick(s)".
+        result = static_cast<int>(s.dayTime_);
+        return say(tr("commands.time.query.absolute", {clock, std::to_string(s.dayTime_)}));
     }
     long long ticks = 0;
     if (find("timemarker") != nullptr) {
