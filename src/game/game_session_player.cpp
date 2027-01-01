@@ -275,6 +275,11 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                 const bool wasOnGround = player_.onGround;
                 const double fallBefore = player_.fallDistance;
                 player_.tick(input, renderer_.level());
+                // HoneyBlock.maybeDoSlideAchievement: a player who slides down honey is told every twenty ticks.
+                if (player_.slidingDown) {
+                    player_.slidingDown = false;
+                    if (gameTime_ % 20 == 0) advancementEvent("slide_down_block", {}, {}, "honey_block");
+                }
                 // LivingEntity: on a climbable the player is on, that block is remembered; landing forgets it (checkFallDamage).
                 if (player_.onGround) {
                     fellFrom_.clear();

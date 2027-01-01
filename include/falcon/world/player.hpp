@@ -77,6 +77,7 @@ public:
     float pitchO = 0.0f;
 
     bool onGround = false;
+    bool slidingDown = false;  // set by a tick in which the player slides down the side of honey (HoneyBlock.isSlidingDown)
     bool flying = false;     // creative flight (abilities.flying)
     bool canFly = false;     // abilities.mayfly: creative and spectator
     bool spectator = false;  // no collision, always flying

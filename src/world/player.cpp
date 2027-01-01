@@ -477,6 +477,7 @@ void Player::applyEffectsFromBlocks() {
                         }
                         vy = slid;
                         resetFallDistance();
+                        slidingDown = true;
                     }
                 }
             }
