@@ -191,7 +191,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"husk", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, 0, 5, {{{"rotten_flesh", 0, 2, 1.0f}, {"rabbit_foot", 0, 1, 1.0f}, {"iron_ingot", 1, 1, 0.0083333f, true}, {"carrot", 1, 1, 0.0083333f, true}, {"potato", 1, 1, 0.0083333f, true}}}},
         {"skeleton", MobKind::Hostile, 20.0f, 0.25f, 2.0f, 16.0f, kMobBurnsInDaylight | kMobArcher, 5, {{{"arrow", 0, 2, 1.0f}, {"bone", 0, 2, 1.0f}}}},
         {"stray", MobKind::Hostile, 20.0f, 0.25f, 2.0f, 16.0f, kMobBurnsInDaylight | kMobArcher, 5, {{{"arrow", 0, 2, 1.0f}, {"bone", 0, 2, 1.0f}, {"tipped_arrow", 0, 1, 1.0f, true}}}},
-        {"bogged", MobKind::Hostile, 16.0f, 0.25f, 2.0f, 16.0f, kMobBurnsInDaylight | kMobArcher, 5, {{{"arrow", 0, 2, 1.0f}, {"bone", 0, 2, 1.0f}, {"tipped_arrow", 0, 1, 1.0f, true}, {"tipped_arrow", 0, 1, 1.0f, true}}}},
+        {"bogged", MobKind::Hostile, 16.0f, 0.25f, 2.0f, 16.0f, kMobBurnsInDaylight | kMobArcher, 5, {{{"arrow", 0, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"bone", 0, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"tipped_arrow", 0, 1, 1.0f, true, 0.0f, 1.0f, 0.0f, 0.0f}, {"tipped_arrow", 0, 1, 1.0f, true, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"parched", MobKind::Hostile, 16.0f, 0.25f, 2.0f, 16.0f, kMobBurnsInDaylight | kMobArcher, 5, {{{"arrow", 0, 2, 1.0f}, {"bone", 0, 2, 1.0f}, {"tipped_arrow", 0, 1, 1.0f, true}}}},
         {"wither_skeleton", MobKind::Hostile, 20.0f, 0.25f, 4.0f, 16.0f, kMobFireImmune, 5, {{{"coal", 1, 1, 0.33333334f}, {"bone", 0, 2, 1.0f}, {"wither_skeleton_skull", 1, 1, 0.025f, true}}}},
         {"creeper", MobKind::Hostile, 20.0f, 0.25f, 0.0f, 16.0f, kMobCreeper, 5, {{{"gunpowder", 0, 2, 1.0f}}}},
