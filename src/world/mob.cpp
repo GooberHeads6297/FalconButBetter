@@ -1174,6 +1174,7 @@ void Mobs::applyAgeSize(Mob& m) const {
     if (m.species == nullptr) return;
     const float scale = animalIsBaby(m.growingAge) ? babyAgeScale(m.species->id) : 1.0f;
     m.eyeHeight = mobEyeHeight(m.species->id) * scale;
+    m.babyScale = babyAgeScale(m.species->id);
     float w = 0.0f, h = 0.0f;
     if (!MobRenderer::sizeOf(m.species->id, w, h)) return;
     m.width = w * scale;

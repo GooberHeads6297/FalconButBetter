@@ -191,6 +191,7 @@ struct Mob {
     }
     const MobSpecies* species = nullptr;
     float width = 0.6f, height = 1.8f;
+    float babyScale = 0.5f;  // the species' getAgeScale for a baby (set by applyAgeSize): its model and its box are this of the grown size
     bool screaming = false;  // a goat that screams (Goat.isScreamingGoat): it plays the screaming sounds
     float eyeHeight = 0.0f;  // the game's eye height for the species (EntityType.eyeHeight, scaled for a baby); 0: 0.85 of the box's height
     double x = 0.0, y = 0.0, z = 0.0;  // the middle of the feet
@@ -329,7 +330,7 @@ struct Mob {
     void setMaxVisitedNodesMultiplier(float value) { maxVisitedNodesMultiplier = value; }
     void resetMaxVisitedNodesMultiplier() { maxVisitedNodesMultiplier = 1.0f; }
     // What the renderer draws it at: a slime's model is the smallest size's, a baby's is half.
-    [[nodiscard]] float renderScale() const { return size > 1 ? static_cast<float>(size) : animalScale(growingAge); }
+    [[nodiscard]] float renderScale() const { return size > 1 ? static_cast<float>(size) : baby() ? babyScale : 1.0f; }
     [[nodiscard]] float speedValue() const {
         float speed = baseSpeed > 0.0f ? baseSpeed : species->speed;
         for (const Effect& e : effects) {  // MobEffects.SPEED and SLOWNESS: +20% and -15% a level
