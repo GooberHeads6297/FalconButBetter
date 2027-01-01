@@ -502,6 +502,7 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
     if (source != nullptr && std::string_view(cause) == "mob" && std::string_view(source->species->id) == "bee") cause = "sting";  // (DamageTypes.STING)
     if (source != nullptr) {
         attackerName_ = services_.language.get("entity.minecraft." + std::string(source->species->id));
+        attackerSpecies_ = source->species->id;
         attackerTick_ = gameTime_;
     }
     if (!hurt(amount, false, false, kind, source != nullptr ? cause : "generic")) return;
@@ -895,6 +896,8 @@ void GameSession::advancementEvent(const char* trigger, const std::string& entit
 
 void GameSession::die() {
     ++stats_["custom/deaths"];
+    // LivingEntity.die: the killer's kind is counted as killed_by when the last mob to hit the player is still its credit (100 ticks).
+    if (!remote_ && !attackerSpecies_.empty() && gameTime_ - attackerTick_ < 100) addStat("killed_by/" + attackerSpecies_);
     for (auto& entry : objectives_) {  // the "deathCount" criterion counts by itself
         if (entry.second.criteria == "deathCount") ++entry.second.scores[services_.playerName];
     }
