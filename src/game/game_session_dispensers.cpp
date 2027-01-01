@@ -413,9 +413,10 @@ bool GameSession::fullBeehive(Block b) const {
 bool GameSession::equipFromDispenser(const ItemStack& stack, const std::array<int, 3>& cell) {
     const Aabb space{static_cast<double>(cell[0]), static_cast<double>(cell[1]), static_cast<double>(cell[2]), cell[0] + 1.0, cell[1] + 1.0, cell[2] + 1.0};
     const EquipSlot slot = stack.type().armorSlot;
-    const auto sound = [this, &cell] {
+    const char* equipSound = armorEquipSound(stack.type().name);
+    const auto sound = [this, &cell, equipSound] {
         const std::array<double, 3> at = {cell[0] + 0.5, cell[1] + 0.5, cell[2] + 0.5};
-        playWorldSound("item.armor.equip_generic", SoundSource::Blocks, 1.0f, 1.0f, &at);
+        playWorldSound(equipSound, SoundSource::Blocks, 1.0f, 1.0f, &at);
     };
     if (!dead_ && info_.gameType != 3 && space.intersects(player_.boundingBox())) {
         const int own = slot == EquipSlot::Head ? Inventory::kHead : slot == EquipSlot::Chest ? Inventory::kChest : slot == EquipSlot::Legs ? Inventory::kLegs : Inventory::kFeet;
