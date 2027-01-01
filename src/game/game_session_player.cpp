@@ -445,6 +445,7 @@ void GameSession::tickMobs() {
     in.playerSpectating = info_.gameType == 3;
     in.playerTimeSinceRest = static_cast<int>(stats_["custom/time_since_rest"]);
     in.spawnWanderingTraders = gameRuleOn("spawn_wandering_traders");
+    in.spawnPatrols = gameRuleOn("spawn_patrols");
     in.renderDistance = renderDistance();
     in.simulationDistance = std::clamp(services_.options.simulationDistance, kMinRenderDistance, kMaxRenderDistance);  // (the server keeps mobs alive far out, but only ticks the ones in simulation distance)
     in.trades = tradeData_.get();

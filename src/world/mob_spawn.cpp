@@ -432,9 +432,51 @@ void Mobs::wanderingTraderSpawning(const MobTick& in) {
     if (came) traderSpawnChance_ = 25;
 }
 
+// PatrolSpawner.tick: every 12000 to 13199 ticks, in the day (the sky not dark), one try in five for a player who is not in a village: a pack of
+// pillagers 24 to 47 blocks away, one to difficulty + 1 of them, each a few blocks from the last. Not ported: the village check (isCloseToVillage),
+// and the patrol itself (the leader's walk to its targets and the followers that keep with it: these pillagers hunt as any pillager does).
+void Mobs::patrolSpawning(const MobTick& in) {
+    if (!in.spawnPatrols || in.difficulty == 0 || in.level == nullptr || in.dimension != 0) return;
+    if (--patrolNextTick_ > 0) return;
+    patrolNextTick_ += 12000 + randomInt(1200);
+    if (std::lround(in.darkSteps) >= 4) return;  // (ServerLevel.isBrightOutside: the sky is not dark)
+    if (randomInt(5) != 0) return;
+    if (!in.playerAlive || in.playerSpectating) return;
+    const Level& level = *in.level;
+    // The spot: 24 to 47 blocks off on each axis, either way (the game draws the distance, then the sign, for x and then for z).
+    int dx = 24 + randomInt(24);
+    if (randomInt(2) != 0) dx = -dx;
+    int dz = 24 + randomInt(24);
+    if (randomInt(2) != 0) dz = -dz;
+    int x = fl(in.player[0]) + dx, z = fl(in.player[2]) + dz;
+    if (!level.isLoaded(x - 10, z - 10) || !level.isLoaded(x + 10, z + 10)) return;
+    // PatrollingMonster.checkPatrollingMonsterSpawnRules: block light up to 8, and something solid to stand on; the pillager needs two cells of air.
+    const auto member = [&](int mx, int my, int mz) {
+        if (!airAround(level, mx, my, mz, 0, 2)) return false;
+        int sky = 0, block = 0;
+        if (host_.light) host_.light(mx, my, mz, sky, block);
+        if (block > 8) return false;
+        if (!mobBlocks(level.block(mx, my - 1, mz))) return false;
+        return spawn("pillager", mx, my, mz) != nullptr;
+    };
+    for (int i = 0; i < in.difficulty + 1; ++i) {  // (the game's count: ceil of the effective difficulty, plus one; the plain difficulty stands in)
+        const int y = (host_.surfaceY ? host_.surfaceY(x, z) : 80) + 1;  // (the motion-blocking height: the air above the top block)
+        if (i == 0) {
+            if (!member(x, y, z)) break;  // (the leader; without one there is no patrol)
+        } else {
+            (void)member(x, y, z);
+        }
+        x += randomInt(5);
+        x -= randomInt(5);
+        z += randomInt(5);
+        z -= randomInt(5);
+    }
+}
+
 void Mobs::naturalSpawning(const MobTick& in) {
     phantomSpawning(in);
     wanderingTraderSpawning(in);
+    patrolSpawning(in);
     if (!in.spawnMobs) return;
     const Level& level = *in.level;
     const int spawnable = spawnableChunks(in);
