@@ -185,6 +185,9 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
         pose.entityId = m.id;
         pose.onGround = m.onGround;
         pose.sitting = m.sitting;
+        pose.lieDown = m.lieDownO + (m.lieDown - m.lieDownO) * partial;  // Cat.getLieDownAmount: Mth.lerp(partial, last tick, this tick)
+        pose.lieDownTail = m.lieDownTailO + (m.lieDownTail - m.lieDownTailO) * partial;
+        pose.relaxOne = m.relaxOneO + (m.relaxOne - m.relaxOneO) * partial;
         pose.charged = m.charged;
         pose.swell = m.fuse > 0 ? (static_cast<float>(m.fuse) + (m.fuseDir > 0 ? partial : -partial)) / 28.0f : 0.0f;
         int sky = 15, block = 0;

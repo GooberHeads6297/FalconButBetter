@@ -874,6 +874,33 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
             if (EntityPart* part = model.find("right_front_leg")) { part->offset[0] += 0.01f; part->offset[1] += 1.0f; part->rotation[0] = 5.811947f; }
             if (EntityPart* part = model.find("left_front_leg")) { part->offset[0] -= 0.01f; part->offset[1] += 1.0f; part->rotation[0] = 5.811947f; }
         }
+        // AdultCatModel (AbstractFelineModel and AdultFelineModel.setupAnim, the part lying down on a bed): the head turns and drops, the front
+        // legs reach, the hind legs fold under, and the tail lies out; the relaxed head then tips back. The adult's age scale is 1; a kitten is not drawn so.
+        if (type == "cat" && !pose.baby && pose.lieDown > 0.0f) {
+            const float lie = pose.lieDown;
+            if (EntityPart* part = model.find("head")) {
+                part->rotation[2] += (-1.2707963f - part->rotation[2]) * lie;
+                part->rotation[1] += (1.2707963f - part->rotation[1]) * lie;
+            }
+            if (EntityPart* part = model.find("left_front_leg")) part->rotation[0] = -1.2707963f;
+            if (EntityPart* part = model.find("right_front_leg")) {
+                part->rotation[0] = -0.47079635f;
+                part->rotation[2] = -0.2f;
+                part->offset[0] += 1.0f;
+            }
+            if (EntityPart* part = model.find("left_hind_leg")) part->rotation[0] = -0.4f;
+            if (EntityPart* part = model.find("right_hind_leg")) {
+                part->rotation[0] = 0.5f;
+                part->rotation[2] = -0.5f;
+                part->offset[0] += 0.8f;
+                part->offset[1] += 2.0f;
+            }
+            if (EntityPart* part = model.find("tail1")) part->rotation[0] += (0.8f - part->rotation[0]) * pose.lieDownTail;
+            if (EntityPart* part = model.find("tail2")) part->rotation[0] += (-0.4f - part->rotation[0]) * pose.lieDownTail;
+        }
+        if (type == "cat" && !pose.baby && pose.relaxOne > 0.0f) {
+            if (EntityPart* part = model.find("head")) part->rotation[0] += (-0.58177644f - part->rotation[0]) * pose.relaxOne;
+        }
     } else if (loaded.kind == 'a' || loaded.kind == 'b') {  // HumanoidModel.setupAnim
         if (EntityPart* leg = model.find("right_leg")) leg->rotation[0] = swingA;
         if (EntityPart* leg = model.find("left_leg")) leg->rotation[0] = swingB;
