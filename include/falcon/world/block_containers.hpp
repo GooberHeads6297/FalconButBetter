@@ -133,6 +133,7 @@ struct BlockStorage {
     int gatewayCooldown = 0;
     // BrushableBlockEntity: the first brush stroke rolled the block's loot (into items[0], one item at most); a rolled block drops it when dug out.
     bool brushRolled = false;
+    int brushFace = -1;  // the face the first stroke hit (BrushableBlockEntity.hitDirection), counted as BlockHit::face does; -1 before it
     // RandomizableContainerBlockEntity: the loot table the container still has to roll (a path under data/minecraft/loot_table,
     // "chests/ruined_portal"), the seed it was pinned to, and whether it has been rolled (its table is cleared then). An
     // unrolled container's items are empty; the first look inside (or any hopper, comparator, ...) rolls them.

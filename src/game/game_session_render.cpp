@@ -418,6 +418,7 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
         renderLocalMinecarts(camPos);
         renderLocalHangings(camPos);
         renderCampfireFood(camPos);
+        renderBrushedItems(camPos);  // the item of each brushed block, coming out of the face it was brushed from
         renderSpawnerMobs(camPos);  // (the mob of each spawner, turning in its block)
         renderWorldBorder(camPos);
         renderLeads(camPos);
