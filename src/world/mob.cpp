@@ -102,6 +102,7 @@ float mobEyeHeight(std::string_view species) {
     if (species == "stray") return 1.74f;
     if (species == "bogged") return 1.74f;
     if (species == "parched") return 1.74f;
+    if (species == "wither_skeleton") return 2.1f;
     // (more species here)
     return 0.0f;
 }
