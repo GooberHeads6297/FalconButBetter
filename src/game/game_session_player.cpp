@@ -439,6 +439,18 @@ void GameSession::tickMobs() {
     in.isChunkVisible = [this](int cx, int cz) { return renderer_.isChunkVisible(cx, cz); };
     in.isChunkRendered = [this](int cx, int cz) { return renderer_.isChunkRendered(cx, cz); };
     mobSim_->tick(in);
+    // GlowSquid.aiStep: every tick a glow squid puts one glow particle out of its box, from a random point in the box's middle 60% across
+    // and anywhere up its height (Entity.getRandomX(0.6), getRandomY, getRandomZ); the particle is at rest.
+    if (!remote_) {
+        for (const Mob& m : mobSim_->mobs()) {
+            if (m.dead() || m.species == nullptr || std::string_view(m.species->id) != "glow_squid") continue;
+            const double half = static_cast<double>(m.width) * 0.5 * 0.6;
+            const double gx = m.x + (static_cast<double>(randomFloat()) * 2.0 - 1.0) * half;
+            const double gy = m.y + static_cast<double>(randomFloat()) * static_cast<double>(m.height);
+            const double gz = m.z + (static_cast<double>(randomFloat()) * 2.0 - 1.0) * half;
+            particles_.spawnNamed("glow", gx, gy, gz, 0.0, 0.0, 0.0);
+        }
+    }
     mobSim_->pickUpItems(itemEntities_.items());  // (what a mob that may pick loot up takes off the ground: Mob.aiStep's item scan)
     static const bool log = std::getenv("FALCON_MOB_LOG") != nullptr;  // (a test aid: what every mob does, once a second)
     if (log && gameTime_ % 20 == 0) {
