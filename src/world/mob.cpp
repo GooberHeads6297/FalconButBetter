@@ -1075,6 +1075,7 @@ void Mobs::pickUpItems(std::vector<ItemEntity>& items) {
 float babyAgeScale(std::string_view species) {
     if (species == "armadillo") return 0.6f;  // Armadillo.getAgeScale
     if (species == "camel") return 0.6f;  // Camel.getAgeScale
+    if (species == "dolphin") return 0.65f;  // Dolphin.getAgeScale
     return 0.5f;
 }
 
