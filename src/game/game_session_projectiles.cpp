@@ -602,6 +602,8 @@ void GameSession::tickPlayerTridents() {
                 if (redstone_ != nullptr && registry_->type(world.block(hitBlockX, hitBlockY, hitBlockZ)).name == "target") {
                     redstone_->projectileHit(hitBlockX, hitBlockY, hitBlockZ, t.x, t.y, t.z,
                                              faceToward(hitBlockX, hitBlockY, hitBlockZ, t.x, t.y, t.z), /*arrow=*/false);
+                    // TargetBlock.onProjectileHit awards target_hit to the player whose projectile it was; a thrown trident is always the player's.
+                    addStat("custom/target_hit");
                 }
             }
             // minecraft:post_attack's channeling: a bolt comes down where the trident struck, if a storm is over the place (the game
