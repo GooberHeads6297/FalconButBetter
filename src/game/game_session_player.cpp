@@ -771,9 +771,11 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
             amount *= 1.0f - g / 25.0f;
         }
     }
-    // LivingEntity.getDamageAfterMagicAbsorb: a type with the bypasses_effects tag (starving) takes no Resistance off the hit.
+    // LivingEntity.getDamageAfterMagicAbsorb: a type with the bypasses_effects tag (starving) or bypasses_resistance tag (the void) takes no
+    // Resistance off the hit.
     const bool bypassesEffects = cause != nullptr && std::string_view(cause) == "starve";
-    if (const int resistance = effectAmplifier("resistance"); resistance >= 0 && !bypassesEffects) {
+    const bool bypassesResistance = kind == DamageKind::OutOfWorld;
+    if (const int resistance = effectAmplifier("resistance"); resistance >= 0 && !bypassesEffects && !bypassesResistance) {
         // ResistanceMobEffect: the hit is cut by a fifth a level (level IV takes everything).
         amount *= std::max(0.0f, 1.0f - 0.2f * static_cast<float>(std::min(resistance, 4) + 1));
         if (amount <= 0.0f) return false;
