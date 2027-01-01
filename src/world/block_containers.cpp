@@ -68,6 +68,7 @@ int storageSlotCount(StorageKind kind) {
         case StorageKind::Spawner: return 0;       // (a spawner keeps no slots)
         case StorageKind::EndGateway: return 0;    // (a gateway keeps no items; its age and cooldown are the block's)
         case StorageKind::Brushable: return 1;     // the item the first brush stroke turned up
+        case StorageKind::Shelf: return 3;         // ShelfBlockEntity.MAX_ITEMS: one row of three places
         case StorageKind::ChiseledBookshelf: return 6;
         case StorageKind::DecoratedPot: return 1;
         case StorageKind::Jukebox: return 1;

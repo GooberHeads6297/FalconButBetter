@@ -562,6 +562,7 @@ private:
     bool useItemOnBlock(ItemStack& stack, const BlockHit& hit);
     bool useRespawnAnchor(ItemStack& stack, const BlockHit& hit);
     bool useShelf(ItemStack& stack, const BlockHit& hit);  // a chiseled bookshelf's six places
+    bool useShelfBlock(ItemStack& stack, const BlockHit& hit);  // a shelf's three places (game_session_blockuse.cpp)
     bool usePot(ItemStack& stack, const BlockHit& hit);    // one item of the hand into a decorated pot
     bool useJukebox(ItemStack& stack, int x, int y, int z);  // a music disc in, or the one inside out
     bool useCampfire(ItemStack& stack, const BlockHit& hit);  // food onto one of a campfire's four places

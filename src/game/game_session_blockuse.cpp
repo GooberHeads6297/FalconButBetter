@@ -238,6 +238,46 @@ bool GameSession::useShelf(ItemStack& stack, const BlockHit& hit) {
     return true;
 }
 
+// ShelfBlock.useItemOn (the main hand, a shelf that is not powered): the front has one row of three places, and ShelfBlock.getHitSlot picks the one aimed
+// at by the column the hit is in, across the face from the left as it is looked at. A held item goes into that place (one of the stack, as the game
+// puts one) and what was there comes into the hand (swapSingleItem); an empty hand takes what is there. A powered shelf is swapped from the hotbar
+// instead, which is not made here, and it is left alone.
+bool GameSession::useShelfBlock(ItemStack& stack, const BlockHit& hit) {
+    const Block shelf = renderer_.level().block(hit.x, hit.y, hit.z);
+    if (registry_->type(shelf).name != "shelf") return false;
+    const std::string_view facing = registry_->get(shelf, "facing");
+    const int front = facing == "east" ? kEast : facing == "west" ? kWest : facing == "south" ? kSouth : kNorth;
+    if (hit.face != front) return false;
+    if (registry_->get(shelf, "powered") == "true") return false;
+    const std::array<double, 3> at = hitPoint(hit);
+    const double x = at[0] - hit.x, z = at[2] - hit.z;
+    const double across = front == kNorth ? 1.0 - x : front == kSouth ? x : front == kWest ? z : 1.0 - z;
+    const int slot = across < 1.0 / 3.0 ? 0 : across < 2.0 / 3.0 ? 1 : 2;  // (getSection(across, 3), clamped to the three places)
+    BlockStorage& storage = storages_.ensure({hit.x, hit.y, hit.z}, StorageKind::Shelf);
+    ItemStack& place = storage.items.item(slot);
+    const std::array<double, 3> where = {hit.x + 0.5, hit.y + 0.5, hit.z + 0.5};
+    if (stack.isEmpty()) {
+        if (place.isEmpty()) return false;
+        ItemStack out = place;
+        place = ItemStack();
+        takeInHand(stack, std::move(out));
+        playWorldSound("block.shelf.take_item", SoundSource::Blocks, 1.0f, 1.0f, &where);
+        return true;
+    }
+    if (place.isEmpty()) {
+        place = stack.copyWithCount(1);
+        useUpOne(stack);
+        playWorldSound("block.shelf.place_item", SoundSource::Blocks, 1.0f, 1.0f, &where);
+        return true;
+    }
+    ItemStack out = place;
+    place = stack.copyWithCount(1);
+    useUpOne(stack);
+    takeInHand(stack, std::move(out));
+    playWorldSound("block.shelf.single_swap", SoundSource::Blocks, 1.0f, 1.0f, &where);
+    return true;
+}
+
 // DecoratedPotBlock.useItemOn: a pot takes one item at a time of one kind, up to a stack of it; anything else only makes it wobble.
 bool GameSession::usePot(ItemStack& stack, const BlockHit& hit) {
     if (registry_->type(renderer_.level().block(hit.x, hit.y, hit.z)).name != "decorated_pot") return false;

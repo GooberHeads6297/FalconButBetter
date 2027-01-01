@@ -31,7 +31,8 @@ bool holdsPlainItems(StorageKind kind) {
         case StorageKind::Jukebox:
         case StorageKind::Campfire:
         case StorageKind::EndGateway:
-        case StorageKind::Brushable: return false;
+        case StorageKind::Brushable:
+        case StorageKind::Shelf: return false;
     }
     return false;
 }

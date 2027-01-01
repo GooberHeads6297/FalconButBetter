@@ -178,6 +178,7 @@ bool GameSession::useItemOnBlock(ItemStack& stack, const BlockHit& hit) {
     if (useRespawnAnchor(stack, hit)) return true;
     if (washInCauldron(stack, hit)) return true;
     if (handFree && useShelf(stack, hit)) return true;
+    if (handFree && useShelfBlock(stack, hit)) return true;
     if (handFree && usePot(stack, hit)) return true;
     if (handFree && useCampfire(stack, hit)) {
         addStat("custom/interact_with_campfire");
