@@ -167,8 +167,7 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
         case DispenseKind::Potion:
             // The splash and lingering potion behaviours throw a ThrownPotion, a quarter faster than an arrow (DispenseConfig's power 1.375).
             plan.kind = DispenseKind::Potion;
-            plan.velocity = shotVelocity(face, world);
-            for (double& d : plan.velocity) d *= 1.25;
+            plan.velocity = shotVelocity(face, world, 1.375, 3.0);
             return plan;
         case DispenseKind::Throw:
         case DispenseKind::Fireball:
