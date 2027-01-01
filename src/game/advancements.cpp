@@ -186,6 +186,8 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
                 return;
             }
             c.hasLevel = true;
+        } else if (key == "victims") {  // (one victim, named by its type: a list of two needs two different ones, which an event does not say)
+            if (!value.is_array() || value.size() != 1 || !entityTypeOnly(base, value[0], c.entities)) c.unchecked = true;
         } else if (key == "loot_tables") {  // ContainerLootTrigger: the loot tables named
             if (!plainNames(value, c.lootTables)) c.unchecked = true;
         } else if (key == "recipes") {  // RecipeCraftedTrigger: the recipe ids named in "recipes"

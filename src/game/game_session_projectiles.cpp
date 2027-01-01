@@ -618,7 +618,7 @@ void GameSession::tickPlayerTridents() {
             const bool struck = hitMob ? seesSky(hitX, hitY, hitZ)
                                        : registry_->type(world.block(hitBlockX, hitBlockY, hitBlockZ)).name.ends_with("lightning_rod") && seesSky(hitBlockX, hitBlockY + 1, hitBlockZ);
             if (struck && weatherState().thundering && !t.stack.enchantments.empty() && enchantmentLevel(t.stack, "minecraft:channeling") > 0) {
-                strikeLightning(static_cast<int>(std::floor(t.x)), static_cast<int>(std::floor(t.y)), static_cast<int>(std::floor(t.z)));
+                strikeLightning(static_cast<int>(std::floor(t.x)), static_cast<int>(std::floor(t.y)), static_cast<int>(std::floor(t.z)), /*channeled=*/true);
             }
             const int loyalty = t.stack.enchantments.empty() ? 0 : enchantmentLevel(t.stack, "minecraft:loyalty");
             t.vx = t.vy = t.vz = 0.0;
