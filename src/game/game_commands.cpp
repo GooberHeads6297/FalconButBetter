@@ -940,7 +940,8 @@ void CommandRunner::timeCommand() {
     ticks = *parsed;
     if (has("add")) s.dayTime_ += ticks;
     else s.dayTime_ = ticks;
-    say(tr("commands.time.set", {std::to_string(s.dayTime_)}));
+    // TimeCommand.setTotalTicks / addTime: "Set <clock> to <ticks> tick(s)", with the clock's total after the change.
+    say(tr("commands.time.set.absolute", {clock, std::to_string(s.dayTime_)}));
 }
 
 void CommandRunner::gamerule() {
