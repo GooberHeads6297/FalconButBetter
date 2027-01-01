@@ -25,7 +25,7 @@ constexpr EffectColor kEffectColors[] = {
     {"strength", 0xFFC700},
     {"instant_health", 0xF82423},
     {"instant_damage", 0xA9656A},
-    {"jump_boost", 0x22FF4C},
+    {"jump_boost", 0xFDFF84},
     {"regeneration", 0xCD5CAB},
     {"resistance", 0x99453A},
     {"fire_resistance", 0xFF9900},
