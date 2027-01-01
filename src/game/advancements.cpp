@@ -89,6 +89,21 @@ bool entityTypeOnly(const std::filesystem::path& base, const nlohmann::json& con
     return !out.empty();
 }
 
+// A holder set Falcon can check by its names alone: one id or a list of them (a #tag is not known here).
+bool plainNames(const nlohmann::json& value, std::set<std::string>& out) {
+    if (value.is_string()) {
+        const std::string entry = value.get<std::string>();
+        if (entry.empty() || entry[0] == '#') return false;
+        out.insert(withoutNamespace(entry));
+        return true;
+    }
+    if (!value.is_array() || value.empty()) return false;
+    for (const auto& v : value) {
+        if (!plainNames(v, out)) return false;
+    }
+    return true;
+}
+
 // What an event must be about, from a criterion's conditions.
 void readEventConditions(const std::filesystem::path& base, const nlohmann::json& conditions, AdvancementDef::Criterion& c) {
     for (const auto& [key, value] : conditions.items()) {
@@ -98,6 +113,9 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
             collectNames(base, "item", value["items"], c.items);
         } else if (key == "blocks") {
             collectNames(base, "block", value, c.blocks);
+        } else if (key == "potion" && value.is_object() && value.size() == 1 && value.contains("potions")) {
+            // BrewedPotionTrigger's PotionsPredicate: the potions named in "potions" (anything else is not checked)
+            if (!plainNames(value["potions"], c.potions)) c.unchecked = true;
         } else {
             c.unchecked = true;
         }
@@ -275,7 +293,7 @@ void AdvancementTree::complete(std::set<std::string>& progress, const Advancemen
 }
 
 void AdvancementTree::happened(std::set<std::string>& progress, const std::string& trigger, const std::string& entity, const std::string& item, const std::string& block,
-                               const std::function<void(const AdvancementDef&)>& onDone) const {
+                               const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion) const {
     const std::string full = "minecraft:" + trigger;
     for (const AdvancementDef& d : defs_) {
         if (progress.count(d.id) != 0) continue;
@@ -285,6 +303,7 @@ void AdvancementTree::happened(std::set<std::string>& progress, const std::strin
             if (!c.entities.empty() && c.entities.count(entity) == 0) continue;
             if (!c.items.empty() && c.items.count(item) == 0) continue;
             if (!c.blocks.empty() && c.blocks.count(block) == 0) continue;
+            if (!c.potions.empty() && c.potions.count(potion) == 0) continue;
             changed = progress.insert(d.id + "#" + name).second || changed;
         }
         if (changed) complete(progress, d, onDone);

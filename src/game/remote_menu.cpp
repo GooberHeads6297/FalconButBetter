@@ -111,8 +111,17 @@ public:
 // A brewing stand's bottle slots: a potion, a splash potion or a lingering potion, nothing else (BrewingStandMenu.PotionSlot).
 class BottleSlot final : public Slot {
 public:
-    using Slot::Slot;
+    BottleSlot(Container& owner, int slotNumber, int px, int py, const RemoteMenu& menu) : Slot(owner, slotNumber, px, py), menu_(menu) {}
     [[nodiscard]] bool mayPlace(const ItemStack& stack) const override { return !stack.isEmpty() && isPotionBottle(stack.item); }
+    void onTake(const MenuPlayer& player, const ItemStack& taken) override {
+        Slot::onTake(player, taken);
+        // PotionSlot.onTake: a bottle that holds a potion tells BREWED_POTION (a bottle with nothing in it tells nothing).
+        const PotionContents potion = potionOfStack(taken);
+        if (menu_.onBottleTaken && !potion.isEmpty()) menu_.onBottleTaken(potion.type);
+    }
+
+private:
+    const RemoteMenu& menu_;
 };
 
 // Its ingredient slot: something a brewing recipe uses.
@@ -271,9 +280,9 @@ RemoteMenu::RemoteMenu(MenuPlayer player, RemoteMenuKind kind, int rows, int con
         case RemoteMenuKind::BrewingStand:  // BrewingStandMenu: the three bottles in an arc, the ingredient above the middle one, the powder on the left
             containerSlots_ = 5;
             bindContainer(storage);
-            addSlot(std::make_unique<BottleSlot>(*store_, 0, 56, 51));
-            addSlot(std::make_unique<BottleSlot>(*store_, 1, 79, 58));
-            addSlot(std::make_unique<BottleSlot>(*store_, 2, 102, 51));
+            addSlot(std::make_unique<BottleSlot>(*store_, 0, 56, 51, *this));
+            addSlot(std::make_unique<BottleSlot>(*store_, 1, 79, 58, *this));
+            addSlot(std::make_unique<BottleSlot>(*store_, 2, 102, 51, *this));
             addSlot(std::make_unique<BrewingIngredientSlot>(*store_, 3, 79, 17, *this));
             addSlot(std::make_unique<BlazePowderSlot>(*store_, 4, 17, 17));
             break;

@@ -114,6 +114,8 @@ public:
     [[nodiscard]] bool localAnvil() const { return localAnvil_; }
     void setAnvilResult(const ItemStack& result, int cost, int materialsUsed);
     std::function<void()> onAnvilTaken;
+    // A potion taken out of a brewing stand's bottle slot (BrewingStandMenu.PotionSlot.onTake: BREWED_POTION), with its potion's name.
+    std::function<void(const std::string& potion)> onBottleTaken;
     // How many of the second slot the result in it spends (AnvilMenu's repairItemCountCost), for AnvilMenu.onTake.
     [[nodiscard]] int anvilMaterialsUsed() const { return anvilMaterialsUsed_; }
 

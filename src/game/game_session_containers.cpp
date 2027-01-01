@@ -329,6 +329,7 @@ void GameSession::openLocalMenu(RemoteMenuKind kind, int rows, Container* storag
     remoteMenu_.reset();
     openStoragePos_.reset();
     remoteMenu_ = std::make_unique<RemoteMenu>(inventoryMenu_->player(), kind, rows, 1, storage, local);
+    if (kind == RemoteMenuKind::BrewingStand) remoteMenu_->onBottleTaken = [this](const std::string& potion) { advancementEvent("brewed_potion", {}, {}, {}, potion); };
     const std::string soundBase = storageKind == StorageKind::Chest      ? "block.chest"
                                   : storageKind == StorageKind::EnderChest ? "block.ender_chest"
                                   : storageKind == StorageKind::Barrel    ? "block.barrel"
