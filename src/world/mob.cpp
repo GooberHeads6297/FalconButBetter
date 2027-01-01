@@ -3,6 +3,7 @@
 #include "falcon/render/mob_renderer.hpp"
 #include "falcon/util/log.hpp"
 #include "falcon/world/player.hpp"
+#include "falcon/world/projectile_rules.hpp"
 #include "falcon/world/world_save.hpp"
 
 #include "mob_brain.hpp"
