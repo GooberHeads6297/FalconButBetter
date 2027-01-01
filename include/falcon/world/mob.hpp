@@ -191,6 +191,7 @@ struct Mob {
     }
     const MobSpecies* species = nullptr;
     float width = 0.6f, height = 1.8f;
+    float eyeHeight = 0.0f;  // the game's eye height for the species (EntityType.eyeHeight, scaled for a baby); 0: 0.85 of the box's height
     double x = 0.0, y = 0.0, z = 0.0;  // the middle of the feet
     double vx = 0.0, vy = 0.0, vz = 0.0;
     double xo = 0.0, yo = 0.0, zo = 0.0;
@@ -341,7 +342,7 @@ struct Mob {
         const double h = static_cast<double>(width) / 2.0;
         return {x - h, y, z - h, x + h, y + static_cast<double>(height), z + h};
     }
-    [[nodiscard]] double eyeY() const { return y + static_cast<double>(height) * 0.85; }
+    [[nodiscard]] double eyeY() const { return y + (eyeHeight > 0.0f ? static_cast<double>(eyeHeight) : static_cast<double>(height) * 0.85); }
 };
 
 // A shot: an arrow (from a skeleton, from the player's bow, from a dispenser) or a fireball (blaze: small, ghast: large), or the fangs an evoker raises out of the ground.

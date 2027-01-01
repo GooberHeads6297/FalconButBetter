@@ -89,6 +89,13 @@ float voicePitch(std::string_view species, bool baby, float jitter) {
     return (baby ? 1.5f : 1.0f) + jitter * 0.2f;
 }
 
+/// EntityType.eyeHeight for the species whose eyes are not at 0.85 of their box (0: the default). Baby scaling is applied by applyAgeSize.
+float mobEyeHeight(std::string_view species) {
+    if (species == "cow") return 1.3f;
+    // (more species here)
+    return 0.0f;
+}
+
 // The mobs Falcon knows. Health, speed, damage, follow range and drops are the game's.
 std::vector<MobSpecies> buildSpeciesTable() {
     std::vector<MobSpecies> table = {
@@ -1083,9 +1090,11 @@ float babyAgeScale(std::string_view species) {
 
 // AgeableMob's box: a baby's is the size its species' getAgeScale gives of the size its renderer gives.
 void Mobs::applyAgeSize(Mob& m) const {
-    float w = 0.0f, h = 0.0f;
-    if (m.species == nullptr || !MobRenderer::sizeOf(m.species->id, w, h)) return;
+    if (m.species == nullptr) return;
     const float scale = animalIsBaby(m.growingAge) ? babyAgeScale(m.species->id) : 1.0f;
+    m.eyeHeight = mobEyeHeight(m.species->id) * scale;
+    float w = 0.0f, h = 0.0f;
+    if (!MobRenderer::sizeOf(m.species->id, w, h)) return;
     m.width = w * scale;
     m.height = h * scale;
 }
