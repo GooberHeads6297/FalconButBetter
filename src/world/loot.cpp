@@ -254,6 +254,18 @@ void BlockLoot::applyModifiers(const json& modifiers, Context& c, ItemStack& sta
                 if (const auto enchanted = itemRegistry().find("enchanted_book")) stack = ItemStack(*enchanted, stack.count);
             }
             stack.enchantments = std::move(picked);
+        } else if (type == "copy_state") {  // CopyBlockState: the listed properties of the block broken, kept on the item as its block_state (a beehive's honey level)
+            if (c.block == Block::Air || withoutNamespace(m.value("block", std::string())) != registry_.type(c.block).name) continue;
+            const auto props = m.find("properties");
+            if (props == m.end() || !props->is_array()) continue;
+            std::string pairs;
+            for (const json& prop : *props) {
+                if (!prop.is_string()) continue;
+                const std::string value(registry_.get(c.block, prop.get<std::string>()));
+                if (value.empty()) continue;
+                pairs += (pairs.empty() ? "" : ",") + prop.get<std::string>() + ":\"" + value + "\"";
+            }
+            if (!pairs.empty()) stack.components = withComponent(stack.components, "block_state", "{" + pairs + "}");
         } else if (type == "explosion_decay") {  // ApplyExplosionDecay: each item of the stack survives one time in the radius of the explosion
             if (c.explosionRadius > 0.0f) {
                 int kept = 0;
