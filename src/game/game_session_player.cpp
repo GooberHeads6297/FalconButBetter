@@ -764,6 +764,9 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
     // Creative and spectator players cannot be hurt, except that the void and /kill take a creative one (the damage types that bypass invulnerability).
     const bool creativeVoid = kind == DamageKind::OutOfWorld && info_.gameType == 1 && !remote_;
     if ((!survivalBars() && !creativeVoid) || dead_ || amount <= 0.0f) return false;
+    // LivingEntity.hurtServer: a damage type with the is_fire tag does nothing to a body with Fire Resistance (a fireball's hit too, not only
+    // the burning and the lava).
+    if (kind == DamageKind::Fire && hasEffect("fire_resistance")) return false;
     if (!bypassArmor) {  // CombatRules.getDamageAfterAbsorb: armor takes up to four fifths of a hit (more of a small one), toughness helps against big ones
         const float armor = armorPoints();
         if (armor > 0.0f) {
