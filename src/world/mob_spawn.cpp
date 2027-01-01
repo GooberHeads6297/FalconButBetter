@@ -48,9 +48,10 @@ const SpawnChoice& pickChoice(const std::vector<SpawnChoice>& list, float roll01
 }
 
 // Which species stand on what (the game's <mob>_spawnable_on tags, in short).
-bool spawnableOn(std::string_view species, std::string_view block) {
+bool spawnableOn(std::string_view species, std::string_view block, std::string_view biome) {
     if (species == "mooshroom") return block == "mycelium";
-    if (species == "polar_bear" && (block == "ice" || block == "snow_block")) return true;
+    // (PolarBear.checkPolarBearSpawnRules: ice in the frozen oceans, which have the alternate tag; grass on the rest of the land)
+    if (species == "polar_bear") return biome.ends_with("frozen_ocean") ? block == "ice" : block == "grass_block";
     if (species == "turtle" || species == "camel") return block == "sand" || (species == "camel" && block == "red_sand");
     if (species == "frog") return block == "grass_block" || block == "mud" || block == "mangrove_roots" || block == "muddy_mangrove_roots";
     if (species == "armadillo") return block == "grass_block" || block == "red_sand" || block == "coarse_dirt" || block == "terracotta" || block == "white_terracotta" || block == "yellow_terracotta" || block == "orange_terracotta" || block == "red_terracotta" || block == "brown_terracotta" || block == "light_gray_terracotta";
@@ -187,11 +188,11 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
             if (id == "turtle" && gy >= 63 + 4) continue;  // (Turtle.checkTurtleSpawnRules: under sea level + 4, which is 63 here)
             if (id == "ocelot") {  // (Ocelot.checkOcelotSpawnRules: two tries in three, and no light or block test at all)
                 if (randomInt(3) == 0) continue;
-            } else if ((id != "strider" && std::max(sky, block) < 9) || (!flies && !spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name))) {
+            } else if ((id != "strider" && std::max(sky, block) < 9) || (!flies && !spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name, biome))) {
                 continue;  // (Animal.isBrightEnoughToSpawn, but not for a strider)
             }
         } else if (category == SpawnCategory::Axolotls) {
-            if (!spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name)) continue;  // (Axolotl.checkAxolotlSpawnRules: clay under the water)
+            if (!spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name, biome)) continue;  // (Axolotl.checkAxolotlSpawnRules: clay under the water)
         } else if (category == SpawnCategory::Ambient) {
             // Bat.checkBatSpawnRules: under the surface (WORLD_SURFACE, the first air above the top block), a coin toss, light no more than a random 0-3, and a stone
             // block of the base kinds under it (#base_stone_overworld).
