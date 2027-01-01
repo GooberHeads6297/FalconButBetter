@@ -135,6 +135,7 @@ float mobEyeHeight(std::string_view species) {
     if (species == "shulker") return 0.5f;
     if (species == "vex") return 0.51875f;
     if (species == "skeleton_horse") return 1.52f;
+    if (species == "zombie_horse") return 1.52f;
     // (more species here)
     return 0.0f;
 }
