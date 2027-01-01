@@ -204,6 +204,13 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
                 }
                 c.hasEffects = !c.effects.empty();
             }
+        } else if (key == "distance" && c.trigger == "minecraft:nether_travel") {  // NetherTravelTrigger: the horizontal distance, and nothing else
+            if (!value.is_object() || value.size() != 1 || !value.contains("horizontal") || !value["horizontal"].is_object() || value["horizontal"].size() != 1 ||
+                !value["horizontal"].contains("min")) {
+                c.unchecked = true;
+            } else {
+                c.horizontalMin = value["horizontal"]["min"].get<double>();
+            }
         } else if (key == "start_position" && c.trigger == "minecraft:fall_from_height") {  // the fall began high: position.y min, and nothing else
             const nlohmann::json& position = value.is_object() && value.contains("position") ? value["position"] : nlohmann::json();
             if (!position.is_object() || value.size() != 1 || position.size() != 1 || !position.contains("y") || position["y"].size() != 1 || !position["y"].contains("min")) {

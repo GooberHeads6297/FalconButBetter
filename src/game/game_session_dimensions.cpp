@@ -104,6 +104,15 @@ void GameSession::travelTo(int dimension, double x, double y, double z, bool por
         return;
     }
     if (dimension == dimension_) return;
+    // ServerPlayer.enteredNetherPosition: where the player went into the Nether from the Overworld, and how far from there they are when they come back.
+    if (dimension_ == 0 && dimension == 1) {
+        enteredNether_ = true;
+        enteredNetherX_ = player_.x;
+        enteredNetherZ_ = player_.z;
+    } else if (dimension_ == 1 && dimension == 0) {
+        if (enteredNether_) advancementEvent("nether_travel", {}, {}, {}, {}, {}, {}, -1, std::hypot(x - enteredNetherX_, z - enteredNetherZ_));
+        enteredNether_ = false;
+    }
     closeOpenMenuForWorldChange();  // (a window that was left open cannot follow to the other dimension)
     stashDimension();
     dimension_ = dimension;
