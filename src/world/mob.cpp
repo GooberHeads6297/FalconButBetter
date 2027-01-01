@@ -525,12 +525,13 @@ MobPathOptions mobSpeciesPathOptions(const MobSpecies& species, bool onFireOrInW
     return o;
 }
 
-// MobBucketItem's own pairs (the item a fish is carried in) and their way back.
+// MobBucketItem's own pairs (the item a mob is carried in: the fish, and the two water mobs that are bucketed too) and their way back.
 namespace {
 constexpr struct {
     const char* species;
     const char* bucket;
-} kFishBuckets[4] = {{"cod", "cod_bucket"}, {"salmon", "salmon_bucket"}, {"pufferfish", "pufferfish_bucket"}, {"tropical_fish", "tropical_fish_bucket"}};
+} kFishBuckets[6] = {{"cod", "cod_bucket"},         {"salmon", "salmon_bucket"},     {"pufferfish", "pufferfish_bucket"},
+                     {"tropical_fish", "tropical_fish_bucket"}, {"axolotl", "axolotl_bucket"}, {"tadpole", "tadpole_bucket"}};
 }  // namespace
 
 std::string fishBucketItem(const std::string& species) {
