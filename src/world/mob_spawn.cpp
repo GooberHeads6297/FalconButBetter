@@ -14,6 +14,13 @@
 namespace falcon {
 namespace {
 
+// The moon timeline's gameplay/surface_slime_spawn_chance (timeline/moon.json, constant between its keyframes, every 24000 ticks of the 192000-tick cycle).
+float surfaceSlimeChance(long long dayTime) {
+    static constexpr float kChances[8] = {0.5f, 0.375f, 0.25f, 0.125f, 0.0f, 0.125f, 0.25f, 0.375f};
+    const long long t = ((dayTime % 192000) + 192000) % 192000;
+    return kChances[t / 24000];
+}
+
 // WorldgenRandom.seedSlimeChunk (the salt 987234911 that Slime.checkSlimeSpawnRules passes): a chunk is a slime chunk when the random source seeded from
 // its position and the world's seed gives 0 from nextInt(10). The int products wrap as 32-bit ints before they widen to long, as the game's do.
 bool isSlimeChunk(std::int32_t chunkX, std::int32_t chunkZ, std::int64_t worldSeed) {
@@ -195,7 +202,7 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
                 }
                 if (id == "slime") {
                     // Slime.checkSlimeSpawnRules: the swamps' surface at night, or deep down in a slime chunk.
-                    const bool swamp = biome.ends_with("swamp") && gy > 50 && gy < 70 && block <= randomInt(8);
+                    const bool swamp = biome.ends_with("swamp") && gy > 50 && gy < 70 && random() < surfaceSlimeChance(in.dayTime) && block <= randomInt(8);
                     const bool deep = gy < 40 && randomInt(10) == 0 && isSlimeChunk(chunkOf(gx), chunkOf(gz), worldSeed_);
                     if (!swamp && !deep) continue;
                 } else if (block > 0 || effective > randomInt(32) || effective > randomInt(8)) {  // (the sky's light against a random 0-31 first, then the light test against 0-7)
