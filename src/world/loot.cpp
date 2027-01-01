@@ -218,6 +218,12 @@ bool BlockLoot::met(const json& condition, Context& c, int depth) const {
 }
 
 void BlockLoot::applyModifiers(const json& modifiers, Context& c, ItemStack& stack) const {
+    // The jar's tables give an entry's functions either as a list or as one function on its own ("modifier": {...}: 724 of them in the block
+    // tables, the large fern's set_count among them), so one function is taken as a list of one.
+    if (modifiers.is_object()) {
+        applyModifiers(json::array({modifiers}), c, stack);
+        return;
+    }
     if (!modifiers.is_array()) return;
     for (const json& m : modifiers) {
         if (!m.is_object() || !allMet(m, "condition", c)) continue;
