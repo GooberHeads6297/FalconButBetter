@@ -488,7 +488,13 @@ public:
     void clear();
     // A shot from outside a mob: the player's arrow (ownerId projectiles::kPlayerOwner, which is what makes it hit mobs), or a
     // dispenser's. What its weapon was enchanted with is filled into the shot's own fields afterwards (punch, piercing, flame, crit).
-    void shoot(Projectile::Kind kind, double x, double y, double z, double vx, double vy, double vz, float damage, int ownerId, int warmup = 0);    // The loot a mob with canPickUpLoot takes off the ground (Mob.aiStep's item scan): an item the mob's own slot would take and that is better
+    void shoot(Projectile::Kind kind, double x, double y, double z, double vx, double vy, double vz, float damage, int ownerId, int warmup = 0);
+    // The shot the player's crosshair meets first among the fireballs and wind charges (the tag redirectable_projectile), or -1. Its box is a rough
+    // stand-in for the game's hitbox.
+    [[nodiscard]] int pickRedirectable(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance = nullptr) const;
+    // Player.deflectProjectile's AIM_DEFLECT: the shot goes where the player looks, at unit speed, and from then on it is the player's own, so what it
+    // hits it hurts as the player's blow.
+    void deflectByPlayer(int shotId, const std::array<double, 3>& look);    // The loot a mob with canPickUpLoot takes off the ground (Mob.aiStep's item scan): an item the mob's own slot would take and that is better
     // than what it holds goes on, and the item entity gives it up. The items are the session's; this reads and shrinks them.
     void pickUpItems(std::vector<ItemEntity>& items);
 

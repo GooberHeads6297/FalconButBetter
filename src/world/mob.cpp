@@ -959,6 +959,53 @@ int Mobs::pick(const std::array<double, 3>& eye, const std::array<double, 3>& lo
     return found;
 }
 
+// The shots a player can turn back: a fireball or a wind charge (the entity type tag redirectable_projectile).
+static bool redirectable(Projectile::Kind kind) {
+    return kind == Projectile::Kind::SmallFireball || kind == Projectile::Kind::LargeFireball || kind == Projectile::Kind::WindCharge;
+}
+
+int Mobs::pickRedirectable(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance) const {
+    int found = -1;
+    double best = maxDistance;
+    for (const Projectile& p : shots_) {
+        if (p.age >= 100000 || !redirectable(p.kind)) continue;  // (100000: gone)
+        const double h = p.kind == Projectile::Kind::SmallFireball ? 0.3 : 0.5;
+        const double lo[3] = {p.x - h, p.y - h, p.z - h}, hi[3] = {p.x + h, p.y + h, p.z + h};
+        double tNear = 0.0, tFar = best;
+        bool hit = true;
+        for (int axis = 0; axis < 3 && hit; ++axis) {
+            const std::size_t a = static_cast<std::size_t>(axis);
+            if (std::abs(look[a]) < 1.0e-9) {
+                if (eye[a] < lo[axis] || eye[a] > hi[axis]) hit = false;
+                continue;
+            }
+            double t0 = (lo[axis] - eye[a]) / look[a], t1 = (hi[axis] - eye[a]) / look[a];
+            if (t0 > t1) std::swap(t0, t1);
+            tNear = std::max(tNear, t0);
+            tFar = std::min(tFar, t1);
+            if (tNear > tFar) hit = false;
+        }
+        if (hit && tNear < best) {
+            best = tNear;
+            found = p.id;
+        }
+    }
+    if (found >= 0 && distance != nullptr) *distance = best;
+    return found;
+}
+
+void Mobs::deflectByPlayer(int shotId, const std::array<double, 3>& look) {
+    for (Projectile& p : shots_) {
+        if (p.id != shotId || !redirectable(p.kind)) continue;
+        // Projectile.deflect with AIM_DEFLECT: the deflector's look direction, at the speed 1.0 the player's attack passes; the player owns it from now.
+        p.vx = look[0];
+        p.vy = look[1];
+        p.vz = look[2];
+        p.ownerId = projectiles::kPlayerOwner;
+        return;
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Hurting and dying
 

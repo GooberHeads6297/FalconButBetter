@@ -804,6 +804,8 @@ void GameSession::interact(double dt, bool active) {
         double knotDistance = pickReach;
         const bool knotHit = leashKnotUnderCrosshair(eye, look, pickReach, &knotDistance, &knotPost);
         const int modEntity = modEntityUnderCrosshair(eye, look, pickReach, &modEntityDistance);
+        double shotDistance = pickReach;
+        const int shot = mobSim_ ? mobSim_->pickRedirectable(eye, look, pickReach, &shotDistance) : -1;
         // Whichever of them the line meets first is the one that is hit.
         int nearest = -1;
         double nearestDistance = pickReach;
@@ -820,6 +822,7 @@ void GameSession::interact(double dt, bool active) {
         consider(5, standHit, standDistance);
         consider(6, knotHit ? 1 : -1, knotDistance);
         consider(4, modEntity, modEntityDistance);
+        consider(7, shot, shotDistance);
         if (nearest >= 0) {
             stopDigging();
             if (freshPress) {
@@ -829,6 +832,10 @@ void GameSession::interact(double dt, bool active) {
                 else if (nearest == 4) attackModEntity(modEntity);  // (a mod's own entity: the mod hears of the blow before it lands)
                 else if (nearest == 6) hitLeashKnot(knotPost);  // (the knot lets its creatures go, and a lead comes out for each)
                 else if (nearest == 5) hitLocalStand(standHit);  // (a stand wobbles at the first blow, and breaks at the second)
+                else if (nearest == 7) {  // Player.deflectProjectile: a fireball or wind charge is turned back, and the blow does no damage
+                    mobSim_->deflectByPlayer(shot, look);
+                    playWorldSound("entity.player.attack.nodamage", SoundSource::Players, 1.0f, 1.0f);
+                }
                 else hitLocalHanging(hanging);  // (a painting breaks; a frame gives up its item, then breaks)
                 swingArm();
                 hand_.resetAttackStrength();
