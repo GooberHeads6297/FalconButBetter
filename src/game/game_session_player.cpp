@@ -61,7 +61,8 @@ void GameSession::tickFovModifier() {
 void GameSession::beginSleep(int x, int y, int z) {
     sleeping_ = true;
     advancementEvent("slept_in_bed");
-    addStat("custom/sleep_in_bed");
+    // AbstractBedBlock.getSleptInBedStatType: a straw bed counts as sleep_in_straw_bed, every other bed as sleep_in_bed.
+    addStat(registry_->type(renderer_.level().block(x, y, z)).name == "straw_bed" ? "custom/sleep_in_straw_bed" : "custom/sleep_in_bed");
     sleepTicks_ = 0;
     sleepSpawnSet_ = false;
     sleepBed_ = {x + 0.5, y + 1.0, z + 0.5};
