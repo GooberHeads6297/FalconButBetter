@@ -243,6 +243,9 @@ private:
     [[nodiscard]] bool canBoneMealOther(int x, int y, int z) const;
     bool boneMealOther(int x, int y, int z);
     bool placeDouble(int x, int y, int z, const char* name);
+    // BonemealableBlock.hasSpreadableNeighbourPos / findSpreadableNeighbourPos: a horizontal neighbour that is empty and has a full block under it.
+    [[nodiscard]] bool hasSpreadBeside(int x, int y, int z) const;
+    bool spreadBeside(int x, int y, int z, const char* name);
     void boneMealGrass(int x, int y, int z);
     void boneMealMoss(int x, int y, int z);
     void growHugeMushroom(int x, int y, int z);

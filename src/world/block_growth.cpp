@@ -257,6 +257,31 @@ void BlockPhysics::dropSelf(int x, int y, int z, const std::string& name) {
     if (const auto item = itemRegistry().find(name)) items_.spawn(ItemStack(*item, 1), x + 0.5, y + 0.5, z + 0.5, 0.0, 0.2, 0.0, 10, nextFloat() * 6.2831855f);
 }
 
+namespace {
+constexpr int kSpreadSides[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+}  // namespace
+
+bool BlockPhysics::hasSpreadBeside(int x, int y, int z) const {
+    for (const auto& side : kSpreadSides) {
+        const int bx = x + side[0], bz = z + side[1];
+        if (registry_.isAir(block(bx, y, bz)) && registry_.state(block(bx, y - 1, bz)).has(kStateOpaqueCube)) return true;
+    }
+    return false;
+}
+
+// BonemealableBlock.findSpreadableNeighbourPos, then the block's performBonemeal places its own kind there (setBlockAndUpdate).
+bool BlockPhysics::spreadBeside(int x, int y, int z, const char* name) {
+    const auto plant = registry_.find(name);
+    if (!plant || !host_.setBlock) return false;
+    const int from = nextInt(4);
+    for (int i = 0; i < 4; ++i) {
+        const int bx = x + kSpreadSides[(from + i) % 4][0], bz = z + kSpreadSides[(from + i) % 4][1];
+        if (!registry_.isAir(block(bx, y, bz)) || !registry_.state(block(bx, y - 1, bz)).has(kStateOpaqueCube)) continue;
+        return host_.setBlock(bx, y, bz, *plant);
+    }
+    return true;
+}
+
 bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
     const Block b = block(x, y, z);
     const std::string& name = registry_.type(b).name;
@@ -281,6 +306,7 @@ bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
     if (name == "short_grass" || name == "fern" || name == "short_dry_grass") return clear;
     if (name == "sunflower" || name == "lilac" || name == "rose_bush" || name == "peony" || name == "pink_petals" || name == "wildflowers") return true;
     if (name == "bush" || name == "firefly_bush") return true;
+    if (name == "red_shrub") return hasSpreadBeside(x, y, z);  // BushBlock.isValidBonemealTarget
     if (name == "rooted_dirt") return registry_.isAir(block(x, y - 1, z));
     if (name == "crimson_nylium" || name == "warped_nylium") return clear;
     if (name == "netherrack") return clear && !nyliumBeside(x, y, z).empty();
@@ -367,6 +393,7 @@ bool BlockPhysics::boneMealOther(int x, int y, int z) {
         dropSelf(x, y, z, name);
         return true;
     }
+    if (name == "red_shrub") return spreadBeside(x, y, z, "red_shrub");  // BushBlock.performBonemeal: one more beside it
     if (name == "bush" || name == "firefly_bush") {  // BonemealableBlock.getSpreadableNeighborPos: a second one beside it
         static constexpr int kSides[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         const int from = nextInt(4);
