@@ -172,10 +172,9 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
         case DispenseKind::Throw:
         case DispenseKind::Fireball:
             plan.kind = kind;
-            plan.velocity = name == "wind_charge" || kind == DispenseKind::Fireball ? shotVelocity(face, world, 1.0, 6.6666665) : shotVelocity(face, world);
-            if (name == "experience_bottle") {
-                for (double& d : plan.velocity) d *= 1.25;
-            }
+            plan.velocity = name == "experience_bottle" ? shotVelocity(face, world, 1.375, 3.0)
+                             : name == "wind_charge" || kind == DispenseKind::Fireball ? shotVelocity(face, world, 1.0, 6.6666665)
+                                                                                        : shotVelocity(face, world);
             return plan;
         case DispenseKind::EmptyBucket: {
             // BucketItemDispenseBehavior: the source goes in front. A source of the same fluid already there is left alone,
