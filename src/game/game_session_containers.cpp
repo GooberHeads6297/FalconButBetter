@@ -561,6 +561,8 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
         case StorageKind::DecoratedPot:       // (and a pot's one stack: GameSession::usePot)
         case StorageKind::Jukebox:            // (and a jukebox's disc: GameSession::useJukebox)
         case StorageKind::Campfire:           // (and a campfire's food: GameSession::useCampfire)
+        case StorageKind::EndGateway:         // (a gateway is entered, not opened)
+        case StorageKind::Brushable:          // (its item is dug out with a brush: GameSession::tickBrush)
             break;
         case StorageKind::None: break;
     }

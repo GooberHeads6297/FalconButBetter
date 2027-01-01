@@ -28,6 +28,16 @@ void GameSession::tickBrush(ItemStack& brush) {
     const bool sand = registry_->type(registry_->state(block).block).name == "suspicious_sand";
     const std::array<double, 3> where = {at[0] + 0.5, at[1] + 0.5, at[2] + 0.5};
     if (brushAt_ != at) brushStrokes_ = 0;  // (strokes on another block start the count again)
+    // BrushableBlockEntity.brush -> unpackLootTable: the first stroke rolls the block's loot once, and keeps its one item on the block (a table with more
+    // than one item gives the first, as the game does).
+    BlockStorage& brushed = storages_.ensure(at, StorageKind::Brushable, 1);
+    if (!brushed.brushRolled) {
+        brushed.brushRolled = true;
+        if (loot_) {
+            const std::vector<ItemStack> rolled = loot_->roll(sand ? "archaeology/ocean_ruin_warm" : "archaeology/ocean_ruin_cold", rng_);
+            if (!rolled.empty()) brushed.items.item(0) = rolled.front();
+        }
+    }
     brushAt_ = at;
     ++brushStrokes_;
     playWorldSound(sand ? "item.brush.brushing.sand" : "item.brush.brushing.gravel", SoundSource::Blocks, 1.0f, 1.0f, &where);
@@ -39,11 +49,9 @@ void GameSession::tickBrush(ItemStack& brush) {
     brushStrokes_ = 0;
     playWorldSound(sand ? "item.brush.brushing.sand.complete" : "item.brush.brushing.gravel.complete", SoundSource::Blocks, 1.0f, 1.0f, &where);
     setBlock(at[0], at[1], at[2], registry_->parse(sand ? "sand" : "gravel").value_or(Block::Air));
-    // (the suspicious blocks in this world are the ocean ruins': warm ones are sand, cold ones gravel)
-    if (loot_) {
-        for (const ItemStack& found : loot_->roll(sand ? "archaeology/ocean_ruin_warm" : "archaeology/ocean_ruin_cold", rng_)) {
-            itemEntities_.spawn(found, where[0], at[1] + 1.0, where[2], 0.0, 0.1, 0.0, 10, randomFloat() * 6.2831855f);
-        }
+    // BrushableBlockEntity.brushingCompleted -> dropContent: the item the strokes turned up drops, and nothing else is rolled now.
+    if (std::unique_ptr<BlockStorage> brushed = storages_.take(at); brushed && !brushed->items.item(0).isEmpty()) {
+        itemEntities_.spawn(brushed->items.item(0), where[0], at[1] + 1.0, where[2], 0.0, 0.1, 0.0, 10, randomFloat() * 6.2831855f);
     }
     if (!creative() && !wearSkipped(brush) && brush.isDamageable() && ++brush.damage >= brush.maxDamage()) {
         breakItem(brush.type());
