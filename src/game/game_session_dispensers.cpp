@@ -180,7 +180,11 @@ void GameSession::dispenseFrom(int x, int y, int z) {
                 setBlock(plan.cell[0], plan.cell[1], plan.cell[2], fluid);
                 playWorldSound(lava ? "item.bucket.empty_lava" : fish.empty() ? "item.bucket.empty" : "item.bucket.empty_fish", SoundSource::Blocks, 1.0f, 1.0f, &at);
                 // MobBucketItem.checkExtraContent: the fish goes into the water with it.
-                if (!fish.empty() && mobSim_ != nullptr) mobSim_->spawn(fish, plan.cell[0] + 0.5, plan.cell[1] + 0.5, plan.cell[2] + 0.5, /*persistent=*/true);
+                if (!fish.empty() && mobSim_ != nullptr) {
+                    if (Mob* placed = mobSim_->spawn(fish, plan.cell[0] + 0.5, plan.cell[1] + 0.5, plan.cell[2] + 0.5, /*persistent=*/true); placed != nullptr) {
+                        if (const int variant = tropicalVariantOfBucket(plan.stack.components); variant >= 0) placed->variant = variant;
+                    }
+                }
             }
             held = ItemStack(plan.replacement, 1);
             break;

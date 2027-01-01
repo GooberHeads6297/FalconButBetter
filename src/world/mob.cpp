@@ -783,6 +783,44 @@ int tropicalFishVariant(const std::function<int(int)>& below, const std::functio
 
 }  // namespace
 
+namespace {
+// TropicalFish.Pattern's serialized names, in the order of kTropicalPatterns.
+constexpr const char* kTropicalPatternNames[12] = {"kob", "sunstreak", "snooper", "dasher", "brinely", "spotty", "flopper", "stripey", "glitter", "blockfish", "betty", "clayfish"};
+}  // namespace
+
+// TropicalFish.saveToBucketTag: a bucket of a tropical fish keeps its pattern and both colours as three components. The item keeps the components
+// as text ("" for none), written here the same way for every fish; tropicalVariantOfBucket reads them back (-1 when the text has none).
+std::string tropicalBucketComponents(int variant) {
+    int which = -1;
+    for (int i = 0; i < 12; ++i) {
+        if (kTropicalPatterns[i] == (variant & 0xFFFF)) which = i;
+    }
+    if (which < 0) return std::string();
+    return std::string("minecraft:tropical_fish_pattern=") + kTropicalPatternNames[which] + ",minecraft:tropical_fish_base_color=" + kAnimalDyes[(variant >> 16) & 0xF].name + ",minecraft:tropical_fish_pattern_color=" + kAnimalDyes[(variant >> 24) & 0xF].name;
+}
+
+int tropicalVariantOfBucket(const std::string& components) {
+    const auto valueOf = [&components](const char* key) {
+        const std::string tag = std::string("minecraft:") + key + "=";
+        const std::size_t at = components.find(tag);
+        if (at == std::string::npos) return std::string();
+        const std::size_t start = at + tag.size();
+        const std::size_t end = components.find(',', start);
+        return components.substr(start, end == std::string::npos ? std::string::npos : end - start);
+    };
+    const std::string pattern = valueOf("tropical_fish_pattern"), base = valueOf("tropical_fish_base_color"), colour = valueOf("tropical_fish_pattern_color");
+    int packed = -1, baseId = -1, colourId = -1;
+    for (int i = 0; i < 12; ++i) {
+        if (pattern == kTropicalPatternNames[i]) packed = kTropicalPatterns[i];
+    }
+    for (int i = 0; i < 16; ++i) {
+        if (base == kAnimalDyes[i].name) baseId = i;
+        if (colour == kAnimalDyes[i].name) colourId = i;
+    }
+    if (packed < 0 || baseId < 0 || colourId < 0) return -1;
+    return packTropical(packed, baseId, colourId);
+}
+
 Mob* Mobs::spawn(const std::string& type, double x, double y, double z, bool persistent) {
     const MobSpecies* species = mobSpecies(type);
     if (species == nullptr) return nullptr;

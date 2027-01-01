@@ -161,6 +161,10 @@ struct MobKit {
 // tadpole's bucket have no species to put back here.
 [[nodiscard]] std::string fishBucketItem(const std::string& species);
 [[nodiscard]] std::string fishSpeciesOfBucket(const std::string& itemName);
+// TropicalFish.saveToBucketTag and its reading back: the components text a bucket of a tropical fish carries ("" for any other fish), and the packed
+// variant read from such text (-1 when it has none).
+[[nodiscard]] std::string tropicalBucketComponents(int variant);
+[[nodiscard]] int tropicalVariantOfBucket(const std::string& components);
 
 // What a villager works with (world/trading.hpp): the profession one of the blocks within sixteen blocks gave it (Villager's POI claim,
 // Villager.assignProfessionWhenSpawned and VillagerProfession), the level its experience buys (Villager.setVillagerXp), the offers of that
