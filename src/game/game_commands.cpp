@@ -1081,6 +1081,11 @@ void CommandRunner::summon() {
         s.strikeLightning(static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)), static_cast<int>(std::floor(at.z)));
     } else if (entity == "area_effect_cloud") {
         s.summonAreaEffectCloud(at.x, at.y, at.z);
+    } else if (entity == "breeze_wind_charge") {
+        // BreezeWindCharge: a wind charge put down where the command is run, at rest, with no owner (no mob and no player is to blame for a burst). It bursts on
+        // whatever it meets, as one the breeze shot does.
+        if (!s.mobSim_) return fail(tr("commands.summon.failed"));
+        s.mobSim_->shoot(Projectile::Kind::WindCharge, at.x, at.y, at.z, 0.0, 0.0, 0.0, 1.0f, 0);
     } else if (entity == "interaction" || entity == "marker" || entity == "ominous_item_spawner") {
         // Interaction and Marker draw nothing in the game, and an ominous item spawner shows only the item it holds, which a bare summon does not give it:
         // they are put down and not kept, since no selector of Falcon finds an entity of these kinds yet.
