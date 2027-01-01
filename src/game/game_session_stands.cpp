@@ -200,4 +200,39 @@ bool GameSession::interactLocalStand(int id, bool offhand, double hitY) {
     return swapStandSlot(stand->slots[slot], held, creative());
 }
 
+// The stands of this world, for the save: where each one stands, which way it faces, its flags and what it wears and holds. Its pose is not
+// kept: nothing in this game poses a stand yet.
+std::vector<SavedStand> GameSession::savedStands() const {
+    std::vector<SavedStand> out;
+    out.reserve(localStands_.size());
+    for (const LocalStand& stand : localStands_) {
+        SavedStand saved;
+        saved.x = stand.x;
+        saved.y = stand.y;
+        saved.z = stand.z;
+        saved.yaw = stand.yaw;
+        saved.flags = stand.flags;
+        saved.slots = stand.slots;
+        out.push_back(std::move(saved));
+    }
+    return out;
+}
+
+void GameSession::loadStands(const std::vector<SavedStand>& stands) {
+    localStands_.clear();
+    nextStandId_ = 1;
+    for (const SavedStand& saved : stands) {
+        LocalStand stand;
+        stand.id = nextStandId_++;
+        stand.x = saved.x;
+        stand.y = saved.y;
+        stand.z = saved.z;
+        stand.yaw = saved.yaw;
+        stand.flags = saved.flags;
+        stand.slots = saved.slots;
+        localStands_.push_back(std::move(stand));
+    }
+    if (!localStands_.empty()) falcon::log::line("the save has %zu armor stands\n", localStands_.size());
+}
+
 }  // namespace falcon

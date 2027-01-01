@@ -1252,6 +1252,8 @@ private:
     void renderSpawnerMobs(const std::array<double, 3>& camPos);   // (game_session_spawners.cpp: the mob turning in each spawner)
     [[nodiscard]] std::vector<SavedHanging> savedHangings() const;
     void loadHangings(const std::vector<SavedHanging>& hangings);
+    [[nodiscard]] std::vector<SavedStand> savedStands() const;
+    void loadStands(const std::vector<SavedStand>& stands);
     // The game's painting variants (data/minecraft/painting_variant), read once; empty when the game's files are missing.
     [[nodiscard]] const std::vector<PaintingVariant>& paintingVariants();
 
@@ -1274,6 +1276,7 @@ private:
         std::vector<SavedBoat> boats;
         std::vector<SavedMinecart> minecarts;
         std::vector<SavedHanging> hangings;
+        std::vector<SavedStand> stands;  // the armor stands of this dimension
         std::vector<SavedModEntity> modEntities;  // the mod entities of this dimension: the ones that asked to be saved come back with it
         ModWorldData modData;  // what the mods keep in this dimension (the live store while the player is here, stashed when they travel)
         NbtTag maps;           // the maps of this dimension (MapStore::toNbt): a map belongs to the level it pictures, as MapItemSavedData does

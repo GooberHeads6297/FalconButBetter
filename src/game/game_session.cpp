@@ -784,6 +784,7 @@ void GameSession::loadSave() {
     loadBoats(saved.boats);
     loadMinecarts(saved.minecarts);
     loadHangings(saved.hangings);
+    loadStands(saved.stands);
     loadModEntities(saved.modEntities);  // (the mod entities that asked to be kept, in the dimension the world was left in)
     storages_.fromNbt(saved.containers);
     signs_.fromNbt(saved.signs);
@@ -859,6 +860,7 @@ void GameSession::save(bool inBackground) {
     out.boats = dims_[0].boats;
     out.minecarts = dims_[0].minecarts;
     out.hangings = dims_[0].hangings;
+    out.stands = dims_[0].stands;
     out.modEntities = dims_[0].modEntities;
     out.containers = dims_[0].containers;
     out.signs = dims_[0].signs;
@@ -900,6 +902,7 @@ void GameSession::save(bool inBackground) {
         other.boats = dim.boats;
         other.minecarts = dim.minecarts;
         other.hangings = dim.hangings;
+        other.stands = dim.stands;
         other.modEntities = dim.modEntities;
         other.containers = dim.containers;
         other.signs = dim.signs;

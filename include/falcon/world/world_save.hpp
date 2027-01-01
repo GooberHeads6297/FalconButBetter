@@ -109,6 +109,15 @@ struct SavedHanging {
     ItemStack item;       // what a frame holds (empty for a painting)
 };
 
+// An armor stand put down in a dimension: where its feet are, its yaw, its flags (1 small, 4 arms, 8 no base plate) and what it wears and
+// holds: head, chest, legs, feet, main hand, off hand (an empty stack for an empty slot).
+struct SavedStand {
+    double x = 0.0, y = 0.0, z = 0.0;
+    float yaw = 0.0f;
+    int flags = 0;
+    std::array<ItemStack, 6> slots{};
+};
+
 // A boat that was put down in a dimension: what it is (its item/entity name, "oak_boat"), where, which way it points and how it was moving.
 struct SavedBoat {
     std::string type;
@@ -191,6 +200,7 @@ struct WorldSave {
     std::vector<SavedBoat> boats;  // the boats the player put down in this dimension
     std::vector<SavedMinecart> minecarts;  // the minecarts the player put down in this dimension
     std::vector<SavedHanging> hangings;  // the paintings and item frames hung in this dimension
+    std::vector<SavedStand> stands;      // the armor stands put down in this dimension
     std::map<std::string, std::string> gameRules;  // the game rules that differ from their defaults (/gamerule)
     int difficulty = -1;                           // -1: not stored
     std::map<std::string, std::int64_t> stats;     // the statistics ("custom/jump", "mined/stone", ...)
