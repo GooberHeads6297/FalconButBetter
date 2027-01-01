@@ -366,7 +366,7 @@ struct Projectile {
     int ownerId = 0;
     // What the bow that shot it was enchanted with (an arrow the player shot; a mob's carries none of this). Power is already read into
     // `damage` when the arrow leaves; these are what the target feels beyond the damage.
-    float knockback = 0.0f;  // punch: the push it adds to what it hits (0.5 a block a level)
+    float knockback = 0.0f;  // punch: the level, which AbstractArrow.doKnockback pushes by (times 0.6 and the resistance)
     int pierce = 0;          // piercing: how many more bodies it goes through
     bool flame = false;      // flame: what it hits is set alight
     bool crit = false;       // a full draw: the damage gains a random half again (AbstractArrow's own crit roll)

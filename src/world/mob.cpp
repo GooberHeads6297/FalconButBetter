@@ -3634,7 +3634,18 @@ void Mobs::tickShots(const MobTick& in) {
                 if (p.crit) amount += static_cast<float>(randomInt(static_cast<int>(amount) / 2 + 2));
                 const bool fireball = p.kind == Projectile::Kind::SmallFireball;
                 if (fireball) amount = p.damage;
-                hurt(m.id, amount, p.x - p.vx, p.z - p.vz, 0.4f + p.knockback, /*byPlayer=*/p.ownerId < 0);
+                // LivingEntity.hurt's own 0.4 knockback, then AbstractArrow.doKnockback's punch once the hit counted: a push along the arrow's horizontal
+                // motion of level * 0.6 * (1 - knockback resistance), and a lift of 0.1. It goes straight into the velocity (Entity.push), not through LivingEntity.knockback.
+                if (hurt(m.id, amount, p.x - p.vx, p.z - p.vz, 0.4f, /*byPlayer=*/p.ownerId < 0) && p.knockback > 0.0f) {
+                    const double horizontal = std::sqrt(p.vx * p.vx + p.vz * p.vz);
+                    const double resist = 1.0 - static_cast<double>(meleeKnockbackResistance(m.species->id));
+                    if (horizontal > 0.0 && resist > 0.0) {
+                        const double scale = static_cast<double>(p.knockback) * 0.6 * resist / horizontal;
+                        m.vx += p.vx * scale;
+                        m.vy += 0.1;
+                        m.vz += p.vz * scale;
+                    }
+                }
                 if (p.flame || fireball) m.burn = std::max(m.burn, 100);  // (flame: four seconds alight, as fire aspect's own)
                 // #creeper_drop_music_discs: a creeper a skeleton shoots dead leaves a disc.
                 if (mobArrow && m.dead() && std::string_view(m.species->id) == "creeper" && host_.dropItem) {

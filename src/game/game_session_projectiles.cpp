@@ -39,7 +39,7 @@ int faceToward(int bx, int by, int bz, double x, double y, double z) {
 
 // ItemStack.getEnchantments over the data of this world: what the bow or crossbow in the hand adds to its shot. It is the one place the
 // enchantment side has to be filled in: power is the bow's `minecraft:damage` effect (EnchantmentDef::damage, added to the arrow's own
-// damage: 1 point, and half again a level), punch is `minecraft:knockback` (the game's half a block a level), and flame, infinity,
+// damage: 1 point, and half again a level), punch is `minecraft:knockback` (one a level, read as it is), and flame, infinity,
 // multishot, piercing and quick charge are read by their ids. An item with no enchantments, or a world whose files have none, adds
 // nothing.
 GameSession::ArrowHooks GameSession::arrowHooks(const ItemStack& weapon) {
@@ -49,7 +49,7 @@ GameSession::ArrowHooks GameSession::arrowHooks(const ItemStack& weapon) {
     if (registry == nullptr) return hooks;
     // (a bow's only damage effect is power; a victim is not named, so the unconditional ones all count)
     hooks.damageBonus = enchantmentAttackBonus(weapon, std::string_view(), *registry);
-    hooks.knockback = enchantmentEffectValue(weapon, "minecraft:knockback", *registry) * 0.5f;  // punch (LivingEntity.knockback's own 0.5)
+    hooks.knockback = enchantmentEffectValue(weapon, "minecraft:knockback", *registry);  // punch: the level itself (punch.json adds 1 a level; AbstractArrow.doKnockback's f)
     hooks.pierce = enchantmentLevel(weapon, "minecraft:piercing");
     hooks.multishot = enchantmentLevel(weapon, "minecraft:multishot");
     hooks.quickCharge = enchantmentLevel(weapon, "minecraft:quick_charge");
