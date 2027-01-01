@@ -250,7 +250,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"armadillo", MobKind::Passive, 12.0f, 0.14f, 0.0f, 16.0f, 0, 1, {{}}},
         {"sniffer", MobKind::Passive, 14.0f, 0.1f, 0.0f, 16.0f, 0, 1, {{}}},
         {"allay", MobKind::Passive, 20.0f, 0.1f, 0.0f, 16.0f, kMobFlies | kMobNoFallDamage, 0, {{}}, 48.0f},
-        {"breeze", MobKind::Hostile, 30.0f, 0.63f, 3.0f, 24.0f, kMobNoFallDamage, 10, {{{"breeze_rod", 1, 2, 1.0f, true}}}},
+        {"breeze", MobKind::Hostile, 30.0f, 0.63f, 3.0f, 24.0f, kMobNoFallDamage, 10, {{{"breeze_rod", 1, 2, 1.0f, true, 1.0f, 2.0f, 0.0f, 0.0f}}}},
         {"creaking", MobKind::Hostile, 1.0f, 0.4f, 3.0f, 32.0f, 0, 0, {{}}},
         {"tadpole", MobKind::Passive, 6.0f, 1.0f, 0.0f, 16.0f, kMobSwims | kMobWaterBound, 1, {{}}},
         {"turtle", MobKind::Passive, 30.0f, 0.25f, 0.0f, 16.0f, 0, 1, {{{"seagrass", 0, 2, 1.0f}}}},
