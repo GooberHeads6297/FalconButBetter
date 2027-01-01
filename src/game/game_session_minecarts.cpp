@@ -16,6 +16,32 @@ using namespace session;
 
 namespace {
 
+// How many slots a cart's container has (MinecartChest.getContainerSize 27, MinecartHopper.getContainerSize 5); none for the other carts.
+int cartStorageSize(const std::string& type) {
+    if (type == "chest_minecart") return 27;
+    if (type == "hopper_minecart") return 5;
+    return 0;
+}
+
+// One item of `from` into the first slot of `to` that takes it: a stack of its own kind with room, or an empty slot (HopperBlockEntity.addItem).
+bool putOneCartItem(ItemStack& from, Container& to) {
+    for (int slot = 0; slot < to.size(); ++slot) {
+        ItemStack& into = to.item(slot);
+        if (into.isEmpty()) {
+            into = from.copyWithCount(1);
+        } else if (isSameItemSameComponents(into, from) && into.count < into.maxStackSize()) {
+            into.grow(1);
+        } else {
+            continue;
+        }
+        from.shrink(1);
+        if (from.isEmpty()) from = ItemStack();
+        to.setChanged();
+        return true;
+    }
+    return false;
+}
+
 bool isMinecartItem(const std::string& name) {
     return name == "minecart" || (name.size() > 9 && name.compare(name.size() - 9, 9, "_minecart") == 0);
 }
@@ -242,11 +268,30 @@ void GameSession::attackLocalMinecart(int id) {
     causeExhaustion(0.1f);
 }
 
-// MinecartChest.interact: the chest of the cart opens for the player, who stays on their feet.
-void GameSession::openLocalChestCart(int id) {
+// MinecartChest.interact / MinecartHopper.interact: the container of the cart opens for the player, who stays on their feet.
+void GameSession::openLocalContainerCart(int id) {
     LocalMinecart* cart = localMinecart(id);
     if (cart == nullptr || remote_) return;
-    openLocalMenu(RemoteMenuKind::Chest, 3, &cart->items, false, text("entity.minecraft.chest_minecart"), StorageKind::None, nullptr);
+    if (cart->type == "hopper_minecart") openLocalMenu(RemoteMenuKind::Hopper, 0, &cart->items, false, text("entity.minecraft.hopper_minecart"), StorageKind::None, nullptr);
+    else openLocalMenu(RemoteMenuKind::Chest, 3, &cart->items, false, text("entity.minecraft.chest_minecart"), StorageKind::None, nullptr);
+}
+
+// MinecartHopper.suckInItems: one item from the container on the block above the cart (the middle of the cart, plus one), else the items lying in
+// the cart's box grown 0.25 sideways, a stack at a time. The game runs it each tick the cart is enabled.
+void GameSession::tryHopperCart(LocalMinecart& cart) {
+    if (remote_ || !cart.hopperEnabled) return;
+    const int bx = static_cast<int>(std::floor(cart.body.x));
+    const int by = static_cast<int>(std::floor(cart.body.y + 0.5));
+    const int bz = static_cast<int>(std::floor(cart.body.z));
+    if (hopperPull(bx, by, bz, cart.items)) return;
+    const double x = cart.body.x, y = cart.body.y, z = cart.body.z;
+    const Aabb box{x - 0.49 - 0.25, y, z - 0.49 - 0.25, x + 0.49 + 0.25, y + MinecartBody::kHeight, z + 0.49 + 0.25};
+    for (ItemEntity& entity : itemEntities_.items()) {
+        if (entity.stack.isEmpty() || !entity.box().intersects(box)) continue;
+        bool took = false;
+        while (!entity.stack.isEmpty() && putOneCartItem(entity.stack, cart.items)) took = true;
+        if (took) return;
+    }
 }
 
 void GameSession::destroyLocalMinecart(int id, bool dropItem) {
@@ -316,6 +361,8 @@ void GameSession::tickLocalMinecarts() {
                 if (lit != cart.body.poweredRailLit) setBlock(cell[0], cell[1], cell[2], registry_->with(rail, "powered", cart.body.poweredRailLit ? "true" : "false"));
             }
         }
+        if (cart.body.onPoweredRail) cart.hopperEnabled = !cart.body.poweredRailLit;  // (PoweredRailBlock.activateMinecart: the rail's power switches a hopper cart)
+        if (cart.type == "hopper_minecart") tryHopperCart(cart);
         if (logTicks) {
             const double speed = std::hypot(cart.body.vx, cart.body.vz);
             falcon::log::line("FALCON_MINECART: #%d %s at %.3f %.3f %.3f speed %.3f %s%s%s\n", cart.id, cart.type.c_str(), cart.body.x, cart.body.y, cart.body.z, speed,
@@ -402,10 +449,8 @@ void GameSession::loadMinecarts(const std::vector<SavedMinecart>& minecarts) {
         cart.body.vy = saved.vy;
         cart.body.vz = saved.vz;
         cart.type = saved.type;
-        if (cart.type == "chest_minecart") {
-            cart.items = SimpleContainer(27);
-            for (std::size_t slot = 0; slot < saved.items.size() && slot < 27; ++slot) cart.items.setItem(static_cast<int>(slot), saved.items[slot]);
-        }
+        cart.items = SimpleContainer(cartStorageSize(cart.type));
+        for (std::size_t slot = 0; slot < saved.items.size() && slot < static_cast<std::size_t>(cart.items.size()); ++slot) cart.items.setItem(static_cast<int>(slot), saved.items[slot]);
         cart.id = nextMinecartId_++;
         cart.xo = cart.body.x;
         cart.yo = cart.body.y;
@@ -449,7 +494,7 @@ bool GameSession::spawnTestMinecart(const std::string& type, bool ride) {
     const int bx = static_cast<int>(std::floor(aheadX)), bz = static_cast<int>(std::floor(aheadZ));
     LocalMinecart cart;
     cart.type = type;
-    if (type == "chest_minecart") cart.items = SimpleContainer(27);
+    cart.items = SimpleContainer(cartStorageSize(type));
     cart.body.x = aheadX;
     cart.body.z = aheadZ;
     cart.body.y = player_.y;

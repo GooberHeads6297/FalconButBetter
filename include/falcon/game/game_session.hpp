@@ -666,7 +666,7 @@ private:
     void tickHoppers();
     bool insertOneItem(ItemStack& stack, const std::vector<std::pair<std::array<int, 3>, BlockStorage*>>& targets, bool fromAbove);
     bool hopperPush(int x, int y, int z, BlockStorage& hopper);
-    bool hopperPull(int x, int y, int z, BlockStorage& hopper);
+    bool hopperPull(int x, int y, int z, Container& into);  // (also a hopper cart's: its five slots are the target)
     bool hopperCollect(int x, int y, int z, BlockStorage& hopper);
     [[nodiscard]] std::vector<std::pair<std::array<int, 3>, BlockStorage*>> hopperContainers(int x, int y, int z);
     void tickSpawners();  // BaseSpawner.serverTick for every spawner whose chunk is loaded
@@ -1044,15 +1044,19 @@ private:
         float yawo = 0.0f, tilto = 0.0f;
         // The detector rail this cart is standing on (DetectorRailBlock.checkPressed: it gives a signal while a cart is on it), or -1s.
         std::array<int, 3> detector = {-1, -1, -1};
-        // A chest cart's 27 slots (MinecartChest.getContainerSize); empty for the other carts.
+        // A chest cart's 27 slots (MinecartChest.getContainerSize), a hopper cart's 5 (MinecartHopper.getContainerSize); empty for the other carts.
         SimpleContainer items{0};
+        // MinecartHopper.setEnabled: a hopper cart on a lit powered rail takes nothing in. It is on until a powered rail says otherwise.
+        bool hopperEnabled = true;
     };
     bool placeMinecart(ItemStack& stack);  // MinecartItem.use: a cart on the rail the player looks at
     [[nodiscard]] int localMinecartUnderCrosshair(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance = nullptr) const;
     [[nodiscard]] LocalMinecart* localMinecart(int id);
     void boardLocalMinecart(int id);
-    // MinecartChest.interact: a right click opens the cart's chest (the player does not sit in it).
-    void openLocalChestCart(int id);
+    // MinecartChest.interact / MinecartHopper.interact: a right click opens the cart's container (the player does not sit in it).
+    void openLocalContainerCart(int id);
+    // MinecartHopper.tryConsumeItems: a hopper cart takes one item from the container above it, or else the items lying in its box.
+    void tryHopperCart(LocalMinecart& cart);
     void dismountLocalMinecart();
     // Player.attack on a cart (VehicleEntity.hurtServer): the blow lands; at more than 40 damage the cart breaks into its item.
     void attackLocalMinecart(int id);
