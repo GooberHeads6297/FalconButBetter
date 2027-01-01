@@ -87,7 +87,13 @@ void GameSession::dispenseFrom(int x, int y, int z) {
     };
     ItemStack& held = storage->items.item(slot);
     const DispensePlan plan = planDispense(held, face, x, y, z, world, dropper);
-    playWorldSound(dispenseSound(plan.kind), SoundSource::Blocks, 1.0f, 1.0f, &at);
+    // ShootProjectileDispenseBehavior.playSuccessSound: a fire charge has its own shot (a blaze, loud, and a pitch that
+    // triangles between 0.8 and 1.2); the other shots make the launch sound.
+    if (plan.kind == DispenseKind::Fireball) {
+        playWorldSound("entity.blaze.shoot", SoundSource::Blocks, 2.0f, 1.0f + (randomFloat() - randomFloat()) * 0.2f, &at);
+    } else {
+        playWorldSound(dispenseSound(plan.kind), SoundSource::Blocks, 1.0f, 1.0f, &at);
+    }
     // DefaultDispenseItemBehavior's spawnItem: the toss an ItemEntity's own constructor gives a stack (a tenth either way,
     // two tenths up). Also the fallback when a behaviour that the plan allowed turns out to do nothing here.
     const auto throwOut = [this, &plan] {
