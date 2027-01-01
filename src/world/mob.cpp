@@ -78,6 +78,7 @@ float soundVolume(std::string_view species) {
     if (species == "camel") return 0.8f;  // AbstractHorse.getSoundVolume
     if (species == "camel_husk") return 0.8f;  // AbstractHorse.getSoundVolume
     if (species == "warden") return 4.0f;  // Warden.getSoundVolume
+    if (species == "ghast") return 5.0f;  // Ghast.getSoundVolume
     return 1.0f;
 }
 
