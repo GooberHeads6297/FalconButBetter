@@ -154,6 +154,7 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
             if (biome.ends_with("river") ? randomInt(15) != 0 : (randomInt(40) != 0 || gy >= 58)) continue;
         }
         if (category == SpawnCategory::Monster) {
+            if (id == "ghast" && randomInt(20) != 0) continue;  // (Ghast.checkGhastSpawnRules: a try in twenty, else no spawn)
             // Endermite and Silverfish (checkAnyLightMonsterSpawnRules): no light test, but no player within 5 blocks.
             if ((id == "endermite" || id == "silverfish") && dx * dx + dy * dy + dz * dz <= 25.0) continue;
             if (in.dimension == 0 && id != "endermite" && id != "silverfish") {  // Monster.isDarkEnoughToSpawnMonsters: no block light at all, and the sky's under what the night leaves
