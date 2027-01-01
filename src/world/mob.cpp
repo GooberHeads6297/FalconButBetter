@@ -1071,11 +1071,17 @@ void Mobs::pickUpItems(std::vector<ItemEntity>& items) {
 // ---------------------------------------------------------------------------------------------------------------
 // The animals (world/breeding.hpp)
 
-// AgeableMob's box: a baby's is half of the size its species' renderer gives.
+// LivingEntity.getAgeScale: the fraction of the grown size a baby's box is. Most are 0.5; a species that overrides getAgeScale says its own.
+float babyAgeScale(std::string_view species) {
+    if (species == "armadillo") return 0.6f;  // Armadillo.getAgeScale
+    return 0.5f;
+}
+
+// AgeableMob's box: a baby's is the size its species' getAgeScale gives of the size its renderer gives.
 void Mobs::applyAgeSize(Mob& m) const {
     float w = 0.0f, h = 0.0f;
     if (m.species == nullptr || !MobRenderer::sizeOf(m.species->id, w, h)) return;
-    const float scale = animalScale(m.growingAge);
+    const float scale = animalIsBaby(m.growingAge) ? babyAgeScale(m.species->id) : 1.0f;
     m.width = w * scale;
     m.height = h * scale;
 }
