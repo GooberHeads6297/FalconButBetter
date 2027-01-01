@@ -141,17 +141,19 @@ bool GameSession::playerInsideBlock(const char* name) const {
 // Four seconds in a portal (at once in creative) and the player is taken through; the purple fades in meanwhile and out again once they step out.
 void GameSession::tickPortal() {
     if (remote_ || !ready_ || dead_) return;
-    if (gatewayCooldown_ > 0) --gatewayCooldown_;
     const bool inNether = playerInsideBlock("nether_portal");
     const bool inEnd = playerInsideBlock("end_portal");
-    if (dimension_ == 2 && gatewayCooldown_ == 0) {  // an End gateway carries the player at once (EndGatewayBlock: getPortalTransitionTime 0)
+    if (dimension_ == 2) {  // an End gateway carries the player at once (EndGatewayBlock: getPortalTransitionTime 0)
         const Aabb box = player_.boundingBox();
         for (int bx = fl(box.minX); bx <= fl(box.maxX); ++bx) {
             for (int by = fl(box.minY); by <= fl(box.maxY); ++by) {
                 for (int bz = fl(box.minZ); bz <= fl(box.maxZ); ++bz) {
                     if (!isBlockNamed(renderer_.level().block(bx, by, bz), "end_gateway")) continue;
+                    BlockStorage& gateway = storages_.ensure({bx, by, bz}, StorageKind::EndGateway);
+                    if (gateway.gatewayCooldown > 0) continue;  // (TheEndGatewayBlockEntity.isCoolingDown: a gateway that has just carried someone is dark)
                     std::array<double, 3> destination{};
                     if (endGatewayDestination(bx, by, bz, destination)) {
+                        gateway.gatewayCooldown = 40;
                         teleportInEnd(destination[0], destination[1], destination[2]);
                         advancementEvent("enter_block", {}, {}, "end_gateway");
                         return;

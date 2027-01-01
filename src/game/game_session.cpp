@@ -833,7 +833,6 @@ void GameSession::loadSave() {
     dragonEggPlaced_ = false;
     dragonGatewayOrder_.clear();
     endGatewayPositions_.clear();
-    gatewayCooldown_ = 0;
     if ((saved.dimension == 1 || saved.dimension == 2) && saved.hasPlayer) travelTo(saved.dimension, saved.player.x, saved.player.y, saved.player.z, false);  // (back in the Nether or the End)
 }
 

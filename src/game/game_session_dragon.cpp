@@ -165,6 +165,7 @@ void GameSession::placeEndGatewayAt(int x, int y, int z) {
     }
     portalEdit_ = false;
     endGatewayPositions_.push_back({x, y, z});
+    storages_.ensure({x, y, z}, StorageKind::EndGateway);
     const std::array<double, 3> at = {x + 0.5, y + 0.5, z + 0.5};
     playWorldSound("block.end_gateway.spawn", SoundSource::Blocks, 1.0f, 1.0f, &at);
 }
@@ -369,6 +370,19 @@ bool GameSession::endGatewayDestination(int x, int, int z, std::array<double, 3>
     return true;
 }
 
+// TheEndGatewayBlockEntity.portalTick for every gateway of the End: its age goes up; one that is dark counts its cooldown down, and one that is not
+// fires its attention (triggerCooldown: dark for 40 ticks) every 2400 ticks.
+void GameSession::tickEndGateways() {
+    if (remote_ || dimension_ != 2) return;
+    for (auto& entry : storages_.all()) {
+        BlockStorage* gateway = entry.second.get();
+        if (gateway->kind != StorageKind::EndGateway) continue;
+        ++gateway->gatewayAge;
+        if (gateway->gatewayCooldown > 0) --gateway->gatewayCooldown;
+        else if (gateway->gatewayAge % 2400 == 0) gateway->gatewayCooldown = 40;
+    }
+}
+
 // TheEndGatewayBlockEntity's teleportation: the player is put on the ground at the far portal, at rest, and the gateway stays dark for its cooldown (40 ticks). The
 // chunks there may have to be loaded first, so the loading screen holds them, as a /tp does.
 void GameSession::teleportInEnd(double x, double y, double z) {
@@ -377,7 +391,6 @@ void GameSession::teleportInEnd(double x, double y, double z) {
     player_.vx = player_.vy = player_.vz = 0.0;
     player_.fallDistance = 0.0;
     if (physics_) physics_->reset();
-    gatewayCooldown_ = 40;
     playWorldSound("block.portal.travel", SoundSource::Players, 0.25f, randomFloat() * 0.4f + 0.8f, &from);
     holdForLoading();
     falcon::log::line("end gateway: the player is at %.2f %.2f %.2f\n", x, y, z);  // (a test aid)

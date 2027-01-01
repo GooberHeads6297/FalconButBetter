@@ -1286,6 +1286,7 @@ private:
     void placeDragonEgg();
     void spawnNewGateway();
     void placeEndGatewayAt(int x, int y, int z);
+    void tickEndGateways();  // (game_session_dragon.cpp: each gateway's age and cooldown, the attention every 2400 ticks)
     void placeEndIslandAt(int x, int y, int z);
     bool writeEndBlock(int x, int y, int z, Block block);
     bool endGatewayDestination(int x, int y, int z, std::array<double, 3>& out);
@@ -1515,7 +1516,6 @@ private:
     bool dragonEggPlaced_ = false;                  // the egg of the first kill was put on the podium
     std::vector<int> dragonGatewayOrder_;           // the gateway ring indices not used yet (EnderDragonFight.gateways, shuffled)
     std::vector<std::array<int, 3>> endGatewayPositions_;  // the gateways placed in this visit (for their particles)
-    int gatewayCooldown_ = 0;                       // the ticks a gateway is dark after carrying the player (TheEndGatewayBlockEntity.teleportCooldown)
     std::unique_ptr<Mobs> mobSim_;  // the mobs that live in this world (singleplayer)
     int sinceAttack_ = 100;         // ticks since the player last swung at a mob (the attack cooldown)
     StepClock stepClock_;
