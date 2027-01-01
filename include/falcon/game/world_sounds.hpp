@@ -64,6 +64,11 @@ inline constexpr BlockKindEvent kBlockKindEvents[] = {
     // A nether wart has its own break event and is planted with the nether wart item's sound.
     {"nether_wart", "break", "block.nether_wart.break"},
     {"nether_wart", "place", "item.nether_wart.plant"},
+    // Sweet berry bushes, and the firefly bush that shares their sounds.
+    {"sweet_berry_bush", "break", "block.sweet_berry_bush.break"},
+    {"sweet_berry_bush", "place", "block.sweet_berry_bush.place"},
+    {"firefly_bush", "break", "block.sweet_berry_bush.break"},
+    {"firefly_bush", "place", "block.sweet_berry_bush.place"},
 };
 
 // The event a block's kind plays: its own row, else "block.<set>.<kind>" from its sound set. An empty result plays nothing.
