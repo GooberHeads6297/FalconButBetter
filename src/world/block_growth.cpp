@@ -330,6 +330,11 @@ bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
         return plant->underWater ? registry_.type(ahead).name == "water" : registry_.isAir(ahead);
     }
     if (name == "red_shrub") return hasSpreadBeside(x, y, z);  // BushBlock.isValidBonemealTarget
+    if (name == "sea_pickle") {  // SeaPickleBlock.isValidBonemealTarget: alive (in water) on a coral_blocks block
+        static constexpr const char* kCoral[] = {"tube_coral_block", "brain_coral_block", "bubble_coral_block", "fire_coral_block", "horn_coral_block"};
+        const std::string& under = registry_.type(block(x, y - 1, z)).name;
+        return registry_.get(b, "waterlogged") == "true" && std::find(std::begin(kCoral), std::end(kCoral), under) != std::end(kCoral);
+    }
     if (name == "shelf_mushroom") return registry_.get(b, "age") == "0";  // ShelfMushroomBlock.isValidBonemealTarget: not yet grown
     if (name == "seagrass") return registry_.type(block(x, y + 1, z)).name == "water";  // SeagrassBlock.isValidBonemealTarget: water above it
     if (name == "tall_dry_grass") return hasSpreadBeside(x, y, z);  // TallDryGrassBlock: the spot beside that short dry grass can stand on
@@ -427,6 +432,34 @@ bool BlockPhysics::boneMealOther(int x, int y, int z) {
         while (!plant->underWater && more < 25 && nextInt(1000) < 826) ++more;
         int at = hy;
         for (int i = 0; i < more && growClimber(x, at, z, block(x, at, z)); ++i) at += plant->dy;
+        return true;
+    }
+    if (name == "sea_pickle") {  // SeaPickleBlock.performBonemeal: the pickles spread over the coral round about in a five-column spiral, one cell in six
+        static constexpr const char* kCoral[] = {"tube_coral_block", "brain_coral_block", "bubble_coral_block", "fire_coral_block", "horn_coral_block"};
+        const auto pickle = registry_.find("sea_pickle");
+        if (!pickle || !host_.setBlock) return false;
+        int width = 1, shift = 0, phase = 0;
+        for (int column = 0; column < 5; ++column) {
+            for (int dz = 0; dz < width; ++dz) {
+                for (int py = y - 1; py < y + 1; ++py) {
+                    const int px = x - 2 + column, pz = z - shift + dz;
+                    if (px == x && py == y && pz == z) continue;
+                    if (nextInt(6) != 0) continue;
+                    const std::string& under = registry_.type(block(px, py - 1, pz)).name;
+                    if (registry_.type(block(px, py, pz)).name != "water" || std::find(std::begin(kCoral), std::end(kCoral), under) == std::end(kCoral)) continue;
+                    host_.setBlock(px, py, pz, registry_.with(*pickle, "pickles", std::to_string(nextInt(4) + 1)));
+                }
+            }
+            if (phase < 2) {
+                width += 2;
+                shift += 1;
+            } else {
+                width -= 2;
+                shift -= 1;
+            }
+            ++phase;
+        }
+        host_.setBlock(x, y, z, registry_.with(b, "pickles", "4"));
         return true;
     }
     if (name == "shelf_mushroom") {  // ShelfMushroomBlock.performBonemeal: one more year on it
