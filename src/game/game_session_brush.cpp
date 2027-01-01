@@ -128,4 +128,63 @@ void GameSession::renderBrushedItems(const std::array<double, 3>& camPos) {
     }
 }
 
+// ShelfRenderer, simplified: each place with an item shows it flat on the front of the shelf, one to each third of the face, centred on the row. The
+// game's own item positions (its alignment to the bottom, its tilt) are not matched.
+void GameSession::renderShelfItems(const std::array<double, 3>& camPos) {
+    if (remote_ || storages_.size() == 0) return;
+    const Matrix4f viewProj = renderer_.viewProjection();
+    const std::array<float, 3> fogColor = renderer_.fogColor();
+    const std::array<float, 2> fogRange = renderer_.fogRange(static_cast<float>(renderDistance()) * 16.0f);
+    SpriteRenderer& sprites = renderer_.sprites();
+    constexpr double kHalf = 0.15;
+    for (const auto& [pos, storage] : storages_.all()) {
+        if (storage->kind != StorageKind::Shelf) continue;
+        if (!renderer_.isChunkVisible(chunkOf(pos[0]), chunkOf(pos[2]))) continue;
+        const double dx = pos[0] + 0.5 - camPos[0], dy = pos[1] + 0.5 - camPos[1], dz = pos[2] + 0.5 - camPos[2];
+        if (dx * dx + dy * dy + dz * dz > 64.0 * 64.0) continue;  // (BlockEntityRenderer.getViewDistance)
+        const Block shelf = renderer_.level().block(pos[0], pos[1], pos[2]);
+        if (registry_->type(shelf).name != "shelf") continue;
+        const std::string_view facing = registry_->get(shelf, "facing");
+        // The front: the plane the items lie in (a fixed z for a north or south front, a fixed x for an east or west one), and the cell outside it.
+        const bool northOrSouth = facing == "north" || facing == "south";
+        const double zPlane = facing == "north" ? pos[2] - 0.01 : pos[2] + 1.01;
+        const double xPlane = facing == "west" ? pos[0] - 0.01 : pos[0] + 1.01;
+        int outX = 0, outZ = 0;
+        if (facing == "north") outZ = -1;
+        else if (facing == "south") outZ = 1;
+        else if (facing == "west") outX = -1;
+        else outX = 1;
+        int sky = 15, blockLight = 0;
+        renderer_.lightAtWithCarried(pos[0] + outX, pos[1], pos[2] + outZ, sky, blockLight);
+        const std::array<float, 3> tint = entityLightColor(sky, blockLight, static_cast<float>(services_.options.gamma));
+        for (int slot = 0; slot < 3; ++slot) {
+            const ItemStack& item = storage->items.item(slot);
+            if (item.isEmpty()) continue;
+            // Across the front, from the left as it is looked at: the middle of the third this place is.
+            const double across = (slot + 0.5) / 3.0;
+            const double cy = pos[1] + 0.5;
+            std::array<double, 3> centre{};
+            if (northOrSouth) centre = {pos[0] + (facing == "north" ? 1.0 - across : across), cy, zPlane};
+            else centre = {xPlane, cy, pos[2] + (facing == "west" ? across : 1.0 - across)};
+            const auto corner = [&](double u, double v) {
+                std::array<float, 3> p{};
+                if (northOrSouth) p = {static_cast<float>(centre[0] + u - camPos[0]), static_cast<float>(centre[1] + v - camPos[1]), static_cast<float>(centre[2] - camPos[2])};
+                else p = {static_cast<float>(centre[0] - camPos[0]), static_cast<float>(centre[1] + v - camPos[1]), static_cast<float>(centre[2] + u - camPos[2])};
+                return p;
+            };
+            const std::array<float, 3> p0 = corner(-kHalf, kHalf), p1 = corner(kHalf, kHalf), p2 = corner(kHalf, -kHalf), p3 = corner(-kHalf, -kHalf);
+            const int key = static_cast<int>(item.item);
+            auto found = frameIcons_.find(key);
+            if (found == frameIcons_.end()) {
+                const Image picture = itemIcons_.renderInWorld(item, 32);
+                found = frameIcons_.emplace(key, picture.empty() ? nullptr : std::make_unique<Texture2D>(picture, FilterMode::Nearest)).first;
+            }
+            if (found->second == nullptr) continue;
+            sprites.begin(viewProj, fogColor, fogRange, *found->second, nullptr, renderer_.lightmapTexture(), /*fullbright=*/true);
+            sprites.quad(p0, p1, p2, p3, 0.0f, 0.0f, 1.0f, 1.0f, tint, 1.0f);
+            sprites.end(false, SpriteBlend::Alpha);
+        }
+    }
+}
+
 }  // namespace falcon

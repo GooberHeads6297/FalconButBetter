@@ -813,6 +813,7 @@ private:
     void renderBeaconBeams(const std::array<double, 3>& camPos);
     void renderGatewayBeams(const std::array<double, 3>& camPos);  // (game_session_stations.cpp: the beams of the End's gateways)
     void renderBrushedItems(const std::array<double, 3>& camPos);  // (game_session_brush.cpp: the item a brushed block gives up, coming out of its face)
+    void renderShelfItems(const std::array<double, 3>& camPos);    // (game_session_brush.cpp: the items on each shelf's places, on its front)
 
 public:
     // ---- the maps (world/maps.hpp): the cartography table, and the picture filling in as the player explores ----
