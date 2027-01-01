@@ -922,6 +922,7 @@ private:
     void applyGameRule(const std::string& rule, const std::string& value);
     void tickBurning();
     void tickContact();  // magma, cactus and the other blocks that hurt what touches them (game_session_contact.cpp)
+    void trampleTurtleEgg(int x, int y, int z, int chance);  // TurtleEggBlock.destroyEgg: a walk or a fall may crack one egg out of a clutch
     // Powder snow (world/powder_snow.hpp): the cold a body takes inside it (Entity.freezeTime), the boots that keep it off, and the flames it puts
     // out. Runs with the other health ticks.
     void tickFreezing();
