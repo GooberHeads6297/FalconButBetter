@@ -914,11 +914,15 @@ void GameSession::tickStatistics(bool jumped) {
                 if (cm > 0) stats_[key] += cm;
             };
             // (Player.checkMovementStatistics: 0.01 of exhaustion a block in the water, 0.1 a block sprinting on the ground, none for walking, flying or falling)
-            if (player_.isUnderWater()) {
+            // The game checks swimming first, then the eyes in water, then the body in water (walking on the surface, wading).
+            if (player_.isSwimming()) {
+                add("custom/swim_one_cm", flat * 100.0);
+                causeExhaustion(0.01f * static_cast<float>(flat));
+            } else if (player_.isUnderWater()) {
                 add("custom/walk_under_water_one_cm", flat * 100.0);
                 causeExhaustion(0.01f * static_cast<float>(flat));
             } else if (player_.inWater) {
-                add("custom/swim_one_cm", flat * 100.0);
+                add("custom/walk_on_water_one_cm", flat * 100.0);
                 causeExhaustion(0.01f * static_cast<float>(flat));
             } else if (player_.onClimbable()) {
                 if (dy > 0.0) add("custom/climb_one_cm", dy * 100.0);
