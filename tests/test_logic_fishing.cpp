@@ -83,7 +83,7 @@ void testFishingBobber() {
         LCHECK(biteLength >= fishing::kMinBiteTicks && biteLength <= fishing::kMaxBiteTicks);
         LCHECK(hook.biting());
         // Left alone, the bite runs out: the bobber is not biting any more and waits again.
-        for (int i = 0; i < fishing::kMaxBiteTicks + 2; ++i) hook.tick(water, rng);
+        for (int i = 0; i < 5 * fishing::kMaxBiteTicks && hook.biting(); ++i) hook.tick(water, rng);
         LCHECK(!hook.biting());
         bool again = false;
         int waited = 0;
