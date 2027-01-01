@@ -1081,6 +1081,9 @@ void CommandRunner::summon() {
         s.strikeLightning(static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)), static_cast<int>(std::floor(at.z)));
     } else if (entity == "area_effect_cloud") {
         s.summonAreaEffectCloud(at.x, at.y, at.z);
+    } else if (entity == "interaction" || entity == "marker" || entity == "ominous_item_spawner") {
+        // Interaction and Marker draw nothing in the game, and an ominous item spawner shows only the item it holds, which a bare summon does not give it:
+        // they are put down and not kept, since no selector of Falcon finds an entity of these kinds yet.
     } else if (entity == "experience_orb") {
         // ExperienceOrb.readAdditionalSaveData: {Value:n} is the experience it holds (none: 0). It is put down at rest, as the game's summon does.
         const std::optional<NbtTag> given = nbt.empty() ? std::optional<NbtTag>(NbtTag::compound()) : parseSnbt(nbt);
