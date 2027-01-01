@@ -389,6 +389,7 @@ struct Projectile {
     // Whose shot it is: a mob's number, 0 for a dispenser's, and projectiles::kPlayerOwner (-1) for the player's own, which is the one
     // that hits mobs rather than the player.
     int ownerId = 0;
+    bool fromCrossbow = false;  // the player's arrow came from a crossbow (killed_by_arrow's fired_from_weapon)
     double shotX = 0.0, shotZ = 0.0;  // where a player's shot was let go (the origin a bullseye is measured from)
     // What the bow that shot it was enchanted with (an arrow the player shot; a mob's carries none of this). Power is already read into
     // `damage` when the arrow leaves; these are what the target feels beyond the damage.
@@ -436,6 +437,8 @@ struct MobsHost {
     // A shot of the world's own (an arrow, a fireball) came to a block: the block, the face it struck (the six directions, see
     // world/redstone.hpp), where it struck it, and whether it was an arrow. What a target block answers a hit with (TargetBlock.onProjectileHit).
     std::function<void(int x, int y, int z, int face, double hitX, double hitY, double hitZ, bool arrow, bool burning, const Projectile& shot)> projectileHitBlock;
+    // A mob the player's arrow killed: its species, and whether the arrow came from a crossbow (KilledByArrowTrigger).
+    std::function<void(const std::string& species, bool crossbow)> arrowKill;
 };
 
 // What a tick knows about the world and the player.

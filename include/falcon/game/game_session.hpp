@@ -1187,7 +1187,7 @@ private:
     bool takeArrow(bool freeShot, ItemStack& taken);
     // The shot itself: an arrow from the eye along the look (turned `yawOffsetDegrees` aside for a multishot) at `speed` blocks a tick,
     // scattered the way Projectile.shoot scatters, owned by the player. It goes into the world's own shots (Mobs::shoot).
-    void shootArrowFromPlayer(const ItemStack& arrow, double speed, float baseDamage, float inaccuracy, const ArrowHooks& hooks, bool crit, float yawOffsetDegrees = 0.0f);
+    void shootArrowFromPlayer(const ItemStack& arrow, double speed, float baseDamage, float inaccuracy, const ArrowHooks& hooks, bool crit, float yawOffsetDegrees = 0.0f, bool crossbow = false);
     // A thrown trident's flight, its return (loyalty) or where it lies when it has none, and the trident itself drawn in the air.
     void tickPlayerTridents();
     void returnToDispenser(Container& items, int slot, ItemStack stack, const std::array<double, 3>& at);  // the empty or filled bottle left over

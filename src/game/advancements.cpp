@@ -219,6 +219,9 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
                 c.startYMin = position["y"]["min"].get<double>();
                 c.hasStartY = true;
             }
+        } else if (key == "fired_from_weapon" && c.trigger == "minecraft:killed_by_arrow") {  // KilledByArrowTrigger: the weapon that fired it
+            if (!value.is_object() || value.size() != 1 || !value.contains("items")) c.unchecked = true;
+            else collectNames(base, "item", value["items"], c.items);
         } else if (key == "signal_strength" && value.is_number_integer()) {
             c.levelMin = c.levelMax = value.get<int>();
             c.hasLevel = true;

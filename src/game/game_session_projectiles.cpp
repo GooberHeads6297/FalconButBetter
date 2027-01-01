@@ -84,7 +84,7 @@ bool GameSession::takeArrow(bool freeShot, ItemStack& taken) {
 // the player's (a negative owner id), which is what makes it hit mobs, and the enchantments it carries beyond its damage (punch,
 // piercing, flame, a critical full draw) are filled into the shot itself.
 void GameSession::shootArrowFromPlayer(const ItemStack& arrow, double speed, float baseDamage, float inaccuracy, const ArrowHooks& hooks, bool crit,
-                                       float yawOffsetDegrees) {
+                                       float yawOffsetDegrees, bool crossbow) {
     if (mobSim_ == nullptr) return;
     const std::array<double, 3> look = Look{player_.yaw + yawOffsetDegrees, player_.pitch}.forward();
     const std::array<double, 3> eye = player_.eyePosition(partialTick_);
@@ -105,6 +105,7 @@ void GameSession::shootArrowFromPlayer(const ItemStack& arrow, double speed, flo
     shot.pierce = hooks.pierce;
     shot.flame = hooks.flame;
     shot.crit = crit;
+    shot.fromCrossbow = crossbow;  // (killed_by_arrow: fired_from_weapon)
     shot.spectral = !arrow.isEmpty() && arrow.type().name == "spectral_arrow";
     shot.effects = arrowHitEffects(arrow);
 }
@@ -186,7 +187,7 @@ bool GameSession::fireCrossbow(ItemStack& crossbow, bool offhand) {
             continue;
         }
         shootArrowFromPlayer(arrow, projectiles::kCrossbowArrowSpeed, projectiles::kArrowBaseDamage + hooks.damageBonus,
-                             static_cast<float>(projectiles::kArrowInaccuracy), hooks, /*crit=*/false, aside);
+                             static_cast<float>(projectiles::kArrowInaccuracy), hooks, /*crit=*/false, aside, /*crossbow=*/true);
         if (i == 0 && !creative() && !mobSim_->projectiles().empty()) mobSim_->projectiles().back().pickup = arrow;  // (multishot's extras are not real)
     }
     crossbow.charged = false;
