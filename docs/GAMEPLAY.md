@@ -399,7 +399,7 @@ item's `on_consume_effects`, `--effect <id>[,<seconds>[,<level>]]` gives one at 
 * Movement: speed (+20% a level), slowness (-15%), jump boost (+0.1 a level) on the player's attributes; **dolphin's grace** sets `WATER_MOVEMENT_EFFICIENCY` to 1 (`MobEffects.DOLPHINS_GRACE`); **slow falling**
   makes the fall 0.01 a tick and takes fall damage away, **levitation** pulls the vertical speed toward 0.05 * (level + 1) a tick (`LivingEntity.getEffectiveGravity`, `LivingEntity.travel`, in
   `world/player_movement.cpp`), and neither takes fall damage (`Player.causeFallDamage`).
-* Fighting and digging: **strength** adds 3 to the attack damage a level (`MobEffects.DAMAGE_BOOST`, `Player.attack`), **haste** 1 + 0.2 a level to the dig speed and **mining fatigue** the game's table
+* Fighting and digging: **strength** adds 3 to the attack damage a level (`MobEffects.DAMAGE_BOOST`, `Player.attack`), **weakness** takes 4 a level (`MobEffects.WEAKNESS`; the blow never goes below 0), **haste** 1 + 0.2 a level to the dig speed and **mining fatigue** the game's table
   (0.3, 0.09, 0.0027, 8.1E-4) (`Player.getDigSpeed`, passed into `MiningRules`).
 * Hearts: **health boost** is `MAX_HEALTH` + 4 a level, so the hearts row grows to twelve or fourteen and what is above the new maximum is taken off when it ends. Absorption keeps its yellow hearts.
 * Light: **night vision** lifts the Brightness option to its maximum and every level of the light map toward full, so caves and the night are lit (`NightVisionMobEffect`); **blindness** takes the light
@@ -407,7 +407,7 @@ item's `on_consume_effects`, `--effect <id>[,<seconds>[,<level>]]` gives one at 
   darkness are not modelled, and the CPU light of entities only takes the Brightness part.
 * **Invisibility** draws no body in the third person view (F5); the item in the hand still shows, as in the game. Other players' and mobs' invisibility is not done.
 * **Luck** is 1 a level and is the luck the block loot tables roll with (`LootPoolEntryContainer.getWeight`: luck * an entry's `quality` on its weight).
-* Checked: the arithmetic (damage, dig speed, hearts, gravity, levitation, luck) in `falcon_logic_tests`, and hidden captures of night vision and of blindness against the same frame without them.
+* Checked: the arithmetic (damage, dig speed, hearts, gravity, levitation, luck, weakness) in `falcon_logic_tests`, and hidden captures of night vision and of blindness against the same frame without them.
   Not checked: against the real game side by side, and hunger/nausea/glowing and the other effects still only show an icon.
 
 ## Brewing stands and potions
@@ -441,7 +441,7 @@ game's data), and `game/game_session_potions.cpp` (`BrewingStandBlockEntity`'s w
   * A splash potion thrown in creative is not used up (the game takes it); a glass bottle in creative is kept and the bottle of water is added, as the game does.
   * Brewing recipes that name a potion *tag* or a list of potions (a data pack's) are read as the first name only. The game's own 279 files each name one potion.
   * Tipped arrows are made from eight arrows round a lingering potion (`crafting_imbue`), and their effect (an eighth of the potion's length) applies on a hit.
-  * Potion effects that Falcon keeps but does not act on (weakness, nausea, glowing ...) still do nothing, as the section above says.
+  * Potion effects that Falcon keeps but does not act on (nausea, glowing ...) still do nothing, as the section above says.
 * Checked: the potion table, the colours, the recipe matching, the stand's arithmetic (400 ticks, 20 brews a powder, three bottles at once, a brew that loses its bottles), the splash's falloff, and the stand's save
   round trip in `falcon_logic_tests`; the 279 real brewing recipes read from the game's files in `falcon_item_tests`. Hidden captures: a stand placed in a world and opened with a right click (the window and its
   five slots), three bottles of awkward potion and blaze powder clicked in, the fuel bar and the column of bubbles drawn (brighter than an empty stand), and the brew finished — `brewed at 0 100 0` in the log and

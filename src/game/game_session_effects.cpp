@@ -10,12 +10,12 @@
 // GameSession: the status effects on the player. Eating a golden apple or drinking a potion gives them (the consumable component's on_consume_effects, read into the
 // item's data), a hand-made one can be given with --effect, and each tick they count down and do what they do.
 //
-// Done: speed, slowness and jump boost (the movement attributes), strength (the attack damage), haste and mining fatigue (the dig speed), regeneration, poison,
+// Done: speed, slowness and jump boost (the movement attributes), strength and weakness (the attack damage), haste and mining fatigue (the dig speed), regeneration, poison,
 // wither, hunger, absorption, instant health, instant damage, saturation, resistance, fire resistance, water breathing (drowning), health boost (the hearts),
 // levitation and slow falling (the fall, in Player::travelInAir), dolphin's grace (water movement), night vision, blindness and darkness (the light and the fog),
 // invisibility (the body in third person) and luck (the loot tables' weights).
 // Kept and shown with an icon but doing nothing yet: nausea, glowing, conduit power, hero of the village, breath of the nautilus, bad omen, trial omen, raid omen,
-// infested, oozing, weaving, wind charged, weakness and the rest of the game's 40.
+// infested, oozing, weaving, wind charged and the rest of the game's 40.
 
 namespace falcon {
 

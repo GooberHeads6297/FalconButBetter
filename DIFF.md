@@ -78,7 +78,7 @@ This batch compiles but has **not been run in game, and the test suites were not
 - The shield in the own hand has limited use handling (axes disable it); multiplayer projectiles are the server's.
 - Approximate: enchant seed uses `mt19937` not Xoroshiro128++; knockback has no vertical component; sweeping-edge damage uses weapon damage not scaled blow; thorns melee-only and ignores arrows; frosted-ice melting missing.
 - Potion gaps: splash potions don't break on water; thrown potion not saved; lingering cloud not saved; only limited effects affect creatures (instant health/damage, poison, regeneration, wither, speed, slowness).
-- Effects that only show an icon/do nothing: weakness, nausea, glowing and others; hunger effects incomplete; darkness simplified; invisibility only local player third-person; other players'/mobs' invisibility absent.
+- Effects that only show an icon/do nothing: nausea, glowing and others; hunger effects incomplete; darkness simplified; invisibility only local player third-person; other players'/mobs' invisibility absent. Weakness takes 4 attack damage a level.
 
 ## Commands, advancements, statistics
 
