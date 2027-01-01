@@ -41,6 +41,7 @@ struct MobPose {
     float flapTime = 0.0f;  // the Ender Dragon's wing beat (EnderDragon.flapTime, eased from oFlapTime)
     float chickenFlap = 0.0f, chickenFlapSpeed = 0.0f;  // a chicken's wing beat: its phase and how far the wings are out (ChickenRenderState.flap, flapSpeed)
     int eatTick = 0;          // a sheep's Sheep.eatAnimationTick: 40 when a graze starts, run down to 0 (its head dips while above 0)
+    bool sitting = false;     // a tamed wolf (or cat) told to sit (TamableAnimal.sitting): WolfModel.setSittingPose takes over its body and legs
     float eatPartial = 0.0f;  // the partial tick the head's dip is taken at
     float swell = 0.0f;  // a creeper about to go off: how far its fuse has come, 0..1
     bool charged = false;  // a creeper lightning struck: the blue charge runs over it

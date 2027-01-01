@@ -752,6 +752,16 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         if (EntityPart* leg = model.find("left_hind_leg")) leg->rotation[0] = swingB;
         if (EntityPart* leg = model.find("right_front_leg")) leg->rotation[0] = swingB;
         if (EntityPart* leg = model.find("left_front_leg")) leg->rotation[0] = swingA;
+        if (type == "wolf" && pose.sitting) {  // WolfModel.setSittingPose (the walk does not run while it sits): the body tips up on its hind legs, which fold under,
+            // and the front legs stand straight. The game's ageScale is 1 here: a lamb is drawn as the grown model at half size (see the scale).
+            if (EntityPart* part = model.find("body")) { part->offset[1] += 4.0f; part->offset[2] -= 2.0f; part->rotation[0] = 0.7853982f; }
+            if (EntityPart* part = model.find("tail")) { part->offset[1] += 9.0f; part->offset[2] -= 2.0f; }
+            for (const char* name : {"right_hind_leg", "left_hind_leg"}) {
+                if (EntityPart* part = model.find(name)) { part->offset[1] += 6.7f; part->offset[2] -= 5.0f; part->rotation[0] = 4.712389f; }
+            }
+            if (EntityPart* part = model.find("right_front_leg")) { part->offset[0] += 0.01f; part->offset[1] += 1.0f; part->rotation[0] = 5.811947f; }
+            if (EntityPart* part = model.find("left_front_leg")) { part->offset[0] -= 0.01f; part->offset[1] += 1.0f; part->rotation[0] = 5.811947f; }
+        }
     } else if (loaded.kind == 'a' || loaded.kind == 'b') {  // HumanoidModel.setupAnim
         if (EntityPart* leg = model.find("right_leg")) leg->rotation[0] = swingA;
         if (EntityPart* leg = model.find("left_leg")) leg->rotation[0] = swingB;
