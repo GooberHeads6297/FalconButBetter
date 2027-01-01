@@ -150,7 +150,8 @@ bool GameSession::useItemOnBlock(ItemStack& stack, const BlockHit& hit) {
         return true;
     }
     // AxeItem.useOn on copper: the wax comes off first, then a stage of the weathering.
-    if (item.ends_with("_axe") && block.find("copper") != std::string::npos) {
+    // (the lightning rod is scraped like the copper: axe.json has exposed_lightning_rod -> lightning_rod and so on)
+    if (item.ends_with("_axe") && (block.find("copper") != std::string::npos || block.find("lightning_rod") != std::string::npos)) {
         std::string into;
         const bool waxed = block.starts_with("waxed_");
         if (waxed) {
