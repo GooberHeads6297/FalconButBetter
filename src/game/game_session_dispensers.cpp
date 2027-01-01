@@ -13,6 +13,7 @@
 #include "falcon/world/dispenser.hpp"
 #include "falcon/world/mob.hpp"
 #include "falcon/world/potions.hpp"
+#include "falcon/world/wither_summon.hpp"
 
 #include <algorithm>
 #include <array>
@@ -83,6 +84,10 @@ void GameSession::dispenseFrom(int x, int y, int z) {
         [this](int bx, int by, int bz) { return renderer_.level().block(bx, by, bz); },
         [this](int bx, int by, int bz) { return physics_ != nullptr && physics_->canPlaceFireAt(bx, by, bz); },
         [this](int bx, int by, int bz) { return physics_ != nullptr && physics_->canBoneMeal(bx, by, bz); },
+        [this](int bx, int by, int bz) {
+            GolemPattern base;
+            return findGolemPattern(renderer_.level(), bx, by, bz, base);
+        },
         [this] { return randomFloat(); },
     };
     ItemStack& held = storage->items.item(slot);
@@ -289,6 +294,23 @@ void GameSession::dispenseFrom(int x, int y, int z) {
                 playWorldSound("block.dispenser.fail", SoundSource::Blocks, 1.0f, 1.0f, &at);
             }
             break;
+        case DispenseKind::CarvedPumpkin: {
+            // CarvedPumpkinBlock.onPlace: the pumpkin set down completes a golem if its body is there; the cells it is made of are cleared.
+            setBlock(plan.cell[0], plan.cell[1], plan.cell[2], plan.block);
+            GolemPattern golem;
+            if (mobSim_ != nullptr && findGolemPattern(renderer_.level(), plan.cell[0], plan.cell[1], plan.cell[2], golem)) {
+                for (int i = 0; i < golem.count; ++i) {
+                    const std::array<int, 3>& cell = golem.cells[static_cast<std::size_t>(i)];
+                    setBlock(cell[0], cell[1], cell[2], Block::Air);
+                }
+                if (Mob* made = mobSim_->spawn(golem.species, golem.x, golem.y, golem.z, true); made != nullptr) {
+                    made->playerCreated = true;
+                    advancementEvent("summoned_entity", golem.species);
+                }
+            }
+            held.shrink(1);
+            break;
+        }
         case DispenseKind::Brush: {
             // Armadillo.brushOffScute: a grown armadillo in front gives up a scute and the brush wears by sixteen; with none there the dispenser only clicks.
             bool brushed = false;

@@ -64,6 +64,7 @@ constexpr DispenseBehaviour kDispenseBehaviours[] = {
     {"tnt", DispenseKind::PrimeTnt},
     {"shears", DispenseKind::Shear},
     {"brush", DispenseKind::Brush},
+    {"carved_pumpkin", DispenseKind::CarvedPumpkin},
     {"glass_bottle", DispenseKind::Bottle},
     {"potion", DispenseKind::WaterBottle},
     {"honeycomb", DispenseKind::Wax},
@@ -161,6 +162,8 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
     const int cx = plan.cell[0], cy = plan.cell[1], cz = plan.cell[2];
     const Block front = world.block ? world.block(cx, cy, cz) : Block::Air;
     const StateInfo& frontInfo = world.registry.state(front);
+    // SpawnGolemFromCarvedPumpkinDispenseBehavior: the pumpkin goes down only in an empty cell where a golem's base stands; else the next behaviour (equip) runs.
+    if (kind == DispenseKind::CarvedPumpkin && !(world.registry.isAir(front) && world.canSpawnGolem && world.canSpawnGolem(cx, cy, cz))) kind = DispenseKind::Equip;
     switch (kind) {
         case DispenseKind::Arrow:
             // AbstractProjectileDispenseBehavior: an arrow shot along the facing; a tipped or spectral one keeps what it does.
@@ -314,6 +317,16 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
         case DispenseKind::Equip:
             plan.kind = DispenseKind::Equip;  // (who is there is the caller's to see)
             return plan;
+        case DispenseKind::CarvedPumpkin: {
+            const auto blockIndex = itemRegistry().blockOf(stack.item);
+            if (!blockIndex) {
+                plan.kind = DispenseKind::Equip;
+                return plan;
+            }
+            plan.kind = DispenseKind::CarvedPumpkin;
+            plan.block = world.registry.defaultState(*blockIndex);  // (CarvedPumpkinBlock.defaultBlockState)
+            return plan;
+        }
         case DispenseKind::Brush:
             // BrushArmadilloDispenseBehavior: whether an armadillo is there is the caller's to see; the brush wears by sixteen when one gives a scute.
             plan.kind = DispenseKind::Brush;
@@ -356,6 +369,7 @@ const char* dispenseKindName(DispenseKind kind) {
         case DispenseKind::Minecart: return "set a minecart down";
         case DispenseKind::Equip: return "equipped armour";
         case DispenseKind::Brush: return "brushed an armadillo";
+        case DispenseKind::CarvedPumpkin: return "set a carved pumpkin down";
         case DispenseKind::Rocket: return "launched a firework";
         case DispenseKind::SpawnMob: return "spawned a creature";
         case DispenseKind::Wax: return "waxed copper";
