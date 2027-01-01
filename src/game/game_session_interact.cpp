@@ -327,7 +327,9 @@ bool GameSession::compostInto(int x, int y, int z, const std::string& item) {
 bool GameSession::waxCopper(int x, int y, int z) {
     const Block at = renderer_.level().block(x, y, z);
     const std::string& name = registry_->type(at).name;
-    if (name.find("copper") == std::string::npos || name.starts_with("waxed_")) return false;
+    // (the lightning rod is copper too, though its name does not say so: honeycomb.json waxes it and its two weathered stages)
+    const bool copperLike = name.find("copper") != std::string::npos || name.find("lightning_rod") != std::string::npos;
+    if (!copperLike || name.starts_with("waxed_")) return false;
     const auto waxed = registry_->find("waxed_" + name);
     if (!waxed) return false;
     setBlock(x, y, z, sameShape(at, *waxed));
