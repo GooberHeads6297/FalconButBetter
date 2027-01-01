@@ -201,7 +201,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"snow_golem", MobKind::Passive, 4.0f, 0.2f, 0.0f, 16.0f, kMobNoFallDamage | kMobHurtByWater, 0, {{{"snowball", 0, 15, 1.0f}}}},
         {"piglin", MobKind::Neutral, 16.0f, 0.35f, 5.0f, 16.0f, kMobAngryWhenHurt, 5, {{}}},
         {"piglin_brute", MobKind::Hostile, 50.0f, 0.35f, 7.0f, 12.0f, 0, 20, {{}}},
-        {"drowned", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, 0, 5, {{{"rotten_flesh", 0, 2, 1.0f}, {"copper_ingot", 1, 1, 0.11f, true}}}},
+        {"drowned", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, 0, 5, {{{"rotten_flesh", 0, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"copper_ingot", 1, 1, 0.11f, true, 0.0f, 0.0f, 0.13f, 0.02f}}}},
         {"zombie_villager", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, kMobBurnsInDaylight, 5, {{{"rotten_flesh", 0, 2, 1.0f}, {"iron_ingot", 1, 1, 0.0083333f, true}, {"carrot", 1, 1, 0.0083333f, true}, {"potato", 1, 1, 0.0083333f, true}}}},
         {"villager", MobKind::Passive, 20.0f, 0.5f, 0.0f, 16.0f, 0, 0, {{}}, 48.0f},
         {"wandering_trader", MobKind::Passive, 20.0f, 0.7f, 0.0f, 16.0f, 0, 0, {{}}},  // (WanderingTrader leaves Attributes.MOVEMENT_SPEED at its default 0.7)
