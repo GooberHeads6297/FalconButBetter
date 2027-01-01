@@ -1151,12 +1151,6 @@ void Mobs::die(Mob& m) {
             for (int roll = 1 + randomInt(3); roll > 0; --roll) spill(kPool[static_cast<std::size_t>(randomInt(7))], randomInt(3));
             spill("redstone", 4 + randomInt(5));
         }
-        // The rare drops no row above holds: a zombie's iron, carrot or potato and a wither skeleton's skull, one kill in forty.
-        const std::string_view id = m.species->id;
-        if (byPlayer && random() < 0.025f) {
-            const char* rare = id == "zombie" || id == "husk" || id == "zombie_villager" ? std::array<const char*, 3>{"iron_ingot", "carrot", "potato"}[static_cast<std::size_t>(randomInt(3))] : id == "wither_skeleton" ? "wither_skeleton_skull" : id == "zombified_piglin" ? "gold_ingot" : nullptr;
-            if (const auto item = rare != nullptr ? itemRegistry().find(rare) : std::nullopt) host_.dropItem(ItemStack(*item, 1), m.x, m.y + 0.3, m.z);
-        }
     }
     // The experience a kill pays is dropped where the mob fell, as orbs that have to be walked into (LivingEntity.die and
     // ExperienceOrb.award); it is not added to the bar from here.
