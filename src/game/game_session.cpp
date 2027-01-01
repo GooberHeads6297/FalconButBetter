@@ -779,6 +779,8 @@ GameSession::~GameSession() {
     if (services_.mods && ready_ && !remote_) services_.mods->left();  // (ClientPlayConnectionEvents.DISCONNECT)
     if (services_.wasmMods) services_.wasmMods->setBridge({});  // (nothing of this world may be reached from a mod once it is gone)
     if (remote_) net::setComponentTranslator(nullptr);
+    // PlayerList.remove: the player leaving the world is leave_game, and it is written with the rest of the statistics.
+    if (ready_ && !remote_) addStat("custom/leave_game");
     save();
     finishSaving();  // (save() returns early in some cases: an autosave may still be writing)
 }
