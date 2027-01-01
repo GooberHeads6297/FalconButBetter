@@ -1171,11 +1171,14 @@ void Mobs::die(Mob& m) {
         }
         if (std::string_view(m.species->id) == "witch" && loot) {  // entities/witch: the ingredient pool (sticks twice as likely), then the redstone
             constexpr std::array<const char*, 7> kPool = {"glowstone_dust", "sugar", "spider_eye", "glass_bottle", "gunpowder", "stick", "stick"};
+            // Each entry's count takes the killer's looting too: enchanted_count_increase, uniform 0 to 1 a level, rounded.
+            const int witchLooting = byPlayer ? m.killLooting : 0;
+            const auto bonus = [&](int n) { return witchLooting > 0 ? n + static_cast<int>(std::floor(static_cast<float>(witchLooting) * random() + 0.5f)) : n; };
             const auto spill = [&](const char* name, int n) {
                 if (const auto item = itemRegistry().find(name); item && n > 0) host_.dropItem(ItemStack(*item, n), m.x, m.y + 0.3, m.z);
             };
-            for (int roll = 1 + randomInt(3); roll > 0; --roll) spill(kPool[static_cast<std::size_t>(randomInt(7))], randomInt(3));
-            spill("redstone", 4 + randomInt(5));
+            for (int roll = 1 + randomInt(3); roll > 0; --roll) spill(kPool[static_cast<std::size_t>(randomInt(7))], bonus(randomInt(3)));
+            spill("redstone", bonus(4 + randomInt(5)));
         }
     }
     // The experience a kill pays is dropped where the mob fell, as orbs that have to be walked into (LivingEntity.die and
