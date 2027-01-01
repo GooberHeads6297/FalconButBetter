@@ -276,6 +276,9 @@ bool GameSession::useCauldron(const std::array<double, 3>& eye, const std::array
     }
     const cauldron::Interaction done = cauldron::interact(before, held.type().name);
     if (!done.handled) return false;
+    // CauldronInteractions: a water, lava or powder snow bucket poured in is fill_cauldron; a bucket taken out and a bottle in or out are use_cauldron.
+    const std::string& heldName = held.type().name;
+    addStat(heldName.ends_with("_bucket") && heldName != "bucket" ? "custom/fill_cauldron" : "custom/use_cauldron");
     const std::array<double, 3> where = {hit[0] + 0.5, hit[1] + 0.5, hit[2] + 0.5};
     setBlock(hit[0], hit[1], hit[2], cauldron::stateOf(*registry_, done.contents));
     if (!done.sound.empty()) playWorldSound(done.sound, SoundSource::Blocks, 1.0f, 1.0f, &where);
