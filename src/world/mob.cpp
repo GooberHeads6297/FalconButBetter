@@ -111,7 +111,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"iron_golem", MobKind::Neutral, 100.0f, 0.25f, 7.0f, 16.0f, kMobAngryWhenHurt, 0, {{{"iron_ingot", 3, 5, 1.0f}, {"poppy", 0, 2, 1.0f}}}},
         {"snow_golem", MobKind::Passive, 4.0f, 0.2f, 0.0f, 16.0f, kMobNoFallDamage | kMobHurtByWater, 0, {{{"snowball", 0, 15, 1.0f}}}},
         {"piglin", MobKind::Neutral, 16.0f, 0.35f, 5.0f, 35.0f, kMobAngryWhenHurt, 5, {{}}},
-        {"piglin_brute", MobKind::Hostile, 50.0f, 0.35f, 7.0f, 12.0f, 0, 5, {{}}},
+        {"piglin_brute", MobKind::Hostile, 50.0f, 0.35f, 7.0f, 12.0f, 0, 20, {{}}},
         {"drowned", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, 0, 5, {{{"rotten_flesh", 0, 2, 1.0f}, {"copper_ingot", 1, 1, 0.11f, true}}}},
         {"zombie_villager", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, kMobBurnsInDaylight, 5, {{{"rotten_flesh", 0, 2, 1.0f}}}},
         {"villager", MobKind::Passive, 20.0f, 0.5f, 0.0f, 16.0f, 0, 0, {{}}, 48.0f},
