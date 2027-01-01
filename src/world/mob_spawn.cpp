@@ -138,6 +138,10 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
         int gy = y;
         if (swims) {
             if (!level.isLoaded(gx, gz) || !registry.state(level.block(gx, gy, gz)).has(kStateWater)) continue;
+        } else if (id == "strider") {  // (Strider.checkStriderSpawnRules, placed IN_LAVA: lava on the spot, and air or lava above it)
+            if (registry.type(level.block(gx, gy, gz)).name != "lava") continue;
+            const std::string_view above = registry.type(level.block(gx, gy + 1, gz)).name;
+            if (above != "air" && above != "lava") continue;
         } else if (flies) {
             if (!airAround(level, gx, gy, gz, 2, 4)) continue;
         } else if (!findFloor(level, gx, gy, gz, rows)) {
@@ -181,7 +185,7 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
             }
         } else if (category == SpawnCategory::Creature) {
             if (id == "turtle" && gy >= 63 + 4) continue;  // (Turtle.checkTurtleSpawnRules: under sea level + 4, which is 63 here)
-            if (std::max(sky, block) < 9 || (!flies && !spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name))) continue;  // (Animal.isBrightEnoughToSpawn)
+            if ((id != "strider" && std::max(sky, block) < 9) || (!flies && !spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name))) continue;  // (Animal.isBrightEnoughToSpawn, but not for a strider)
         } else if (category == SpawnCategory::Axolotls) {
             if (!spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name)) continue;  // (Axolotl.checkAxolotlSpawnRules: clay under the water)
         } else if (category == SpawnCategory::Ambient) {
