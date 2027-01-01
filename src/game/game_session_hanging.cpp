@@ -177,7 +177,7 @@ bool GameSession::placeHanging(ItemStack& stack) {
     placed.id = nextHangingId_++;
     localHangings_.push_back(placed);
     falcon::log::line("hung a%s item frame at %d %d %d\n", placed.glow ? " glow" : "n", at[0], at[1], at[2]);
-    playWorldSound("entity.item_frame.place", SoundSource::Neutral, 1.0f, 1.0f, &soundAt);
+    playWorldSound(placed.glow ? "entity.glow_item_frame.place" : "entity.item_frame.place", SoundSource::Neutral, 1.0f, 1.0f, &soundAt);
     if (!creative()) {
         stack.shrink(1);
         if (stack.isEmpty()) stack = ItemStack();
@@ -222,13 +222,13 @@ void GameSession::hitLocalHanging(int id) {
         return;
     }
     if (!hanging->item.isEmpty()) {
-        playWorldSound("entity.item_frame.remove_item", SoundSource::Neutral, 1.0f, 1.0f, &where);
+        playWorldSound(hanging->glow ? "entity.glow_item_frame.remove_item" : "entity.item_frame.remove_item", SoundSource::Neutral, 1.0f, 1.0f, &where);
         itemEntities_.spawn(hanging->item, where[0], where[1] - 0.125, where[2], (randomFloat() - 0.5) * 0.2, 0.1, (randomFloat() - 0.5) * 0.2, 10, randomFloat() * 6.2831855f);
         hanging->item = ItemStack();
         hanging->rotation = 0;
         if (!creative()) return;
     }
-    playWorldSound("entity.item_frame.break", SoundSource::Neutral, 1.0f, 1.0f, &where);
+    playWorldSound(hanging->glow ? "entity.glow_item_frame.break" : "entity.item_frame.break", SoundSource::Neutral, 1.0f, 1.0f, &where);
     breakLocalHanging(id, true);
 }
 
@@ -266,12 +266,12 @@ void GameSession::interactLocalHanging(int id, bool offhand) {
             if (held.isEmpty()) held = ItemStack();
         }
         falcon::log::line("put %s in the item frame at %d %d %d\n", hanging->item.type().name.c_str(), hanging->x, hanging->y, hanging->z);
-        playWorldSound("entity.item_frame.add_item", SoundSource::Neutral, 1.0f, 1.0f, &where);
+        playWorldSound(hanging->glow ? "entity.glow_item_frame.add_item" : "entity.item_frame.add_item", SoundSource::Neutral, 1.0f, 1.0f, &where);
         return;
     }
     hanging->rotation = (hanging->rotation + 1) & 7;
     falcon::log::line("turned the item in the frame at %d %d %d to %d/8\n", hanging->x, hanging->y, hanging->z, hanging->rotation);
-    playWorldSound("entity.item_frame.rotate_item", SoundSource::Neutral, 1.0f, 1.0f, &where);
+    playWorldSound(hanging->glow ? "entity.glow_item_frame.rotate_item" : "entity.item_frame.rotate_item", SoundSource::Neutral, 1.0f, 1.0f, &where);
 }
 
 // HangingEntity.tick: a picture or a frame whose wall is gone, or that a block or another hanging was put into, falls down and drops.
@@ -300,7 +300,7 @@ void GameSession::tickLocalHangings() {
             continue;
         }
         it = localHangings_.erase(it);
-        playWorldSound(hanging.frame ? "entity.item_frame.break" : "entity.painting.break", SoundSource::Neutral, 1.0f, 1.0f, &place.middle);
+        playWorldSound(hanging.frame ? (hanging.glow ? "entity.glow_item_frame.break" : "entity.item_frame.break") : "entity.painting.break", SoundSource::Neutral, 1.0f, 1.0f, &place.middle);
         if (!gameRuleOn("entity_drops")) continue;
         const auto drop = [&](const ItemStack& stack) {
             if (stack.isEmpty()) return;
