@@ -403,8 +403,13 @@ void GameSession::tickLocalMinecarts() {
         if (cart.type == "tnt_minecart") {
             const double speedSq = cart.body.vx * cart.body.vx + cart.body.vz * cart.body.vz;
             if (cart.body.onPoweredRail && cart.body.poweredRailLit && cart.fuse < 0 && physics_ && physics_->tntExplodes()) cart.fuse = 80;
-            if (cart.fuse > 0) --cart.fuse;
-            else if (cart.fuse == 0) blasts.emplace_back(cart.id, speedSq);
+            if (cart.fuse > 0) {
+                --cart.fuse;
+                // MinecartTNT.tick: a lit cart puts out a smoke puff at its middle as the fuse burns.
+                particles_.spawnNamed("smoke", cart.body.x, cart.body.y + 0.5, cart.body.z, 0.0, 0.0, 0.0);
+            } else if (cart.fuse == 0) {
+                blasts.emplace_back(cart.id, speedSq);
+            }
             if (cart.body.horizontalCollision && speedSq >= 0.01) blasts.emplace_back(cart.id, speedSq);
         }
         if (logTicks) {
