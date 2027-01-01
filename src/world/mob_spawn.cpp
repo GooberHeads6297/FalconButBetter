@@ -185,7 +185,11 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
             }
         } else if (category == SpawnCategory::Creature) {
             if (id == "turtle" && gy >= 63 + 4) continue;  // (Turtle.checkTurtleSpawnRules: under sea level + 4, which is 63 here)
-            if ((id != "strider" && std::max(sky, block) < 9) || (!flies && !spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name))) continue;  // (Animal.isBrightEnoughToSpawn, but not for a strider)
+            if (id == "ocelot") {  // (Ocelot.checkOcelotSpawnRules: two tries in three, and no light or block test at all)
+                if (randomInt(3) == 0) continue;
+            } else if ((id != "strider" && std::max(sky, block) < 9) || (!flies && !spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name))) {
+                continue;  // (Animal.isBrightEnoughToSpawn, but not for a strider)
+            }
         } else if (category == SpawnCategory::Axolotls) {
             if (!spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name)) continue;  // (Axolotl.checkAxolotlSpawnRules: clay under the water)
         } else if (category == SpawnCategory::Ambient) {
