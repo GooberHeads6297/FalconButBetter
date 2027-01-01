@@ -99,6 +99,8 @@ void GameSession::shootArrowFromPlayer(const ItemStack& arrow, double speed, flo
                    projectiles::kPlayerOwner);
     if (mobSim_->projectiles().empty()) return;
     Projectile& shot = mobSim_->projectiles().back();  // (Mobs::shoot pushes it on)
+    shot.shotX = player_.x;
+    shot.shotZ = player_.z;
     shot.knockback = hooks.knockback;
     shot.pierce = hooks.pierce;
     shot.flame = hooks.flame;

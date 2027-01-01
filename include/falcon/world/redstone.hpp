@@ -117,7 +117,8 @@ public:
     bool windCharge(int x, int y, int z);
     // TargetBlock.onProjectileHit: a projectile struck the block at a point of the given face (a face of the six directions), an arrow or something else: the
     // block gives out 1 at the rim to 15 in the centre of that face, for 20 ticks (an arrow) or 8, unless its own tick is already running.
-    void projectileHit(int x, int y, int z, double hitX, double hitY, double hitZ, int face, bool arrow);
+    // Returns the signal the target now gives (1..15), or 0 when the block is not a target that the hit reached.
+    int projectileHit(int x, int y, int z, double hitX, double hitY, double hitZ, int face, bool arrow);
     // A vibration (VibrationSystem): something happened at (x, y, z) that a sculk sensor can hear -- a block put down or broken, a step, an item
     // used, a projectile. `frequency` is its game event's frequency (the `vibration` table above): a sensor's redstone output is NOT the frequency
     // but how near the event was, while the frequency is what its comparator reads back.

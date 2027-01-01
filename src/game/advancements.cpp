@@ -175,6 +175,22 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
             if (!known) c.unchecked = true;
         } else if (key == "player" && c.trigger == "minecraft:location") {  // LocationTrigger: the player is where the predicate says
             if (!locationOnly(base, value, c)) c.unchecked = true;
+        } else if (key == "projectile") {  // TargetBlockTrigger: the projectile's distance from its origin, and nothing else
+            const nlohmann::json& predicate = value.is_object() && value.contains("predicate") ? value["predicate"] : nlohmann::json();
+            if (!predicate.is_object() || predicate.size() != 1 || !predicate.contains("minecraft:distance")) {
+                c.unchecked = true;
+            } else {
+                const nlohmann::json& distance = predicate["minecraft:distance"];
+                if (!distance.is_object() || distance.size() != 1 || !distance.contains("horizontal") || !distance["horizontal"].is_object() ||
+                    distance["horizontal"].size() != 1 || !distance["horizontal"].contains("min")) {
+                    c.unchecked = true;
+                } else {
+                    c.horizontalMin = distance["horizontal"]["min"].get<double>();
+                }
+            }
+        } else if (key == "signal_strength" && value.is_number_integer()) {
+            c.levelMin = c.levelMax = value.get<int>();
+            c.hasLevel = true;
         } else if (key == "level") {  // ConstructBeaconTrigger: the beacon's level, exact or a min and max
             if (value.is_number_integer()) {
                 c.levelMin = c.levelMax = value.get<int>();
@@ -380,7 +396,7 @@ void AdvancementTree::complete(std::set<std::string>& progress, const Advancemen
 }
 
 void AdvancementTree::happened(std::set<std::string>& progress, const std::string& trigger, const std::string& entity, const std::string& item, const std::string& block,
-                               const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion, const std::string& recipe, const std::string& lootTable, int value) const {
+                               const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion, const std::string& recipe, const std::string& lootTable, int value, double distance) const {
     const std::string full = "minecraft:" + trigger;
     for (const AdvancementDef& d : defs_) {
         if (progress.count(d.id) != 0) continue;
@@ -394,6 +410,7 @@ void AdvancementTree::happened(std::set<std::string>& progress, const std::strin
             if (!c.recipes.empty() && c.recipes.count(recipe) == 0) continue;
             if (!c.lootTables.empty() && c.lootTables.count(withoutNamespace(lootTable)) == 0) continue;
             if (c.hasLevel && (value < c.levelMin || value > c.levelMax)) continue;
+            if (c.horizontalMin > 0.0 && distance < c.horizontalMin) continue;
             changed = progress.insert(d.id + "#" + name).second || changed;
         }
         if (changed) complete(progress, d, onDone);

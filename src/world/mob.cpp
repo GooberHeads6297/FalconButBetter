@@ -3663,7 +3663,7 @@ void Mobs::tickShots(const MobTick& in) {
         if (hitBlock && host_.projectileHitBlock) {
             const double ax = std::fabs(p.vx), ay = std::fabs(p.vy), az = std::fabs(p.vz);
             const int face = ax >= ay && ax >= az ? (p.vx > 0.0 ? 1 : 0) : ay >= az ? (p.vy > 0.0 ? 3 : 2) : (p.vz > 0.0 ? 5 : 4);
-            host_.projectileHitBlock(hitX, hitY, hitZ, face, p.x, p.y, p.z, p.kind == Projectile::Kind::Arrow, p.flame);
+            host_.projectileHitBlock(hitX, hitY, hitZ, face, p.x, p.y, p.z, p.kind == Projectile::Kind::Arrow, p.flame, p);
         }
         if (p.kind == Projectile::Kind::WindCharge) {
             // BreezeWindCharge: a point of damage and a hard shove; it bursts on whatever it meets.

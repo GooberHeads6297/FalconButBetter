@@ -387,6 +387,7 @@ struct Projectile {
     // Whose shot it is: a mob's number, 0 for a dispenser's, and projectiles::kPlayerOwner (-1) for the player's own, which is the one
     // that hits mobs rather than the player.
     int ownerId = 0;
+    double shotX = 0.0, shotZ = 0.0;  // where a player's shot was let go (the origin a bullseye is measured from)
     // What the bow that shot it was enchanted with (an arrow the player shot; a mob's carries none of this). Power is already read into
     // `damage` when the arrow leaves; these are what the target feels beyond the damage.
     float knockback = 0.0f;  // punch: the level, which AbstractArrow.doKnockback pushes by (times 0.6 and the resistance)
@@ -432,7 +433,7 @@ struct MobsHost {
     std::function<bool(int x, int y, int z, Block)> setBlock;
     // A shot of the world's own (an arrow, a fireball) came to a block: the block, the face it struck (the six directions, see
     // world/redstone.hpp), where it struck it, and whether it was an arrow. What a target block answers a hit with (TargetBlock.onProjectileHit).
-    std::function<void(int x, int y, int z, int face, double hitX, double hitY, double hitZ, bool arrow, bool burning)> projectileHitBlock;
+    std::function<void(int x, int y, int z, int face, double hitX, double hitY, double hitZ, bool arrow, bool burning, const Projectile& shot)> projectileHitBlock;
 };
 
 // What a tick knows about the world and the player.

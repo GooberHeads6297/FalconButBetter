@@ -674,11 +674,16 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
             };
             // TargetBlock.onProjectileHit: an arrow (or a fireball) of the world's own came to a block, and a target block among them answers
             // it with the signal its twenty (an arrow) or eight ticks hold.
-            mobHost.projectileHitBlock = [this](int x, int y, int z, int face, double hitX, double hitY, double hitZ, bool arrow, bool burning) {
+            mobHost.projectileHitBlock = [this](int x, int y, int z, int face, double hitX, double hitY, double hitZ, bool arrow, bool burning, const Projectile& shot) {
                 if (physics_) physics_->projectileHit(x, y, z, face, hitY, burning);
                 if (registry_) shatterPot(x, y, z);
                 if (redstone_ && registry_ && registry_->type(renderer_.level().block(x, y, z)).name == "target") {
-                    redstone_->projectileHit(x, y, z, hitX, hitY, hitZ, face, arrow);
+                    const int signal = redstone_->projectileHit(x, y, z, hitX, hitY, hitZ, face, arrow);
+                    // TargetBlockTrigger: the player's own arrow (owner and origin kept on the shot) that hit the target, with how far it was shot.
+                    if (signal > 0 && arrow && shot.ownerId == projectiles::kPlayerOwner) {
+                        const double far = std::hypot(hitX - shot.shotX, hitZ - shot.shotZ);
+                        advancementEvent("target_hit", {}, {}, {}, {}, {}, {}, signal, far);
+                    }
                 }
             };
             mobHost.lightFire = [this](int x, int y, int z) {

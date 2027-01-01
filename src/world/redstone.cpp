@@ -2034,16 +2034,17 @@ void Redstone::tick() {
 // TargetBlock.getRedstoneStrength: how near the middle of the face the hit was -- the two axes across that face, each half a block from its
 // middle at the rim and nothing at the middle, so 15 dead centre and 1 at the edge. Then updateRedstoneOutput: twenty ticks of it from an arrow,
 // eight from anything else, and a hit while that tick is already running leaves the block as it is (it does not start the count again).
-void Redstone::projectileHit(int x, int y, int z, double hitX, double hitY, double hitZ, int face, bool arrow) {
+int Redstone::projectileHit(int x, int y, int z, double hitX, double hitY, double hitZ, int face, bool arrow) {
     const Block b = block(x, y, z);
-    if (kindOf(b) != kTarget || face < 0 || face > 5) return;
+    if (kindOf(b) != kTarget || face < 0 || face > 5) return 0;
     const auto frac = [](double v) { return v - std::floor(v); };
     const double dx = std::fabs(frac(hitX) - 0.5), dy = std::fabs(frac(hitY) - 0.5), dz = std::fabs(frac(hitZ) - 0.5);
     const double across = face / 2 == kU / 2 ? std::max(dx, dz) : face / 2 == kS / 2 ? std::max(dx, dy) : std::max(dy, dz);
     const int strength = std::max(1, static_cast<int>(std::ceil(15.0 * std::clamp((0.5 - across) / 0.5, 0.0, 1.0))));
-    if (scheduled_.count({x, y, z}) != 0) return;  // (LevelTickAccess.hasScheduledTick: a hit does not restart the count)
+    if (scheduled_.count({x, y, z}) != 0) return strength;  // (LevelTickAccess.hasScheduledTick: a hit does not restart the count)
     host_.setBlock(x, y, z, registry_.with(b, "power", std::to_string(strength)));
     schedule(x, y, z, arrow ? 20 : 8);
+    return strength;
 }
 
 // BlockBehaviour.onExplosionHit with Explosion.BlockInteraction.TRIGGER_BLOCK (Explosion.canTriggerBlocks). Only the blocks that

@@ -969,12 +969,12 @@ void GameSession::checkAdvancements() {
     });
 }
 
-void GameSession::advancementEvent(const char* trigger, const std::string& entity, const std::string& item, const std::string& block, const std::string& potion, const std::string& recipe, const std::string& lootTable, int value) {
+void GameSession::advancementEvent(const char* trigger, const std::string& entity, const std::string& item, const std::string& block, const std::string& potion, const std::string& recipe, const std::string& lootTable, int value, double distance) {
     if (!advancementTree_ || remote_) return;
     advancementTree_->happened(advancements_, trigger, entity, item, block, [this](const AdvancementDef& d) {
         advancements_.erase(d.id);  // (grantAdvancement adds it again and tells the chat)
         grantAdvancement(d.id);
-    }, potion, recipe, lootTable, value);
+    }, potion, recipe, lootTable, value, distance);
 }
 
 void GameSession::die() {
