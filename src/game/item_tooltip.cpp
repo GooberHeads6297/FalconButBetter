@@ -310,9 +310,13 @@ void appendComponentTooltip(std::vector<TooltipLine>& lines, const ItemStack& st
     }
     // Item.getTooltipLines: an unbreakable thing says so.
     if (stack.components.find("unbreakable") != std::string::npos) lines.push_back({language.get("item.unbreakable"), kTooltipBlue});
-    // MapId.addToTooltip
-    // (MapId.addToTooltip leaves the id out of a map that has a custom name)
-    if (stack.mapId >= 0 && stack.customName.empty()) lines.push_back({formatPlaceholders(language.get("filled_map.id"), std::to_string(stack.mapId)), kTooltipGray});
+    // MapId.addToTooltip: the id is left out of a map with a custom name or a post-processing (a zoomed or a locked copy), and a locked
+    // copy says so. (The game also reads the map's own locked flag; only the copy's mark is known here.)
+    const std::string_view postProcessing = componentValue(stack.components, "map_post_processing");
+    if (stack.mapId >= 0 && stack.customName.empty() && postProcessing.empty()) {
+        lines.push_back({formatPlaceholders(language.get("filled_map.id"), std::to_string(stack.mapId)), kTooltipGray});
+    }
+    if (postProcessing == "lock" || postProcessing == "minecraft:lock") lines.push_back({language.get("filled_map.locked"), kTooltipGray});
     // SpawnerBlock.appendHoverText: an empty spawner says how it is set.
     if ((name == "spawner" || name == "trial_spawner") && stack.components.empty()) {
         lines.push_back({"", kTooltipGray});
