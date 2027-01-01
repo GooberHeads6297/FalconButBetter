@@ -123,6 +123,7 @@ bool GameSession::washInCauldron(ItemStack& stack, const BlockHit& hit) {
         const cauldron::Contents before = cauldron::contentsOf(*registry_, at);
         if (before.level >= cauldron::kMaxLevel) return false;
         setBlock(hit.x, hit.y, hit.z, cauldron::stateOf(*registry_, {cauldron::Fill::Water, before.level + 1}));
+        addStat("custom/use_cauldron");  // CauldronInteractions: a bottle of water poured in is use_cauldron, not fill_cauldron
         const std::array<double, 3> pour = {hit.x + 0.5, hit.y + 0.5, hit.z + 0.5};
         playWorldSound("item.bottle.empty", SoundSource::Blocks, 1.0f, 1.0f, &pour);
         if (const auto bottle = itemRegistry().find("glass_bottle"); bottle && !creative()) stack = ItemStack(*bottle, 1);
