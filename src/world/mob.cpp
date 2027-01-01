@@ -1522,6 +1522,9 @@ struct MobBrain final : MobActs {
     void catGift() override {
         if (mobs.host_.catGift) mobs.host_.catGift(m.x, m.y + static_cast<double>(m.height) * 0.5, m.z);
     }
+    void heroGift(const std::string& table) override {
+        if (mobs.host_.heroGift) mobs.host_.heroGift(table, m.x, m.y + static_cast<double>(m.height) * 0.7, m.z);
+    }
     void explode(float power) override {
         if (mobs.host_.explode && in.mobGriefing) mobs.host_.explode(m.x, m.y + static_cast<double>(m.height) * 0.5, m.z, power);
     }

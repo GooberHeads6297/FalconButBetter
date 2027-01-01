@@ -415,6 +415,7 @@ void GameSession::tickMobs() {
     in.playerPitch = player_.pitch;
     in.playerTargetable = !dead_ && (info_.gameType == 0 || info_.gameType == 2);
     in.playerSleeping = sleeping_;
+    in.playerHasHero = hasEffect("hero_of_the_village");
     in.playerBed = sleepBed_;
     in.playerWokeLongSleep = wokeAfterLongSleep_;
     wokeAfterLongSleep_ = false;

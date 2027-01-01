@@ -231,7 +231,20 @@ bool tickGoals(MobActs& a) {
             if (a.in.playerWokeLongSleep && a.random() < chance) a.catGift();
         }
     }
-    // Creeper.registerGoals: AvoidEntityGoal for ocelots and cats, at six blocks.
+    // GiveGiftToHero.getLootTableToThrow: a baby's gift, the unemployed's for a villager with no workstation (and a nitwit), else its profession's table.
+static std::string heroGiftTable(const Mob& m) {
+    static constexpr std::array<const char*, 13> kJobs = {"armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher",
+                                                          "leatherworker", "librarian", "mason", "shepherd", "toolsmith", "weaponsmith"};
+    if (m.baby()) return "gameplay/hero_of_the_village/baby_gift";
+    if (m.trader) {
+        for (const char* job : kJobs) {
+            if (m.trader->profession == job) return std::string("gameplay/hero_of_the_village/") + job + "_gift";
+        }
+    }
+    return "gameplay/hero_of_the_village/unemployed_gift";
+}
+
+// Creeper.registerGoals: AvoidEntityGoal for ocelots and cats, at six blocks.
     if (id == "creeper") {
         if (const Mob* cat = nearest(a, 6.0, [](const Mob& o) { const std::string_view s = o.species->id; return s == "cat" || s == "ocelot"; })) {
             m.fuseDir = -1;
@@ -266,6 +279,20 @@ bool tickGoals(MobActs& a) {
             return true;
         }
         if (id == "villager" && villagerRest(a)) return true;
+        // GiveGiftToHero: a villager that can see a player with the hero of the village effect within sixteen blocks counts down to its next gift
+        // (600 to 6600 ticks, and only while the hero is in sight). Then it walks to the hero and, within five blocks, throws one roll of its gift table.
+        if (id == "villager" && m.trader && a.in.playerHasHero && a.distSq <= 256.0 && a.canSeePlayer()) {
+            if (m.giftCountdown > 0) {
+                --m.giftCountdown;
+            } else if (a.distSq <= 25.0) {
+                a.heroGift(heroGiftTable(m));
+                m.giftCountdown = 600 + a.randomInt(6000);
+                return true;
+            } else {
+                a.walkToEntity(a.in.player[0], a.in.player[1], a.in.player[2], 0.5f);
+                return true;
+            }
+        }
     }
     // Zombie.addBehaviourGoals: with no player to go for, the zombie kind goes for villagers and golems. A villager one kills rises again as a
     // zombie villager on Hard, half the time on Normal (Zombie.killedEntity).
