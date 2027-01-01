@@ -100,11 +100,12 @@ void BlockPhysics::growthRandomTick(int x, int y, int z, Block b) {
         return;
     }
     if (name == "wheat" || name == "carrots" || name == "potatoes" || name == "beetroots" || name == "nether_wart") {  // CropBlock.randomTick
+        // (the light is read in the crop's own cell: getRawBrightness(pos, 0), not the one above it)
         const int maxAge = maxOfProperty(type, "age");
         const int age = number(b, "age");
         if (age >= maxAge) return;
         const bool wart = name == "nether_wart";
-        if (!wart && sky(x, y + 1, z) < 9) return;
+        if (!wart && sky(x, y, z) < 9) return;
         const float speed = wart ? 1.0f : cropGrowthSpeed(x, y, z, st.block);
         if (nextInt(wart ? 10 : static_cast<int>(25.0f / speed) + 1) == 0) put(x, y, z, registry_.with(b, "age", std::to_string(age + 1)));
         return;

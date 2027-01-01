@@ -170,8 +170,8 @@ void BlockPhysics::advancePropagule(int x, int y, int z) {
 
 bool BlockPhysics::otherRandomTick(int x, int y, int z, Block b) {
     const std::string& name = registry_.type(b).name;
-    if (name == "torchflower_crop") {
-        if (nextInt(3) != 0 && brightness(x, y + 1, z) >= 9 && nextInt(static_cast<int>(25.0f / cropGrowthSpeed(x, y, z, registry_.state(b).block)) + 1) == 0)
+    if (name == "torchflower_crop") {  // (CropBlock.randomTick reads the light in the crop's own cell)
+        if (nextInt(3) != 0 && brightness(x, y, z) >= 9 && nextInt(static_cast<int>(25.0f / cropGrowthSpeed(x, y, z, registry_.state(b).block)) + 1) == 0)
             growTorchflower(x, y, z);
         return true;
     }
