@@ -31,6 +31,7 @@ void testEndSpikes();
 void testLegacyRandom();
 void testHangingPlacement();
 void testEffectRules();
+void testEditLight();
 void testPlayerClimbable();
 void testSurvivalRules();
 void testFishingBobber();

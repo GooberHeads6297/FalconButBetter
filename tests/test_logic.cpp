@@ -23,6 +23,7 @@ int main() {
     testLegacyRandom();
     testHangingPlacement();
     testEffectRules();
+    testEditLight();
     testPlayerClimbable();
     testSurvivalRules();
     testFishingBobber();

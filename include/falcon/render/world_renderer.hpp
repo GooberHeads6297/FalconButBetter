@@ -477,6 +477,9 @@ private:
     void uploadMesh(MeshResult&& result);
     void dropSections(ChunkPos pos);
     void meshNow(const SectionKey& key);
+    // A quick light for just-edited cells (world/edit_light.hpp), written before they are meshed; requestLight's result replaces it.
+    void estimateLight(std::vector<std::array<int, 3>> cells);
+    std::vector<std::array<int, 3>> batchCells_;
     std::set<std::array<int, 3>> hidden_;
     [[nodiscard]] SectionNeighborhood meshSnapshot(const SectionKey& key) const;  // snapshotNeighborhood without the hidden blocks
     // The same section, made by a worker thread (for the end of a big batch). The old mesh is drawn until the new one is back; if an edit in the same chunk
