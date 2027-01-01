@@ -1079,6 +1079,11 @@ void CommandRunner::summon() {
     } else if (entity == "lightning_bolt") {
         // LightningBolt: it comes down on the block at its place, with the flash, the sounds, the fire it starts and what it does to the living.
         s.strikeLightning(static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)), static_cast<int>(std::floor(at.z)));
+    } else if (entity == "experience_orb") {
+        // ExperienceOrb.readAdditionalSaveData: {Value:n} is the experience it holds (none: 0). It is put down at rest, as the game's summon does.
+        const std::optional<NbtTag> given = nbt.empty() ? std::optional<NbtTag>(NbtTag::compound()) : parseSnbt(nbt);
+        if (!given || given->type != NbtTag::Type::Compound) return fail(tr("commands.summon.failed"));
+        s.xpOrbs().spawn(static_cast<int>(given->getInt("Value", 0)), at.x, at.y, at.z, 0.0, 0.0, 0.0);
     } else if (s.mobSim_ && mobSpecies(entity) != nullptr) {
         if (s.difficulty_ == 0 && mobSpecies(entity)->kind == MobKind::Hostile) return fail(tr("commands.summon.failed.peaceful"));
         Mob* mob = s.mobSim_->spawn(entity, at.x, at.y, at.z, true);
