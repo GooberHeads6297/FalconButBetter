@@ -790,7 +790,10 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
     const bool bypassesResistance = kind == DamageKind::OutOfWorld;
     if (const int resistance = effectAmplifier("resistance"); resistance >= 0 && !bypassesEffects && !bypassesResistance) {
         // ResistanceMobEffect: the hit is cut by a fifth a level (level IV takes everything).
+        const float beforeResistance = amount;
         amount *= std::max(0.0f, 1.0f - 0.2f * static_cast<float>(std::min(resistance, 4) + 1));
+        // The part it cut is the player's damage_resisted, in tenths of a point, and it is counted before a hit that is cut to nothing returns.
+        if (beforeResistance - amount > 0.0f) stats_["custom/damage_resisted"] += static_cast<std::int64_t>(std::lround((beforeResistance - amount) * 10.0f));
         if (amount <= 0.0f) return false;
     }
     // CombatRules.getDamageAfterMagicAbsorb with what the armor is enchanted with (EnchantmentHelper.getDamageProtection): a point of
