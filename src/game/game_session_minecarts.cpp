@@ -394,11 +394,15 @@ void GameSession::tickLocalMinecarts() {
         cart.yawo = cart.body.yaw;
         cart.tilto = cart.body.tilt;
         cart.body.furnace = cart.type == "furnace_minecart";
+        cart.body.inWater = registry_->state(renderer_.level().block(static_cast<int>(std::floor(cart.body.x)), static_cast<int>(std::floor(cart.body.y + 0.5)),
+                                                                   static_cast<int>(std::floor(cart.body.z)))).has(kStateWater);
         cart.body.tick(level, power, cart.id == ridingMinecartId_);
         // MinecartFurnace.tick: the fuel burns a tick at a time, and with none left the push is gone.
         if (cart.body.furnace) {
             if (cart.fuel > 0) --cart.fuel;
             if (cart.fuel <= 0) cart.body.pushX = cart.body.pushZ = 0.0;
+            // MinecartFurnace.tick: while it burns, a furnace cart gives out a large smoke puff one time in four.
+            if (cart.fuel > 0 && randomInt(4) == 0) particles_.spawnNamed("large_smoke", cart.body.x, cart.body.y + 0.8, cart.body.z, 0.0, 0.0, 0.0);
         }
         // DetectorRailBlock: the rail under a cart is pressed while it is there, and let go when it leaves (or breaks).
         const std::array<int, 3> over = cart.body.onDetectorRail ? cart.body.railCell : std::array<int, 3>{-1, -1, -1};

@@ -84,6 +84,8 @@ public:
     bool onDetectorRail = false;
     // MinecartFurnace: a furnace cart is pushed along the way it was fuelled (its push is kept and turned to its movement); the session sets furnace.
     bool furnace = false;
+    // The cart is in water (the session says so): the top speed is halved (NewMinecartBehavior.getMaxSpeed), and a furnace's push is slowed to a tenth.
+    bool inWater = false;
     double pushX = 0.0, pushZ = 0.0;
 
     // VehicleEntity's damage: a blow adds ten times its damage; at more than 40 the cart breaks into its item. It heals a point a tick;
