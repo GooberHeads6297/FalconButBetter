@@ -276,6 +276,19 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                 const double fallBefore = player_.fallDistance;
                 player_.tick(input, renderer_.level());
                 // HoneyBlock.maybeDoSlideAchievement: a player who slides down honey is told every twenty ticks.
+                // LevitationTrigger: a player who rises (or falls) fifty blocks from where the levitation began is told once.
+                if (hasEffect("levitation")) {
+                    if (!levitating_) {
+                        levitating_ = true;
+                        levitationTold_ = false;
+                        levitationStartY_ = player_.y;
+                    } else if (!levitationTold_ && std::fabs(player_.y - levitationStartY_) >= 50.0) {
+                        levitationTold_ = true;
+                        advancementEvent("levitation", {}, {}, {}, {}, {}, {}, -1, std::fabs(player_.y - levitationStartY_));
+                    }
+                } else {
+                    levitating_ = false;
+                }
                 if (player_.slidingDown) {
                     player_.slidingDown = false;
                     if (gameTime_ % 20 == 0) advancementEvent("slide_down_block", {}, {}, "honey_block");

@@ -38,6 +38,7 @@ struct AdvancementDef {
         bool hasY = false;                 // location: position.y is bounded by yMin and yMax
         double yMin = 0.0, yMax = 0.0;
         bool hasLevel = false;             // construct_beacon and target_hit: the value it asks for (levelMin..levelMax)
+        double verticalMin = 0.0;          // levitation: how far up or down from where it began (at least this; 0: not asked)
         double horizontalMin = 0.0;        // target_hit: how far the shot is from where it was let go (at least this; 0: not asked)
         int levelMin = 0, levelMax = 0;  // recipe_crafted: the recipe ids it is about (a smithing trim's is its file's name; empty: any)
         bool unchecked = false;                         // it asks for something Falcon cannot tell, so no event meets it

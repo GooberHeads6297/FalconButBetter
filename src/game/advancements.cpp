@@ -188,6 +188,12 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
                     c.horizontalMin = distance["horizontal"]["min"].get<double>();
                 }
             }
+        } else if (key == "distance" && c.trigger == "minecraft:levitation") {  // LevitationTrigger: the height gained, and nothing else
+            if (!value.is_object() || value.size() != 1 || !value.contains("y") || !value["y"].is_object() || value["y"].size() != 1 || !value["y"].contains("min")) {
+                c.unchecked = true;
+            } else {
+                c.verticalMin = value["y"]["min"].get<double>();
+            }
         } else if (key == "signal_strength" && value.is_number_integer()) {
             c.levelMin = c.levelMax = value.get<int>();
             c.hasLevel = true;
@@ -411,6 +417,7 @@ void AdvancementTree::happened(std::set<std::string>& progress, const std::strin
             if (!c.lootTables.empty() && c.lootTables.count(withoutNamespace(lootTable)) == 0) continue;
             if (c.hasLevel && (value < c.levelMin || value > c.levelMax)) continue;
             if (c.horizontalMin > 0.0 && distance < c.horizontalMin) continue;
+            if (c.verticalMin > 0.0 && distance < c.verticalMin) continue;
             changed = progress.insert(d.id + "#" + name).second || changed;
         }
         if (changed) complete(progress, d, onDone);
