@@ -985,6 +985,7 @@ void GameSession::checkAdvancements() {
     }
     context.dimension = dimension_ == 1 ? "the_nether" : dimension_ == 2 ? "the_end" : "overworld";
     context.y = player_.y;
+    for (const ActiveEffect& effect : effects_) context.effects.insert(effect.id);
     if (const worldgen::OverworldGenerator* generator = activeGenerator(); generator != nullptr) {  // (Level.getBiome at the feet)
         const std::string_view biome = generator->biomeNameAt(static_cast<int>(std::floor(player_.x)), static_cast<int>(std::floor(player_.y)), static_cast<int>(std::floor(player_.z)));
         context.biome = biome.starts_with("minecraft:") ? std::string(biome.substr(10)) : std::string(biome);

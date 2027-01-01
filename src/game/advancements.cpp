@@ -194,6 +194,16 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
             } else {
                 c.verticalMin = value["y"]["min"].get<double>();
             }
+        } else if (key == "effects" && c.trigger == "minecraft:effects_changed") {  // EffectsChangedTrigger: each effect named must be on (a condition on its amplifier is not known here)
+            if (!value.is_object()) {
+                c.unchecked = true;
+            } else {
+                for (const auto& [name, condition] : value.items()) {
+                    if (!condition.is_object() || !condition.empty()) c.unchecked = true;
+                    c.effects.insert(withoutNamespace(name));
+                }
+                c.hasEffects = !c.effects.empty();
+            }
         } else if (key == "signal_strength" && value.is_number_integer()) {
             c.levelMin = c.levelMax = value.get<int>();
             c.hasLevel = true;
@@ -227,6 +237,13 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
 
 bool met(const AdvancementDef::Criterion& c, const AdvancementContext& context) {
     if (c.trigger == "minecraft:tick") return !c.unchecked;
+    if (c.trigger == "minecraft:effects_changed") {
+        if (c.unchecked || !c.hasEffects) return false;
+        for (const std::string& effect : c.effects) {
+            if (context.effects.count(effect) == 0) return false;
+        }
+        return true;
+    }
     if (c.trigger == "minecraft:location") {  // (an unchecked one asks for something Falcon cannot see, so it is never met)
         if (c.unchecked || (c.biomes.empty() && c.dimension.empty() && !c.hasY)) return false;
         if (!c.biomes.empty() && c.biomes.count(context.biome) == 0) return false;

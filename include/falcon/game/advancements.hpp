@@ -38,6 +38,8 @@ struct AdvancementDef {
         bool hasY = false;                 // location: position.y is bounded by yMin and yMax
         double yMin = 0.0, yMax = 0.0;
         bool hasLevel = false;             // construct_beacon and target_hit: the value it asks for (levelMin..levelMax)
+        std::set<std::string> effects;     // effects_changed: every one of these is on at once (hasEffects: the criterion asks for some)
+        bool hasEffects = false;
         double verticalMin = 0.0;          // levitation: how far up or down from where it began (at least this; 0: not asked)
         double horizontalMin = 0.0;        // target_hit: how far the shot is from where it was let go (at least this; 0: not asked)
         int levelMin = 0, levelMax = 0;  // recipe_crafted: the recipe ids it is about (a smithing trim's is its file's name; empty: any)
@@ -56,6 +58,7 @@ struct AdvancementDef {
 struct AdvancementContext {
     std::set<std::string> items;  // the names of the items in the inventory ("cobblestone")
     std::string dimension = "overworld";
+    std::set<std::string> effects;  // the status effects on the player, without their namespace ("levitation")
     std::string biome;  // the biome at the player's feet, without its namespace ("plains")
     double y = 0.0;     // the player's feet
 };
