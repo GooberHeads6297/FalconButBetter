@@ -71,6 +71,17 @@ void GameSession::beginSleep(int x, int y, int z) {
     player_.setSleeping(true);
 }
 
+// BlockState.getFellFromLocation for a climbable: the FellFromLocation id that names it in the death message (the ladder, vines, the two vines of the
+// nether, scaffolding, and any other climbable such as a trapdoor over a ladder).
+static std::string fellFromClimbable(std::string_view block) {
+    if (block == "ladder") return "ladder";
+    if (block == "vine") return "vines";
+    if (block == "weeping_vines" || block == "weeping_vines_plant") return "weeping_vines";
+    if (block == "twisting_vines" || block == "twisting_vines_plant") return "twisting_vines";
+    if (block == "scaffolding") return "scaffolding";
+    return "other_climbable";
+}
+
 void GameSession::tickPlayer(double seconds, bool steering) {
     // /tick rate: how many ticks a second the world runs at (the game's own fixed 20 until the command says otherwise).
     const double tickSeconds = 1.0 / std::max(1.0, tickRate_);
@@ -262,6 +273,12 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                 const bool wasOnGround = player_.onGround;
                 const double fallBefore = player_.fallDistance;
                 player_.tick(input, renderer_.level());
+                // LivingEntity: on a climbable the player is on, that block is remembered; landing forgets it (checkFallDamage).
+                if (player_.onGround) {
+                    fellFrom_.clear();
+                } else if (player_.onClimbable()) {
+                    fellFrom_ = fellFromClimbable(registry_->type(player_.inBlockState()).name);
+                }
                 tickGroundParticles(fallBefore, wasOnGround);
                 if (physics_ && !remote_ && player_.onGround && !player_.spectator) {
                     // (A block that rose under the feet: Block.pushEntitiesUp.)

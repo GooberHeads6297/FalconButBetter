@@ -1533,6 +1533,7 @@ private:
     std::string hurtCause_ = "generic";  // the message id of the last damage taken
     std::string attackerName_;           // the last mob that hit the player, and when
     std::string attackerSpecies_;        // its id without the namespace (the killed_by statistic)
+    std::string fellFrom_;               // LivingEntity.lastClimbablePos, as FellFromLocation's id ("ladder"): what a fall is "from" until the player lands
     long long attackerTick_ = 0;
     std::string deathMessage_;
     void composeDeathMessage();  // (game_commands.cpp)

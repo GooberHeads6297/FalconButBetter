@@ -2163,7 +2163,9 @@ void GameSession::composeDeathMessage() {
     const bool recent = !attackerName_.empty() && gameTime_ - attackerTick_ < 100;
     const bool byMob = hurtCause_ == "mob" || hurtCause_ == "arrow" || hurtCause_ == "fireball" || hurtCause_ == "witherSkull" || hurtCause_ == "sting" || hurtCause_ == "indirectMagic";
     std::string key = "death.attack." + hurtCause_;
-    if (hurtCause_ == "fall" && lastHurt_ > 5.0f) key = "death.fell.accident.generic";
+    if (hurtCause_ == "fall" && lastHurt_ > 5.0f) {  // FellFromLocation.getCurrentFellFromLocation: the climbable, else the water, else generic
+        key = "death.fell.accident." + (!fellFrom_.empty() ? fellFrom_ : player_.inWater ? std::string("water") : std::string("generic"));
+    }
     if (byMob && !recent) key = "death.attack.generic";
     else if (!byMob && recent && services_.language.get(key + ".player") != key + ".player") key += ".player";
     if (services_.language.get(key) == key) key = "death.attack.generic";
