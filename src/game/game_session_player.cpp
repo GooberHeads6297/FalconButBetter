@@ -1229,6 +1229,8 @@ void GameSession::tickFreezing() {
     }
     const bool canFreeze = !leather && info_.gameType != 3;  // (a spectator is not in a body that freezes)
     player_.freezeTime = powdersnow::freezeStep(player_.freezeTime, inPowderSnow, canFreeze);
+    // FreezingMobEffect.applyEffectTick: LivingEntity.freezeForTicks(TICKS_ADDED = 1) each tick the effect runs, while the body can freeze.
+    if (canFreeze && hasEffect("freezing")) player_.freezeTime = std::min(player_.freezeTime + 1, powdersnow::kFreezeTicks);
     if (powdersnow::freezeHurts(player_.freezeTime, gameTime_) && gameRuleOn("freeze_damage") && survivalBars()) hurt(1.0f, false, true, DamageKind::Generic, "freeze");  // (freeze bypasses armor)
 }
 
