@@ -489,6 +489,8 @@ public:
     void tick(const MobTick& in);
     // A body that is hurt with the infested effect brings silverfish out (InfestedMobEffect.onMobHurt); the spawns are queued for the next tick.
     void bodyHurt(double x, double y, double z, const std::vector<std::string>& effects);
+    // A killed body with the oozing effect leaves slimes behind (OozingMobEffect.onMobRemoved); the slimes are queued for the next tick.
+    void bodyDied(double x, double y, double z, const std::vector<std::string>& effects);
     // ServerLevel.sendBlockUpdated: when a block's collision shape changed, a mob whose active path runs near that
     // block re-plans towards its target (PathNavigation.shouldRecomputePath + recomputePath).
     void blockUpdated(int x, int y, int z, Block before, Block after);

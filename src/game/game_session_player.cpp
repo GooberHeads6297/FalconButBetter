@@ -992,6 +992,12 @@ void GameSession::advancementEvent(const char* trigger, const std::string& entit
 
 void GameSession::die() {
     ++stats_["custom/deaths"];
+    // OozingMobEffect.onMobRemoved on the player: slimes come out where they fell (Mobs::bodyDied).
+    if (mobSim_ && !remote_) {
+        std::vector<std::string> ids;
+        for (const ActiveEffect& e : effects_) ids.push_back(e.id);
+        mobSim_->bodyDied(player_.x, player_.y, player_.z, ids);
+    }
     // LivingEntity.die: the killer's kind is counted as killed_by when the last mob to hit the player is still its credit (100 ticks).
     if (!remote_ && !attackerSpecies_.empty() && gameTime_ - attackerTick_ < 100) addStat("killed_by/" + attackerSpecies_);
     for (auto& entry : objectives_) {  // the "deathCount" criterion counts by itself

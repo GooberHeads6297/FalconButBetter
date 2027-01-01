@@ -741,6 +741,22 @@ bool hasEffectId(const std::vector<std::string>& effects, std::string_view id) {
 
 }  // namespace
 
+// OozingMobEffect.onMobRemoved: a killed body with the effect leaves two slimes of size 2, fewer when the slimes already within two blocks would
+// crowd the spot past the cramming limit of 24. They are queued, as the silverfish are.
+void Mobs::bodyDied(double x, double y, double z, const std::vector<std::string>& effects) {
+    if (!hasEffectId(effects, "oozing")) return;
+    queued_.push_back([this, x, y, z] {
+        int near = 0;
+        for (const Mob& s : mobs_) {
+            if ((s.species->traits & kMobCube) != 0 && !s.dead() && std::abs(s.x - x) <= 2.0 && std::abs(s.y - y) <= 2.0 && std::abs(s.z - z) <= 2.0) ++near;
+        }
+        const int count = std::min(2, std::max(0, 24 - near));
+        for (int i = 0; i < count; ++i) {
+            if (Mob* slime = spawn("slime", x, y + 0.5, z); slime != nullptr) setCubeSize(*slime, 2);
+        }
+    });
+}
+
 // InfestedMobEffect.onMobHurt: a tenth of the blows to a body with the effect bring one or two silverfish out beside it (randomBetweenInclusive 1 to 2),
 // at a random angle round the body. Spawning moves the mob list, so the silverfish wait for the next tick.
 void Mobs::bodyHurt(double x, double y, double z, const std::vector<std::string>& effects) {
@@ -1269,6 +1285,7 @@ void Mobs::die(Mob& m) {
             spill("redstone", bonus(4 + randomInt(5)));
         }
     }
+    bodyDied(m.x, m.y, m.z, effectIdsOf(m.effects));
     // The experience a kill pays is dropped where the mob fell, as orbs that have to be walked into (LivingEntity.die and
     // ExperienceOrb.award); it is not added to the bar from here.
     const int points = (m.species->traits & kMobCube) != 0 ? m.size : m.species->xp > 1 ? (m.baby() ? m.species->xp * 5 / 2 : m.species->xp) : m.species->xp == 0 ? 0 : 1 + randomInt(3);  // (0 pays nothing: a bat, an allay, a creaking has no experience in the game)
