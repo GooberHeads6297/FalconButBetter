@@ -2,6 +2,8 @@
 #include "game_session_internal.hpp"
 
 #include "falcon/util/log.hpp"
+#include "falcon/world/enchantments.hpp"
+#include "falcon/world/item_registry.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -139,6 +141,43 @@ void GameSession::renderLocalStands(const std::array<double, 3>& camPos) {
         if (!stand.slots[4].isEmpty()) pose.mainHand = stand.slots[4].type().name;
         mobs_->render(viewProj, camPos, "armor_stand", pose, fogColor, fogRange, envFog);
     }
+}
+
+// ArmorStand.hurtServer for a blow by a player. An adventure player may not break one (Abilities.mayBuild). A creative player breaks it at once,
+// and nothing drops. In survival the first blow only sets it wobbling (lastHit); a second within five ticks breaks it: the stand itself drops
+// where it stands (brokenByPlayer), and what it wears drops one block up (brokenByAnything), except what the curse of vanishing destroys.
+// The drops follow the entity_drops rule, as the frames' do. The hit sound on the first blow is the game's hurt sound, heard here instead of
+// the wobble, which is not drawn yet.
+void GameSession::hitLocalStand(int id) {
+    const auto it = std::find_if(localStands_.begin(), localStands_.end(), [id](const LocalStand& stand) { return stand.id == id; });
+    if (it == localStands_.end() || info_.gameType == 2) return;
+    const int bx = static_cast<int>(std::floor(it->x)), by = static_cast<int>(std::floor(it->y)), bz = static_cast<int>(std::floor(it->z));
+    const std::array<double, 3> where = {bx + 0.5, by + 0.5, bz + 0.5};
+    if (creative()) {
+        playWorldSound("entity.armor_stand.break", SoundSource::Neutral, 1.0f, 1.0f, &where);
+        localStands_.erase(it);
+        return;
+    }
+    if (gameTime() - it->lastHit > 5) {
+        it->lastHit = gameTime();
+        playWorldSound("entity.armor_stand.hit", SoundSource::Neutral, 1.0f, 1.0f, &where);
+        return;
+    }
+    playWorldSound("entity.armor_stand.break", SoundSource::Neutral, 1.0f, 1.0f, &where);
+    if (gameRuleOn("entity_drops")) {
+        if (const auto stand = itemRegistry().find("armor_stand"); stand && *stand != Item::Air) {
+            itemEntities_.spawn(ItemStack(*stand, 1), where[0], where[1], where[2], (randomFloat() - 0.5) * 0.2, 0.1, (randomFloat() - 0.5) * 0.2, 10, randomFloat() * 6.2831855f);
+        }
+        const EnchantmentRegistry* registry = enchantments();
+        for (ItemStack& worn : it->slots) {
+            if (worn.isEmpty()) continue;
+            if (registry == nullptr || !enchantmentDestroysOnDeath(worn, *registry)) {
+                itemEntities_.spawn(worn, where[0], where[1] + 1.0, where[2], (randomFloat() - 0.5) * 0.2, 0.1, (randomFloat() - 0.5) * 0.2, 10, randomFloat() * 6.2831855f);
+            }
+            worn = ItemStack();
+        }
+    }
+    localStands_.erase(it);
 }
 
 // ArmorStand.interactAt, for a stand that exists and a world that is not a remote one: an empty hand takes from the slot the hit is on

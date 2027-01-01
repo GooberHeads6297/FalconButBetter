@@ -792,13 +792,14 @@ void GameSession::interact(double dt, bool active) {
             breakCooldown_ = kRepeatDelay;  // one click = one hit, not two
         }
     }
-    if (!remote_ && attackReady() && info_.gameType != 3 && (mobSim_ || !localBoats_.empty() || !localMinecarts_.empty() || !localHangings_.empty() || !modEntities().empty())) {  // a mob, boat, cart, painting or mod entity under the crosshair, nearer than what is behind it, is hit (not dug at)
+    if (!remote_ && attackReady() && info_.gameType != 3 && (mobSim_ || !localBoats_.empty() || !localMinecarts_.empty() || !localHangings_.empty() || !localStands_.empty() || !modEntities().empty())) {  // a mob, boat, cart, painting or mod entity under the crosshair, nearer than what is behind it, is hit (not dug at)
         const double pickReach = std::min(entityReach, target_ ? target_->distance : entityReach);
-        double mobDistance = pickReach, boatDistance = pickReach, cartDistance = pickReach, hangingDistance = pickReach, modEntityDistance = pickReach;
+        double mobDistance = pickReach, boatDistance = pickReach, cartDistance = pickReach, hangingDistance = pickReach, modEntityDistance = pickReach, standDistance = pickReach;
         const int mob = mobSim_ ? mobSim_->pick(eye, look, pickReach, &mobDistance) : -1;
         const int boat = localBoatUnderCrosshair(eye, look, pickReach, &boatDistance);
         const int cart = localMinecartUnderCrosshair(eye, look, pickReach, &cartDistance);
         const int hanging = localHangingUnderCrosshair(eye, look, pickReach, &hangingDistance);
+        const int standHit = localStandUnderCrosshair(eye, look, pickReach, &standDistance);
         const int modEntity = modEntityUnderCrosshair(eye, look, pickReach, &modEntityDistance);
         // Whichever of them the line meets first is the one that is hit.
         int nearest = -1;
@@ -813,6 +814,7 @@ void GameSession::interact(double dt, bool active) {
         consider(1, boat, boatDistance);
         consider(2, cart, cartDistance);
         consider(3, hanging, hangingDistance);
+        consider(5, standHit, standDistance);
         consider(4, modEntity, modEntityDistance);
         if (nearest >= 0) {
             stopDigging();
@@ -821,6 +823,7 @@ void GameSession::interact(double dt, bool active) {
                 else if (nearest == 1) attackLocalBoat(boat);
                 else if (nearest == 2) attackLocalMinecart(cart);
                 else if (nearest == 4) attackModEntity(modEntity);  // (a mod's own entity: the mod hears of the blow before it lands)
+                else if (nearest == 5) hitLocalStand(standHit);  // (a stand wobbles at the first blow, and breaks at the second)
                 else hitLocalHanging(hanging);  // (a painting breaks; a frame gives up its item, then breaks)
                 swingArm();
                 hand_.resetAttackStrength();

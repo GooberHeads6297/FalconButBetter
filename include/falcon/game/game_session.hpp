@@ -1206,6 +1206,7 @@ private:
         int flags = 0;
         std::array<std::array<float, 3>, 6> pose{{{0, 0, 0}, {0, 0, 0}, {-10, 0, -10}, {-10, 0, 10}, {-1, 0, -1}, {1, 0, 1}}};
         std::array<ItemStack, 6> slots{};
+        long long lastHit = -100;  // the game tick of the last blow (ArmorStand.lastHit): a second one within five ticks breaks it
     };
     struct LocalHanging {
         bool frame = false;  // an item frame (or a glow one) rather than a painting
@@ -1244,6 +1245,8 @@ private:
     // A right click on a stand (ArmorStand.interactAt): with an item, it goes in the slot the item belongs to (or swaps with what is worn there);
     // with an empty hand, what the stand was hit in comes off. `hitY` is where the ray meets the stand. False when nothing was done.
     bool interactLocalStand(int id, bool offhand, double hitY);
+    // A left click on a stand (ArmorStand.hurtServer): see game_session_stands.cpp.
+    void hitLocalStand(int id);
     void renderLocalStands(const std::array<double, 3>& camPos);  // (game_session_stands.cpp)
     void renderCampfireFood(const std::array<double, 3>& camPos);  // (game_session_hanging.cpp, with the other pictures of items)
     void renderSpawnerMobs(const std::array<double, 3>& camPos);   // (game_session_spawners.cpp: the mob turning in each spawner)
