@@ -1074,6 +1074,7 @@ void Mobs::pickUpItems(std::vector<ItemEntity>& items) {
 // LivingEntity.getAgeScale: the fraction of the grown size a baby's box is. Most are 0.5; a species that overrides getAgeScale says its own.
 float babyAgeScale(std::string_view species) {
     if (species == "armadillo") return 0.6f;  // Armadillo.getAgeScale
+    if (species == "camel") return 0.6f;  // Camel.getAgeScale
     return 0.5f;
 }
 
