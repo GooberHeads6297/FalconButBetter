@@ -112,6 +112,28 @@ bool matchBlockOnly(const std::filesystem::path& base, const nlohmann::json& loc
     return !out.empty();
 }
 
+// item_used_on_block's location: an all_of of a location_check (a block named, and nothing else in its predicate) and a match_tool (the items, and nothing else).
+bool useOnBlockOnly(const std::filesystem::path& base, const nlohmann::json& location, AdvancementDef::Criterion& c) {
+    if (!location.is_object() || location.value("type", std::string()) != "minecraft:all_of" || !location.contains("terms") || !location["terms"].is_array()) return false;
+    for (const auto& term : location["terms"]) {
+        if (!term.is_object() || !term.contains("predicate") || !term["predicate"].is_object()) return false;
+        const nlohmann::json& predicate = term["predicate"];
+        const std::string type = term.value("type", std::string());
+        if (type == "minecraft:location_check") {
+            if (predicate.size() != 1 || !predicate.contains("block") || !predicate["block"].is_object()) return false;
+            const nlohmann::json& block = predicate["block"];
+            if (block.size() != 1 || !block.contains("blocks")) return false;
+            collectNames(base, "block", block["blocks"], c.blocks);
+        } else if (type == "minecraft:match_tool") {
+            if (predicate.size() != 1 || !predicate.contains("items")) return false;
+            collectNames(base, "item", predicate["items"], c.items);
+        } else {
+            return false;
+        }
+    }
+    return !c.blocks.empty() && !c.items.empty();
+}
+
 // What an event must be about, from a criterion's conditions.
 void readEventConditions(const std::filesystem::path& base, const nlohmann::json& conditions, AdvancementDef::Criterion& c) {
     for (const auto& [key, value] : conditions.items()) {
@@ -119,8 +141,9 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
             if (!entityTypeOnly(base, value, c.entities)) c.unchecked = true;
         } else if (key == "item" && value.is_object() && value.size() == 1 && value.contains("items")) {
             collectNames(base, "item", value["items"], c.items);
-        } else if (key == "location") {  // (placed_block: the block placed is the one named)
-            if (!matchBlockOnly(base, value, c.blocks)) c.unchecked = true;
+        } else if (key == "location") {  // (placed_block: the block placed is the one named; item_used_on_block: the block clicked and the item held)
+            const bool known = c.trigger == "minecraft:item_used_on_block" ? useOnBlockOnly(base, value, c) : matchBlockOnly(base, value, c.blocks);
+            if (!known) c.unchecked = true;
         } else if (key == "recipes") {  // RecipeCraftedTrigger: the recipe ids named in "recipes"
             if (!plainNames(value, c.recipes)) c.unchecked = true;
         } else if (key == "blocks") {

@@ -1352,7 +1352,11 @@ void GameSession::interact(double dt, bool active) {
             }
         }
         // Tools, bone meal and the small blocks that answer a click (game_session_interact.cpp).
+        // (ItemUsedOnLocation: the item and the block are named before the use, which may spend the item)
+        const std::string usedItem = useStack.isEmpty() ? std::string() : useStack.type().name;
+        const std::string usedBlock = registry_->type(renderer_.level().block(target_->x, target_->y, target_->z)).name;
         if (!remote_ && useItemOnBlock(useStack, *target_)) {
+            advancementEvent("item_used_on_block", {}, usedItem, usedBlock);
             swingArm(useOffHand);
             return;
         }
