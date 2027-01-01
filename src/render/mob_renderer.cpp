@@ -1143,6 +1143,29 @@ void MobRenderer::renderChest(const Matrix4f& viewProj, const std::array<double,
                   light, 0.0f, fogColor, fogRange, envFog);
 }
 
+// LeashKnotRenderer: the knot is drawn like a chest is, in its own block space with the game's (-1, -1, 1) scale, and with no yaw (the game's
+// renderer turns nothing). Read the first time one is drawn; nothing is drawn while the game's model or picture is missing.
+void MobRenderer::renderLeashKnot(const Matrix4f& viewProj, const std::array<double, 3>& cam, const std::array<double, 3>& position, const std::array<float, 3>& light,
+                                  const std::array<float, 3>& fogColor, const std::array<float, 2>& fogRange, const std::array<float, 2>& envFog) {
+    if (!leashKnotTried_) {
+        leashKnotTried_ = true;
+        std::string error;
+        leashKnotModel_ = loadEntityModel(dataDir_, "minecraft:leash_knot#main", error);
+        if (resources_ != nullptr) {
+            const auto bytes = resources_->readBytes(ResourceLocation("minecraft", "textures/entity/lead_knot/lead_knot.png"));
+            const auto image = bytes ? decodePng(*bytes) : std::nullopt;
+            if (image && !image->empty()) leashKnotTexture_ = std::make_unique<Texture2D>(*image, FilterMode::Nearest);
+        }
+    }
+    if (!leashKnotModel_ || !leashKnotTexture_) return;
+    // The chest's own arrangement: the game's block-space model is turned over and put back (renderModPart drops a mob's model 1.501 blocks).
+    EntityPart root;
+    root.offset = {0.0f, 1.501f * 16.0f, 0.0f};
+    root.scale = {-1.0f, -1.0f, 1.0f};
+    root.children.push_back(*leashKnotModel_);
+    renderModPart(viewProj, cam, root, *leashKnotTexture_, position, 180.0f, 1.0f, {1.0f, 1.0f, 1.0f}, light, 0.0f, fogColor, fogRange, envFog);
+}
+
 // The model of an item frame (block/template_item_frame: a few boxes) with its two pictures, read the first time one is drawn.
 void MobRenderer::loadFrame(FrameModel& frame, bool glow) {
     frame.tried = true;

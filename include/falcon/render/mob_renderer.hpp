@@ -122,6 +122,10 @@ public:
     // on the block at `block`, turned `turn` degrees clockwise from facing south, the lid `openness` (0..1) of the way up.
     void renderChest(const Matrix4f& viewProj, const std::array<double, 3>& cam, const std::array<int, 3>& block, int turn, const std::string& model, const std::string& picture,
                      float openness, const std::array<float, 3>& light, const std::array<float, 3>& fogColor, const std::array<float, 2>& fogRange, const std::array<float, 2>& envFog);
+    // A lead's knot on a fence (LeashKnotRenderer): the game's leash_knot model and textures/entity/lead_knot/lead_knot.png, at `position`, the fence's middle
+    // (0.375 of a block up: LeashFenceKnotEntity.OFFSET_Y), turned by the game's (-1, -1, 1) scale and no yaw of its own.
+    void renderLeashKnot(const Matrix4f& viewProj, const std::array<double, 3>& cam, const std::array<double, 3>& position, const std::array<float, 3>& light,
+                         const std::array<float, 3>& fogColor, const std::array<float, 2>& fogRange, const std::array<float, 2>& envFog);
     // An item frame: its wooden frame (the glow one has a different back) with the picture of what is in it, turned by `rotation` eighths of a turn; `position` is where the entity is
     // (the middle of the frame's plane), `yaw` the way it faces (0 is south). `icon` may be null for an empty frame. `itemLight` (null: the frame's own light) is the light the item
     // is drawn with: a glow item frame draws what it holds at full brightness (ItemFrameRenderer's 0xF000F0).
@@ -206,6 +210,9 @@ private:
     IrisPipeline* pack_ = nullptr;
     std::map<std::string, Loaded> loaded_;
     std::map<std::string, std::optional<EntityPart>> chestModels_;
+    std::optional<EntityPart> leashKnotModel_;  // LeashKnotRenderer's model, read the first time a knot is drawn
+    std::unique_ptr<Texture2D> leashKnotTexture_;
+    bool leashKnotTried_ = false;
     struct FrameFace {
         std::array<std::array<float, 5>, 4> v;  // x, y, z (in sixteenths, 0..16 across the block the frame is in) and u, v (0..1)
         bool back = false;                      // the picture of the back panel rather than the wood

@@ -55,6 +55,22 @@ void GameSession::renderLeads(const std::array<double, 3>& camPos) {
         mobs_->renderLead(renderer_.viewProjection(), camPos, {x, y + static_cast<double>(m.height) * 0.7, z}, m.leadHolder(hand),
                           entityLightColor(sky, block, static_cast<float>(services_.options.gamma)));
     }
+    // LeashFenceKnotEntity: one knot on every fence a lead is tied to, at the fence's middle (0.375 up), drawn within 32 blocks (its
+    // shouldRenderAtSqrDistance of 1024).
+    std::vector<std::array<int, 3>> posts;
+    for (const Mob& m : mobSim_->mobs()) {
+        if (!m.leashed || !m.tied || m.dead() || std::find(posts.begin(), posts.end(), m.post) != posts.end()) continue;
+        posts.push_back(m.post);
+    }
+    for (const std::array<int, 3>& post : posts) {
+        const std::array<double, 3> at = {post[0] + 0.5, post[1] + 0.375, post[2] + 0.5};
+        const double dx = at[0] - camPos[0], dy = at[1] - camPos[1], dz = at[2] - camPos[2];
+        if (dx * dx + dy * dy + dz * dz > 1024.0) continue;
+        int sky = 15, block = 0;
+        renderer_.lightAtWithCarried(post[0], post[1], post[2], sky, block);
+        mobs_->renderLeashKnot(renderer_.viewProjection(), camPos, at, entityLightColor(sky, block, static_cast<float>(services_.options.gamma)), renderer_.fogColor(),
+                               renderer_.fogRange(static_cast<float>(renderDistance()) * 16.0f), renderer_.envFog());
+    }
 }
 
 // The click of the held item on an animal: what Mob.interact does before the block behind it is looked at. False when the animal has nothing to say to
