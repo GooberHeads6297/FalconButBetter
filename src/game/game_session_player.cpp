@@ -519,6 +519,7 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
     // came from; an arrow's shooter is not there, so a shot is not answered (the arrow itself, which the game hurts, is not a mob here).
     if (kind != DamageKind::Generic || !mobSim_ || dead_) return;
     int attackerId = -1;
+    std::array<double, 3> attackerAt{};
     double nearest = 4.0;  // (a melee blow comes from within reach)
     for (const Mob& m : mobSim_->mobs()) {
         if (m.dead()) continue;
@@ -526,6 +527,7 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
         if (distance > nearest) continue;
         nearest = distance;
         attackerId = m.id;
+        attackerAt = {m.x, m.y, m.z};
     }
     if (attackerId < 0) return;
     // (nothing enchanted is worn: the data files are not read for nothing)
@@ -544,6 +546,9 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
         if (!thorns || randomFloat() >= thorns->chance) continue;
         const float damage = thorns->minDamage + randomFloat() * (thorns->maxDamage - thorns->minDamage);
         mobSim_->hurt(attackerId, damage, player_.x, player_.z, 0.0f, false);  // (not the player's own blow: no kill credit)
+        // LivingEntity.playSecondaryHurtSound: the one that takes thorns hears enchant.thorns.hit where it stands, at volume and pitch 1;
+        // its source is hostile for a mob (players for a player).
+        playWorldSound("enchant.thorns.hit", SoundSource::Hostile, 1.0f, 1.0f, &attackerAt);
         for (int i = 0; i < thorns->itemDamage && piece.isDamageable(); ++i) {
             if (!wearSkipped(piece)) ++piece.damage;  // (unbreaking still saves what it saves)
         }
