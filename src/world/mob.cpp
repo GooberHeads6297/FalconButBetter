@@ -246,7 +246,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"ravager", MobKind::Hostile, 100.0f, 0.3f, 12.0f, 32.0f, 0, 20, {{{"saddle", 1, 1, 1.0f}}}},
         {"zoglin", MobKind::Hostile, 40.0f, 0.3f, 6.0f, 16.0f, kMobFireImmune, 5, {{{"rotten_flesh", 1, 3, 1.0f}}}},
         {"camel", MobKind::Passive, 32.0f, 0.09f, 0.0f, 16.0f, 0, 1, {{}}},
-        {"camel_husk", MobKind::Passive, 32.0f, 0.09f, 0.0f, 16.0f, 0, 1, {{{"rotten_flesh", 2, 3, 1.0f}}}},
+        {"camel_husk", MobKind::Passive, 32.0f, 0.09f, 0.0f, 16.0f, 0, 1, {{{"rotten_flesh", 2, 3, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"armadillo", MobKind::Passive, 12.0f, 0.14f, 0.0f, 16.0f, 0, 1, {{}}},
         {"sniffer", MobKind::Passive, 14.0f, 0.1f, 0.0f, 16.0f, 0, 1, {{}}},
         {"allay", MobKind::Passive, 20.0f, 0.1f, 0.0f, 16.0f, kMobFlies | kMobNoFallDamage, 0, {{}}, 48.0f},
