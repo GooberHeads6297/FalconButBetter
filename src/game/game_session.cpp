@@ -389,8 +389,15 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                     const std::array<double, 3> at = {x, y, z};
                     playWorldSound(event, SoundSource::Blocks, volume, pitch, &at);
                 };
-                // (a bang that is not primed TNT follows the mobs' rule: creepers and fireballs are what they are here)
-                host.explosionDecay = [this](bool tnt) { return gameRuleOn(tnt ? "tnt_explosion_drop_decay" : "mob_explosion_drop_decay"); };
+                // Each source has its own rule: primed TNT, a block (a bed, a respawn anchor: BLOCK) and a mob (a creeper, a fireball) as ServerLevel.explode picks them.
+                host.explosionDecay = [this](BlockPhysics::ExplosionSource source) {
+                    switch (source) {
+                        case BlockPhysics::ExplosionSource::Tnt: return gameRuleOn("tnt_explosion_drop_decay");
+                        case BlockPhysics::ExplosionSource::Block: return gameRuleOn("block_explosion_drop_decay");
+                        case BlockPhysics::ExplosionSource::Mob: break;
+                    }
+                    return gameRuleOn("mob_explosion_drop_decay");
+                };
                 host.drops = [this](Block b, float explosionRadius) {
                     if (!gameRuleOn("block_drops")) return std::vector<ItemStack>{};
                     std::mt19937 random(rng_());

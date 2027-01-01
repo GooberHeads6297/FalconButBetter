@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -88,13 +89,17 @@ struct TriggerBlast {
 // explodes and sets off the TNT near it. It works on the player's world through the callbacks of Host, so every change tells the neighbours and the renderer.
 class BlockPhysics {
 public:
+    // What set an explosion off: primed TNT, a block (a bed, a respawn anchor) or a mob (a creeper, a fireball). Each has its own game rule
+    // for the drops a blast leaves.
+    enum class ExplosionSource : std::uint8_t { Mob, Tnt, Block };
+
     struct Host {
         std::function<bool(int, int, int, Block)> setBlock;                                       // change a block (neighbours are told, the mesh is redone)
         // A configured feature (worldgen/feature/<name>.json) placed with its origin at a cell, as Feature.place does for bone meal on a
         // nether fungus: what it writes is written by the session. Unset: nothing grows.
         std::function<bool(const std::string& feature, int x, int y, int z)> placeFeature;
         std::function<void(const std::string&, float, float, double, double, double)> sound;     // event, volume, pitch, where
-        std::function<bool(bool tnt)> explosionDecay;                                             // the *_explosion_drop_decay game rules
+        std::function<bool(ExplosionSource)> explosionDecay;                                      // the *_explosion_drop_decay game rules, for the source of the blast
         std::function<std::vector<ItemStack>(Block, float explosionRadius)> drops;                // what a block gives when it is destroyed (0 radius: no explosion)
         std::function<PhysicsPlayer()> player;
         std::function<void(float, const char*)> hurtPlayer;  // (the damage type's message id)
@@ -161,6 +166,9 @@ public:
     // An explosion at a point, as ServerExplosion does it. `radius` is the game's power: a TNT is 4, a creeper 3, a charged creeper 6. `fire` is the
     // game's own fire flag (Level.explode): when it is set, a third of the blocks the bang blew up catch fire. Returns how many blocks it destroyed.
     int explode(double x, double y, double z, float radius, bool fire = false);
+    // The same for a block that blows up (a bed in the Nether, a respawn anchor): the game's BLOCK explosion, which decays its drops by
+    // block_explosion_drop_decay and not by the mob rule.
+    int explodeByBlock(double x, double y, double z, float radius, bool fire = false);
     // ServerExplosion with SimpleExplosionDamageCalculator(true, false, knockback, immuneBlocks): collects the block positions the rays
     // reach, hurts nothing, throws nearby bodies (a flying player is not thrown), and calls triggerBlock for every collected position
     // when blast.triggerBlocks is set. Returns the number of collected positions (what ServerExplosion.explode returns).
@@ -301,7 +309,8 @@ private:
     std::shared_ptr<const BlockBehaviours> behaviours_;
     ItemEntities& items_;
     Host host_;
-    bool tntBlast_ = false;  // the explosion going off is primed TNT's own
+    bool tntBlast_ = false;    // the explosion going off is primed TNT's own
+    bool blockBlast_ = false;  // ... or a block's (explodeByBlock)
     std::mt19937 rng_;
     long long time_ = 0;
     std::multimap<long long, std::array<int, 3>> due_;

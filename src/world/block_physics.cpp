@@ -792,6 +792,13 @@ float BlockPhysics::seenPercent(double cx, double cy, double cz, const Aabb& box
 // destroyed (and drops what its loot table says: TNT does not thin its drops out). TNT among them is set off with a short fuse. What stands near is hurt and
 // thrown, the closer the more, the less so behind cover. `fire` is Explosion.finalizeExplosion's own flag: a third of the cells it cleared, with ground under them,
 // are left burning.
+int BlockPhysics::explodeByBlock(double x, double y, double z, float radius, bool fire) {
+    blockBlast_ = true;
+    const int destroyed = explode(x, y, z, radius, fire);
+    blockBlast_ = false;
+    return destroyed;
+}
+
 int BlockPhysics::explode(double cx, double cy, double cz, float radius, bool fire) {
     std::set<std::array<int, 3>> destroyed;
     for (int j = 0; j < 16; ++j) {
@@ -894,7 +901,8 @@ int BlockPhysics::explode(double cx, double cy, double cz, float radius, bool fi
             primeTnt(pos[0], pos[1], pos[2], nextInt(20) + 10);  // TntBlock.onExplosionHit: a short fuse (80 / 8 .. 80 / 4 + 80 / 8)
         } else if (host_.drops) {
             // LootContext's explosion_radius, with the rule on: the tables' survives_explosion and explosion_decay then decide what is left (BlockLoot::drops).
-            const bool decay = host_.explosionDecay && host_.explosionDecay(tntBlast_);
+            const ExplosionSource source = tntBlast_ ? ExplosionSource::Tnt : blockBlast_ ? ExplosionSource::Block : ExplosionSource::Mob;
+            const bool decay = host_.explosionDecay && host_.explosionDecay(source);
             for (ItemStack drop : host_.drops(b, decay ? radius : 0.0f)) {
                 const auto jitter = [this] { return static_cast<double>(nextFloat()) * 0.5 - 0.25; };
                 items_.spawn(drop, pos[0] + 0.5 + jitter(), pos[1] + 0.5 + jitter() - 0.125, pos[2] + 0.5 + jitter(), static_cast<double>(nextFloat()) * 0.2 - 0.1, 0.2,
