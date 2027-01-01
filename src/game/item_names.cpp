@@ -78,7 +78,7 @@ std::vector<TooltipLine> itemTooltipLines(const ItemStack& stack, const Language
     if (!stack.customName.empty()) name.styled = stack.customName;  // a custom name keeps the colour it was sent with
     lines.push_back(std::move(name));
     for (const TooltipLine& e : extra) lines.push_back(e);
-    appendComponentTooltip(lines, stack, language);
+    appendComponentTooltip(lines, stack, language, advanced);
     if (!stack.enchantments.empty()) {  // ItemEnchantments.addToTooltip: in the game's own order, the curses in red
         std::vector<AppliedEnchantment> sorted = stack.enchantments;
         const auto orderOf = [enchantments](const AppliedEnchantment& e) { return enchantments != nullptr ? enchantments->find(e.id) : nullptr; };
