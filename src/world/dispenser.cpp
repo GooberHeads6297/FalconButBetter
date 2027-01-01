@@ -24,7 +24,6 @@ constexpr int kDz[6] = {0, 0, 0, 0, 1, -1};
 // AbstractProjectileDispenseBehavior: a shot leaves at 1.1 blocks a tick, its direction scattered by up to six degrees
 // (Projectile.shoot's `inaccuracy`: 0.0172275 of a radian a degree, and the game gives a dispenser 6).
 constexpr double kShotSpeed = 1.1;
-constexpr double kShotScatter = 0.0172275 * 6.0;
 
 bool endsWith(std::string_view s, std::string_view suffix) { return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0; }
 
@@ -72,7 +71,7 @@ constexpr DispenseBehaviour kDispenseBehaviours[] = {
 
 // The velocity of a shot from a dispenser facing `face`: the facing, a tenth of a block up, normalised, scattered and
 // scaled to the shot's speed (AbstractProjectileDispenseBehavior.execute -> Projectile.shoot).
-std::array<double, 3> shotVelocity(int face, const DispenseWorld& world) {
+std::array<double, 3> shotVelocity(int face, const DispenseWorld& world, double speed = kShotSpeed, double uncertainty = 6.0) {
     const int f = face >= 0 && face <= 5 ? face : 0;
     double v[3] = {static_cast<double>(kDx[f]), static_cast<double>(kDy[f]) + 0.1, static_cast<double>(kDz[f])};
     const double length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
@@ -80,9 +79,9 @@ std::array<double, 3> shotVelocity(int face, const DispenseWorld& world) {
         for (double& d : v) d /= length;
     }
     if (world.random) {
-        for (double& d : v) d += (static_cast<double>(world.random()) - static_cast<double>(world.random())) * kShotScatter;
+        for (double& d : v) d += (static_cast<double>(world.random()) - static_cast<double>(world.random())) * (0.0172275 * uncertainty);
     }
-    for (double& d : v) d *= kShotSpeed;
+    for (double& d : v) d *= speed;
     return {v[0], v[1], v[2]};
 }
 
@@ -174,7 +173,7 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
         case DispenseKind::Throw:
         case DispenseKind::Fireball:
             plan.kind = kind;
-            plan.velocity = shotVelocity(face, world);
+            plan.velocity = kind == DispenseKind::Fireball ? shotVelocity(face, world, 1.0, 6.6666665) : shotVelocity(face, world);
             if (name == "experience_bottle") {
                 for (double& d : plan.velocity) d *= 1.25;
             }
