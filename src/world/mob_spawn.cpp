@@ -185,7 +185,15 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
         } else if (category == SpawnCategory::Axolotls) {
             if (!spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name)) continue;  // (Axolotl.checkAxolotlSpawnRules: clay under the water)
         } else if (category == SpawnCategory::Ambient) {
-            if (gy >= 63 || block > 4) continue;  // (Bat.checkBatSpawnRules)
+            // Bat.checkBatSpawnRules: under the surface (WORLD_SURFACE, the first air above the top block), a coin toss, light no more than a random 0-3, and a stone
+            // block of the base kinds under it (#base_stone_overworld).
+            const int top = host_.surfaceY ? host_.surfaceY(gx, gz) : 80;
+            if (gy > top) continue;
+            if (randomInt(2) == 0) continue;
+            const int batEffective = std::max(0, sky - static_cast<int>(std::lround(in.darkSteps)));
+            if (std::max(batEffective, block) > randomInt(4)) continue;
+            const std::string_view below = registry.type(level.block(gx, gy - 1, gz)).name;
+            if (below != "stone" && below != "granite" && below != "diorite" && below != "andesite" && below != "tuff" && below != "deepslate") continue;
         } else if (category == SpawnCategory::UndergroundWater) {
             if (gy > 30 || sky > 0 || block > 0) continue;  // (GlowSquid.checkGlowSquidSpawnRules)
         } else if (category == SpawnCategory::Water || category == SpawnCategory::WaterAmbient) {
