@@ -1,6 +1,7 @@
 #include "falcon/game/in_game_screen.hpp"
 
 #include "falcon/game/chat_screen.hpp"
+#include "falcon/game/command_edit_screen.hpp"
 #include "falcon/game/dialog_screen.hpp"
 #include "falcon/game/game_session.hpp"
 #include "falcon/game/gamemode_switcher_screen.hpp"
@@ -24,6 +25,7 @@ void InGameScreen::render(GuiGraphics& graphics, int, int, const FrameTime& time
         return;
     }
     if (services_.session->consumeSignEditRequest()) navigator_.push(std::make_unique<SignEditScreen>(navigator_, services_));
+    if (services_.session->consumeCommandEditRequest()) navigator_.push(std::make_unique<CommandEditScreen>(navigator_, services_));
     services_.session->renderHud(graphics, width_, height_);
     if (auto dialog = services_.session->takeDialog()) {
         const std::uint32_t generation = services_.session->dialogGeneration();

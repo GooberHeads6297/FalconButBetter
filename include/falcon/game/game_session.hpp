@@ -360,6 +360,12 @@ public:
     [[nodiscard]] std::array<std::string, 4> signEditLines() const;
     [[nodiscard]] int signEditMaxWidth() const;
     void finishSignEdit(const std::array<std::string, 4>& lines);
+    // MinecartCommandBlock.interact: an operator's right click opens the cart's command for editing (the screen is CommandEditScreen).
+    void openCommandCart(int id);
+    [[nodiscard]] bool consumeCommandEditRequest() { return std::exchange(commandEditRequested_, false); }
+    [[nodiscard]] bool commandEditValid() const;  // the cart being written is still there and in reach
+    [[nodiscard]] std::string commandEditText() const;
+    void finishCommandEdit(const std::string& command);  // Done: the cart keeps the command typed
     [[nodiscard]] bool consumeGameModeSwitcherRequest() {
         const bool asked = switcherRequested_;
         switcherRequested_ = false;
@@ -1888,6 +1894,8 @@ private:
     std::map<std::array<int, 3>, SignMesh> signMeshes_;
     std::optional<SignEditTarget> signEdit_;
     bool signEditRequested_ = false;
+    int commandEditCart_ = -1;
+    bool commandEditRequested_ = false;
     BlockStorages storages_;                                // what the chests, furnaces ... of this world hold
     std::map<std::array<int, 3>, int> hopperCooldowns_;     // ticks until each hopper may move an item again
     SimpleContainer enderChest_{27};                        // the player's own ender chest (the same behind every ender chest block)

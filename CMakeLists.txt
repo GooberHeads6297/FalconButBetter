@@ -846,6 +846,7 @@ add_library(falcon_core
     src/game/data_pack_screen.cpp
     src/game/edit_world_screen.cpp
     src/game/sign_edit_screen.cpp
+    src/game/command_edit_screen.cpp
     src/game/falcon_extras_screen.cpp
     src/game/join_multiplayer_screen.cpp
     src/game/server_screens.cpp

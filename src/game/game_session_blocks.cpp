@@ -959,7 +959,7 @@ void GameSession::interact(double dt, bool active) {
             if (cartId >= 0 && (boatId < 0 || cartDistance < boatDistance)) {
                 LocalMinecart* clicked = localMinecart(cartId);
                 if (clicked != nullptr && clicked->type == "command_block_minecart") {
-                    // (MinecartCommandBlock.interact opens its editor for an operator and never sits anyone in it; Falcon has no editor yet)
+                    openCommandCart(cartId);  // (MinecartCommandBlock.interact: its editor for an operator, and never a seat)
                 } else if (clicked != nullptr && clicked->type == "furnace_minecart") {
                     fuelLocalFurnaceCart(cartId, useStack);
                 }  // (MinecartFurnace.interact: fuel, never a seat)

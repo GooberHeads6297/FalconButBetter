@@ -309,6 +309,39 @@ bool GameSession::fuelLocalFurnaceCart(int id, ItemStack& stack) {
     return true;
 }
 
+// MinecartCommandBlock.interact: an operator (or a session with commands allowed) is let in to write the cart's command; anyone else is not.
+void GameSession::openCommandCart(int id) {
+    if (remote_ || localMinecart(id) == nullptr || !(info_.allowCommands || permissionLevel_ >= 2)) return;
+    commandEditCart_ = id;
+    commandEditRequested_ = true;
+}
+
+// The screen closes when the cart is gone or the player has walked more than six blocks from it.
+bool GameSession::commandEditValid() const {
+    for (const LocalMinecart& cart : localMinecarts_) {
+        if (cart.id != commandEditCart_) continue;
+        const double dx = cart.body.x - player_.x, dy = cart.body.y - player_.y, dz = cart.body.z - player_.z;
+        return dx * dx + dy * dy + dz * dz <= 36.0;
+    }
+    return false;
+}
+
+std::string GameSession::commandEditText() const {
+    for (const LocalMinecart& cart : localMinecarts_) {
+        if (cart.id == commandEditCart_) return cart.command;
+    }
+    return std::string();
+}
+
+void GameSession::finishCommandEdit(const std::string& command) {
+    for (LocalMinecart& cart : localMinecarts_) {
+        if (cart.id != commandEditCart_) continue;
+        cart.command = command;
+        break;
+    }
+    commandEditCart_ = -1;
+}
+
 void GameSession::destroyLocalMinecart(int id, bool dropItem) {
     for (auto it = localMinecarts_.begin(); it != localMinecarts_.end(); ++it) {
         if (it->id != id) continue;
