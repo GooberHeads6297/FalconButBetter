@@ -704,6 +704,24 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         if (EntityPart* wing = model.find("right_wing")) wing->rotation[2] = beat;
         if (EntityPart* wing = model.find("left_wing")) wing->rotation[2] = -beat;
     }
+    if (type == "spider" || type == "cave_spider") {  // SpiderModel.setupAnim: four pairs of legs. Each pair turns on Y by -cos(2p + k) * 0.4 * s and lifts on Z by |sin(p + k) * 0.4| * s,
+        // k being 0, pi, pi/2 and 3pi/2 from the back pair to the front. The right leg of a pair takes the swing, the left one the opposite of it.
+        const char* right[4] = {"right_hind_leg", "right_middle_hind_leg", "right_middle_front_leg", "right_front_leg"};
+        const char* left[4] = {"left_hind_leg", "left_middle_hind_leg", "left_middle_front_leg", "left_front_leg"};
+        const float phase[4] = {0.0f, kPi, kPi / 2.0f, 3.0f * kPi / 2.0f};
+        for (int i = 0; i < 4; ++i) {
+            const float turn = -std::cos(2.0f * p + phase[i]) * 0.4f * s;
+            const float lift = std::abs(std::sin(p + phase[i]) * 0.4f) * s;
+            if (EntityPart* leg = model.find(right[i])) {
+                leg->rotation[1] += turn;
+                leg->rotation[2] += lift;
+            }
+            if (EntityPart* leg = model.find(left[i])) {
+                leg->rotation[1] -= turn;
+                leg->rotation[2] -= lift;
+            }
+        }
+    }
     const float swingA = std::cos(p) * 1.4f * s, swingB = std::cos(p + kPi) * 1.4f * s;
     if (loaded.kind == 'q') {  // QuadrupedModel.setupAnim: the legs on a diagonal go together
         if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = swingA;
@@ -742,12 +760,6 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
                 const float walkSwing = std::cos(p + kPi) * 2.0f * s * 0.5f;
                 rightArm->rotation[0] = walkSwing * 0.5f - kPi;
                 rightArm->rotation[1] = 0.0f;
-            }
-        }
-        if (type == "spider" || type == "cave_spider") {  // SpiderModel.setupAnim: the legs step as the spider walks
-            const char* legs[8] = {"leg1", "leg2", "leg3", "leg4", "leg5", "leg6", "leg7", "leg8"};
-            for (int i = 0; i < 8; ++i) {
-                if (EntityPart* leg = model.find(legs[i])) leg->rotation[0] = (i % 2 == 0 ? swingA : swingB);
             }
         }
     }
