@@ -50,6 +50,57 @@ bool rayEntersAabb(const std::array<double, 3>& origin, const std::array<double,
 
 }  // namespace
 
+namespace {
+
+// Column-major 4x4 matrices, as HandRenderer's place is (M4 in hand_renderer.cpp uses the same layout and turns the same way).
+using Mat = std::array<double, 16>;
+
+Mat mulMat(const Mat& a, const Mat& b) {
+    Mat out{};
+    for (int c = 0; c < 4; ++c) {
+        for (int r = 0; r < 4; ++r) {
+            double sum = 0.0;
+            for (int k = 0; k < 4; ++k) sum += a[static_cast<std::size_t>(k * 4 + r)] * b[static_cast<std::size_t>(c * 4 + k)];
+            out[static_cast<std::size_t>(c * 4 + r)] = sum;
+        }
+    }
+    return out;
+}
+
+Mat translateMat(double x, double y, double z) {
+    return {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1};
+}
+
+Mat uniformScaleMat(double s) {
+    return {s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1};
+}
+
+// Turns about +Y by `degrees` (the same turn as M4's rotY).
+Mat rotateYMat(double degrees) {
+    const double radians = degrees * 3.14159265358979323846 / 180.0;
+    const double c = std::cos(radians), s = std::sin(radians);
+    return {c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1};
+}
+
+// AbstractMinecart.getDefaultDisplayOffset (6; a chest cart 8, a hopper cart 1) and the block each variant shows in its body
+// (MinecartChest, MinecartFurnace, MinecartTNT, MinecartHopper, MinecartCommandBlock). A spawner cart shows a mob, not a block: not drawn.
+struct MinecartDisplay {
+    const char* block = "";
+    int offset = 6;
+};
+
+bool minecartDisplay(const std::string& type, MinecartDisplay& out) {
+    if (type == "chest_minecart") out = {"chest", 8};
+    else if (type == "furnace_minecart") out = {"furnace", 6};
+    else if (type == "tnt_minecart") out = {"tnt", 6};
+    else if (type == "hopper_minecart") out = {"hopper", 1};
+    else if (type == "command_block_minecart") out = {"command_block", 6};
+    else return false;
+    return true;
+}
+
+}  // namespace
+
 // MinecartItem.use: the cart goes on the rail that was clicked, at the middle of the block a sixteenth above it (the top of the rail). A
 // block that is not a rail takes no cart, as in the game.
 bool GameSession::placeMinecart(ItemStack& stack) {
@@ -288,6 +339,19 @@ void GameSession::renderLocalMinecarts(const std::array<double, 3>& camPos) {
                                      static_cast<int>(std::floor(pose.position[2])), sky, block);
         pose.light = entityLightColor(sky, block, static_cast<float>(services_.options.gamma));
         mobs_->render(viewProj, camPos, cart.type, pose, fogColor, fogRange, envFog);
+        // AbstractMinecartRenderer.submit: the block in the body is drawn inside the cart's own place (lifted 0.375, turned with it), turned a
+        // quarter, moved to the middle of the cart and scaled to three quarters, before the cart's model is mirrored (so it is not mirrored).
+        MinecartDisplay display;
+        if (minecartDisplay(cart.type, display)) {
+            const Block shown = registry_->parse(std::string(display.block)).value_or(Block::Air);
+            if (shown != Block::Air) {
+                const Mat cartPlace = mulMat(translateMat(pose.position[0], pose.position[1], pose.position[2]),
+                                             mulMat(rotateYMat(180.0 - static_cast<double>(pose.bodyYaw)), translateMat(0.0, 0.375, 0.0)));
+                const Mat contents = mulMat(uniformScaleMat(0.75), mulMat(translateMat(-0.5, display.offset / 16.0, 0.5), rotateYMat(90.0)));
+                const Mat place = mulMat(translateMat(-camPos[0], -camPos[1], -camPos[2]), mulMat(cartPlace, contents));
+                hand_.renderCarriedBlock(renderer_, viewProj, shown, place, sky, block);
+            }
+        }
     }
 }
 
