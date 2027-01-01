@@ -264,7 +264,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"blaze", MobKind::Hostile, 20.0f, 0.23f, 6.0f, 48.0f, kMobFlies | kMobFireballs | kMobFireImmune | kMobNoFallDamage | kMobHurtByWater, 10, {{{"blaze_rod", 0, 1, 1.0f, true, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"ender_dragon", MobKind::Hostile, 200.0f, 0.4f, 10.0f, 150.0f, kMobFlies | kMobFireImmune | kMobNoFallDamage | kMobDragon, 0, {{}}},  // (its experience and their timing are EnderDragon.tickDeath's: EnderDragon has no loot table)
         {"end_crystal", MobKind::Passive, 1.0f, 0.0f, 0.0f, 0.0f, kMobCrystal | kMobFireImmune | kMobNoFallDamage, 0, {{}}},
-        {"ghast", MobKind::Hostile, 10.0f, 0.1f, 0.0f, 100.0f, kMobFlies | kMobFireballs | kMobFireImmune | kMobNoFallDamage, 5, {{{"ghast_tear", 0, 1, 1.0f}, {"gunpowder", 0, 2, 1.0f}}}},
+        {"ghast", MobKind::Hostile, 10.0f, 0.1f, 0.0f, 100.0f, kMobFlies | kMobFireballs | kMobFireImmune | kMobNoFallDamage, 5, {{{"ghast_tear", 0, 1, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"gunpowder", 0, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"happy_ghast", MobKind::Passive, 20.0f, 0.05f, 0.0f, 16.0f, kMobFlies | kMobNoFallDamage, 1, {{}}},
         // The four fish a bucket carries (MobBucketItem). They are fish: no attack, no brain worth the name, and what a catch gives.
         {"cod", MobKind::Passive, 3.0f, 0.2f, 0.0f, 16.0f, kMobSwims | kMobWaterBound, 1, {{{"cod", 1, 1, 1.0f}, {"bone_meal", 1, 1, 0.05f}}}},
