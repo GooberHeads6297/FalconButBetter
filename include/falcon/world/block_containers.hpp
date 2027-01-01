@@ -100,6 +100,9 @@ struct SpawnerState {
     int maxNearby = 6;        // no more of its own kind than this within spawnRange
     int spawnRange = 4;       // horizontal reach of a spawn attempt
     int requiredPlayerRange = 16;
+    // The display mob's turn (BaseSpawner.spin and oSpin, degrees), advanced on the client tick. Not saved: the game keeps none of it.
+    double spin = 0.0;
+    double oSpin = 0.0;
 };
 
 // What a campfire keeps (CampfireBlockEntity): how long each of its four places has been cooking, and how long it needs.

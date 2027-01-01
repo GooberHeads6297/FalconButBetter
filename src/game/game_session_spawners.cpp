@@ -63,6 +63,59 @@ void GameSession::tickSpawnerFlames() {
     }
 }
 
+// SpawnerRenderer: the mob of a spawner, turning inside its block. submitEntityInSpawner places it at the block's origin, turns it about Y by
+// 10 times the spin, sinks it by a fifth, tips it back 30 degrees and scales it (0.53125, or that over its biggest box side when it is bigger
+// than a block). The transform is (scale * Ry * Rx) with the translation (0.5, 0.4, 0.5) + Ry * (0, -0.2, 0), handed to the mob as its outside.
+void GameSession::renderSpawnerMobs(const std::array<double, 3>& camPos) {
+    if (remote_ || !mobs_ || storages_.size() == 0) return;
+    const Matrix4f viewProj = renderer_.viewProjection();
+    const std::array<float, 3> fogColor = renderer_.fogColor();
+    const std::array<float, 2> fogRange = renderer_.fogRange(static_cast<float>(renderDistance()) * 16.0f);
+    const std::array<float, 2> envFog = renderer_.envFog();
+    const double partial = partialTick_;
+    for (const auto& [pos, storage] : storages_.all()) {
+        if (storage->kind != StorageKind::Spawner || storage->spawner.mob.empty()) continue;
+        if (!renderer_.isChunkVisible(chunkOf(pos[0]), chunkOf(pos[2]))) continue;
+        if (!isSpawnerBlock(*registry_, renderer_.level().block(pos[0], pos[1], pos[2]))) continue;
+        const double dx = pos[0] + 0.5 - camPos[0], dy = pos[1] + 0.5 - camPos[1], dz = pos[2] + 0.5 - camPos[2];
+        if (dx * dx + dy * dy + dz * dz > 64.0 * 64.0) continue;  // (BlockEntityRenderer.getViewDistance)
+        float width = 0.6f, height = 1.8f;
+        if (!MobRenderer::sizeOf(storage->spawner.mob, width, height)) continue;
+        float scale = 0.53125f;
+        if (const float biggest = std::max(width, height); biggest > 1.0f) scale /= biggest;
+        const SpawnerState& sp = storage->spawner;
+        const double turn = (sp.oSpin + (sp.spin - sp.oSpin) * partial) * 10.0 * 3.14159265358979 / 180.0;  // Mth.lerp * 10, in radians
+        const double tilt = -30.0 * 3.14159265358979 / 180.0;
+        const double cy = std::cos(turn), sy = std::sin(turn), cx = std::cos(tilt), sx = std::sin(tilt);
+        // Ry * Rx (Falcon's rotY and rotX), then the scale over the rotation, then the translation.
+        const double ry[3][3] = {{cy, 0, sy}, {0, 1, 0}, {-sy, 0, cy}};
+        const double rx[3][3] = {{1, 0, 0}, {0, cx, -sx}, {0, sx, cx}};
+        double m[3][3] = {};
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) {
+                for (int k = 0; k < 3; ++k) m[r][c] += ry[r][k] * rx[k][c];
+                m[r][c] *= scale;
+            }
+        }
+        // (0.5, 0.4, 0.5) plus Ry * (0, -0.2, 0): the middle column of Ry is (0, 1, 0), so the sink is the same whatever the turn
+        const double tx = 0.5, ty = 0.4 - 0.2, tz = 0.5;
+        int sky = 15, block = 0;
+        renderer_.lightAtWithCarried(pos[0], pos[1], pos[2], sky, block);
+        MobPose pose;
+        pose.position = {static_cast<double>(pos[0]), static_cast<double>(pos[1]), static_cast<double>(pos[2])};
+        pose.light = entityLightColor(sky, block, static_cast<float>(services_.options.gamma));
+        pose.skyLight = sky;
+        pose.blockLight = block;
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) pose.outside[static_cast<std::size_t>(r * 4 + c)] = m[r][c];
+        }
+        pose.outside[3] = tx;
+        pose.outside[7] = ty;
+        pose.outside[11] = tz;
+        mobs_->render(viewProj, camPos, storage->spawner.mob, pose, fogColor, fogRange, envFog);
+    }
+}
+
 void GameSession::tickSpawners() {
     tickSpawnerFlames();
     if (remote_ || !mobSim_ || !registry_) return;
@@ -97,6 +150,16 @@ void GameSession::tickSpawners() {
                 }
             }
         }
+    }
+    // BaseSpawner.clientTick: the display mob turns a little every tick, faster the nearer the next spawn (spin + 1000 / (delay + 200), mod 360).
+    // It runs whatever the game rule says, as the client's tick does.
+    for (auto& [pos, allocation] : storages_.all()) {
+        BlockStorage& storage = *allocation;
+        if (storage.kind != StorageKind::Spawner || !level.isLoaded(pos[0], pos[2])) continue;
+        if (!isSpawnerBlock(*registry_, level.block(pos[0], pos[1], pos[2]))) continue;
+        SpawnerState& sp = storage.spawner;
+        sp.oSpin = sp.spin;
+        sp.spin = std::fmod(sp.spin + 1000.0 / (static_cast<double>(sp.delay) + 200.0), 360.0);
     }
     if (!gameRuleOn("spawner_blocks_work") || storages_.size() == 0) return;
     for (auto& [pos, allocation] : storages_.all()) {

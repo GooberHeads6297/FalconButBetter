@@ -1217,6 +1217,7 @@ private:
     void tickLocalHangings();
     void renderLocalHangings(const std::array<double, 3>& camPos);
     void renderCampfireFood(const std::array<double, 3>& camPos);  // (game_session_hanging.cpp, with the other pictures of items)
+    void renderSpawnerMobs(const std::array<double, 3>& camPos);   // (game_session_spawners.cpp: the mob turning in each spawner)
     [[nodiscard]] std::vector<SavedHanging> savedHangings() const;
     void loadHangings(const std::vector<SavedHanging>& hangings);
     // The game's painting variants (data/minecraft/painting_variant), read once; empty when the game's files are missing.

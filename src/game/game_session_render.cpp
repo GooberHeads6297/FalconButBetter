@@ -418,6 +418,7 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
         renderLocalMinecarts(camPos);
         renderLocalHangings(camPos);
         renderCampfireFood(camPos);
+        renderSpawnerMobs(camPos);  // (the mob of each spawner, turning in its block)
         renderWorldBorder(camPos);
         renderLeads(camPos);
         renderLecternBooks(camPos);  // the book lying open on each lectern of this world, drawn the way LecternRenderer does
