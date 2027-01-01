@@ -781,6 +781,19 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         if (EntityPart* part = model.find("tail_base")) part->rotation[0] = tail;
         if (EntityPart* part = model.find("tail_tip")) part->rotation[0] = tail;
     }
+    if (type == "vex") {  // VexModel.setupAnim (the uncharged pose; a charging vex, variant 1, has its arms set by the hand's charge, which is not drawn)
+        const float age = static_cast<float>(pose.ageTicks);
+        const bool charging = pose.variant == 1;
+        const float arm = 0.62831855f + std::cos(age * 5.5f * kDegrees) * 0.1f;
+        if (!charging) {
+            if (EntityPart* part = model.find("right_arm")) part->rotation[2] = arm;
+            if (EntityPart* part = model.find("left_arm")) part->rotation[2] = -arm;
+        }
+        if (EntityPart* part = model.find("body")) part->rotation[0] = charging ? 0.0f : 0.15707964f;
+        const float sweep = 1.0995574f + std::cos(age * 45.836624f * kDegrees) * kDegrees * 16.2f;  // the wings beat on the yaw, 16.2 degrees either way
+        if (EntityPart* part = model.find("left_wing")) { part->rotation = {0.47123888f, sweep, -0.47123888f}; }
+        if (EntityPart* part = model.find("right_wing")) { part->rotation = {0.47123888f, -sweep, 0.47123888f}; }
+    }
     const float swingA = std::cos(p) * 1.4f * s, swingB = std::cos(p + kPi) * 1.4f * s;
     if (loaded.kind == 'q') {  // QuadrupedModel.setupAnim: the legs on a diagonal go together
         if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = swingA;
