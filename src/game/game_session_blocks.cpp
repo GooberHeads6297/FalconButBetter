@@ -1508,7 +1508,10 @@ void GameSession::interact(double dt, bool active) {
                         const std::array<int, 3>& cell = golem.cells[static_cast<std::size_t>(i)];
                         setBlock(cell[0], cell[1], cell[2], Block::Air);
                     }
-                    if (Mob* made = mobSim_->spawn(golem.species, golem.x, golem.y, golem.z, true); made != nullptr) made->playerCreated = true;
+                    if (Mob* made = mobSim_->spawn(golem.species, golem.x, golem.y, golem.z, true); made != nullptr) {
+                        made->playerCreated = true;
+                        advancementEvent("summoned_entity", golem.species);
+                    }
                 }
             }
             if (!remote_ && isRail(*registry_, placed)) {
