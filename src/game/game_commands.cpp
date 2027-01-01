@@ -1076,6 +1076,9 @@ void CommandRunner::summon() {
         }
         s.itemEntities_.spawn(made->copyWithCount(std::min(count, made->maxStackSize())), at.x, at.y, at.z, motion[0], motion[1], motion[2],
                               static_cast<int>(given->getInt("PickupDelay", 0)), s.randomFloat() * 6.2831855f);
+    } else if (entity == "lightning_bolt") {
+        // LightningBolt: it comes down on the block at its place, with the flash, the sounds, the fire it starts and what it does to the living.
+        s.strikeLightning(static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)), static_cast<int>(std::floor(at.z)));
     } else if (s.mobSim_ && mobSpecies(entity) != nullptr) {
         if (s.difficulty_ == 0 && mobSpecies(entity)->kind == MobKind::Hostile) return fail(tr("commands.summon.failed.peaceful"));
         Mob* mob = s.mobSim_->spawn(entity, at.x, at.y, at.z, true);
