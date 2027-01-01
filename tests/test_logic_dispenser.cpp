@@ -21,6 +21,8 @@ falcon::DispenseWorld dispenseTestWorld(falcon::Block front, bool canFire = true
         [front](int, int, int) { return front; },
         [canFire](int, int, int) { return canFire; },
         [canGrow](int, int, int) { return canGrow; },
+        [](int, int, int) { return false; },  // (no golem or wither base stands in this world)
+        [](int, int, int) { return false; },
         [] { return 0.5f; },  // (the shot's scatter is zero with both draws the same, so the plan can be checked exactly)
     };
 }
