@@ -213,6 +213,20 @@ void appendComponentTooltip(std::vector<TooltipLine>& lines, const ItemStack& st
             }
         }
     }
+    // BannerPatternLayers.addToTooltip: the first six layers, each in grey, named by the pattern's key and the dye's name
+    // ("block.minecraft.banner.creeper.black" is "Black Creeper Charge").
+    if (name.ends_with("_banner")) {
+        const std::vector<std::string_view> layers = compoundsOf(componentValue(stack.components, "banner_patterns"));
+        for (std::size_t i = 0; i < layers.size() && i < 6; ++i) {
+            std::string_view pattern = compoundField(layers[i], "pattern");
+            std::string_view color = compoundField(layers[i], "color");
+            if (pattern.size() >= 2 && pattern.front() == '"') pattern = pattern.substr(1, pattern.size() - 2);
+            if (color.size() >= 2 && color.front() == '"') color = color.substr(1, color.size() - 2);
+            if (pattern.starts_with("minecraft:")) pattern.remove_prefix(10);
+            if (pattern.empty() || color.empty()) continue;
+            lines.push_back({language.get("block.minecraft.banner." + std::string(pattern) + "." + std::string(color)), kTooltipGray});
+        }
+    }
     // BundleItem's tooltip: what it holds and how full it is (the game draws these as a grid and a bar; here they are lines).
     if (bundle::isBundle(stack)) {
         if (stack.contents.empty()) {
