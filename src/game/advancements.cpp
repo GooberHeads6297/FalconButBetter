@@ -191,7 +191,7 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
 }
 
 bool met(const AdvancementDef::Criterion& c, const AdvancementContext& context) {
-    if (c.trigger == "minecraft:tick") return true;
+    if (c.trigger == "minecraft:tick") return !c.unchecked;
     if (c.trigger == "minecraft:location") {  // (an unchecked one asks for something Falcon cannot see, so it is never met)
         if (c.unchecked || (c.biomes.empty() && c.dimension.empty() && !c.hasY)) return false;
         if (!c.biomes.empty() && c.biomes.count(context.biome) == 0) return false;
