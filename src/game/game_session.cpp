@@ -409,6 +409,7 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                     if (!mobSim_) return;
                     if (const Mob* mob = mobSim_->spawn(species, x, y, z, true)) mobSim_->setAge(mob->id, -24000);
                 };
+                host.levelEvent = [this](int event, int x, int y, int z) { levelEventParticles(event, x, y, z, 0); };
                 host.pushPlayer = [this](double dx, double dy, double dz) {
                     player_.vx += dx;
                     player_.vy += dy;

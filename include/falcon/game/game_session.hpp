@@ -579,7 +579,8 @@ private:
     void wearTool(ItemStack& tool, int amount);
     void popItem(const char* name, int count, int x, int y, int z);
     bool compostInto(int x, int y, int z, const std::string& item);  // by hand or from a hopper (game_session_interact.cpp)
-    void sparkleFaces(const char* particle, int x, int y, int z);
+    // ParticleUtils.spawnParticlesOnBlockFaces: on each face of the block, `first` up to `first + spread - 1` particles of the kind.
+    void sparkleFaces(const char* particle, int x, int y, int z, int first = 3, int spread = 3);
     bool waxCopper(int x, int y, int z);  // honeycomb on copper: false when the block there takes no wax
     void growthParticles(int x, int y, int z, int count);
     // LivingEntity.tickEffects: now and then a swirl of an effect's colour about whoever has it.

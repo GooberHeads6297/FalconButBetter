@@ -110,6 +110,8 @@ public:
         std::function<bool()> beforeDawn;
         std::function<bool()> nightTime;  // (the hours closed eyeblossoms open in) unset: they never change
         std::function<void(const char* species, double x, double y, double z)> hatchBaby;
+        // A level event at a cell (LevelEvent, with no data): the sniffer egg's crack shows its own particles (3009). Unset: nothing shows.
+        std::function<void(int event, int x, int y, int z)> levelEvent;
         std::function<void(double, double, double)> pushPlayer;                                   // adds to the player's velocity
         // The living things near an explosion besides the player (the mobs), and what it does to one: hurt it by `damage` and add
         // (pushX, pushY, pushZ) to its velocity (Explosion.hurtEntities). Unset: a bang hurts only the player.

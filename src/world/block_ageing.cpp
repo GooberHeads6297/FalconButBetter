@@ -198,6 +198,7 @@ void BlockPhysics::specialTick(int x, int y, int z, Block b) {
         if (!host_.setBlock) return;
         if (hatch != "2") {
             if (host_.sound) host_.sound("block.sniffer_egg.crack", 0.7f, pitch, x + 0.5, y + 0.5, z + 0.5);
+        if (host_.levelEvent) host_.levelEvent(3009, x, y, z);  // SnifferEggBlock.crack: LevelEvent.PARTICLES_EGG_CRACK
             host_.setBlock(x, y, z, registry_.with(b, "hatch", hatch == "0" ? "1" : "2"));
             return;
         }

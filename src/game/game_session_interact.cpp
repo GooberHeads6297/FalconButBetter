@@ -336,10 +336,10 @@ bool GameSession::waxCopper(int x, int y, int z) {
     return true;
 }
 
-void GameSession::sparkleFaces(const char* particle, int x, int y, int z) {
+void GameSession::sparkleFaces(const char* particle, int x, int y, int z, int first, int spread) {
     for (int face = 0; face < 6; ++face) {
         const int axis = face / 2, side = face % 2 == 0 ? -1 : 1;
-        for (int i = 0; i < 3 + randomInt(3); ++i) {
+        for (int i = 0; i < first + randomInt(spread); ++i) {
             double at[3] = {x + static_cast<double>(randomFloat()), y + static_cast<double>(randomFloat()), z + static_cast<double>(randomFloat())};
             at[axis] = (axis == 0 ? x : axis == 1 ? y : z) + 0.5 + 0.55 * side;
             particles_.spawnNamed(particle, at[0], at[1], at[2], randomFloat() - 0.5, randomFloat() - 0.5, randomFloat() - 0.5);

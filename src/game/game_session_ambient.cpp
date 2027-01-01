@@ -757,6 +757,7 @@ void GameSession::levelEventParticles(int type, int x, int y, int z, int data) {
             else sparkleFaces("electric_spark", x, y, z);
             break;
         case 3003: sparkleFaces("wax_on", x, y, z); break;
+        case 3009: sparkleFaces("egg_crack", x, y, z, 3, 4); break;  // ParticleUtils.spawnParticlesOnBlockFaces(EGG_CRACK, UniformInt.of(3, 6))
         case 3004: sparkleFaces("wax_off", x, y, z); break;
         case 3005: sparkleFaces("scrape", x, y, z); break;
         case 2013: {  // ParticleUtils.spawnSmashAttackParticles: the mace smash attack's dust pillar and ring
