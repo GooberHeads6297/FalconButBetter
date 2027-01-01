@@ -321,7 +321,7 @@ bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
     if (name == "pitcher_crop") return registry_.get(block(x, registry_.get(b, "half") == "upper" ? y - 1 : y, z), "age") != "4";
     if (name == "short_grass" || name == "fern" || name == "short_dry_grass") return clear;
     if (name == "sunflower" || name == "lilac" || name == "rose_bush" || name == "peony" || name == "pink_petals" || name == "wildflowers") return true;
-    if (name == "bush" || name == "firefly_bush") return true;
+    if (name == "bush" || name == "firefly_bush") return hasSpreadBeside(x, y, z);  // BonemealableBlock.hasSpreadableNeighbourPos (BushBlock, FireflyBushBlock)
     if (const PlantBody* plant = plantBodyOf(name)) {  // GrowingPlantHeadBlock.canGrowInto one block beyond the head, inside the build height
         int hy = y;
         while (registry_.type(block(x, hy, z)).name == name) hy += plant->dy;
