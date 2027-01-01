@@ -39,7 +39,7 @@ constexpr EffectColor kEffectColors[] = {
     {"slow_falling", 0xF3CFB9},
     {"oozing", 0x99FFA3},
     {"infested", 0x8C9B8C},
-    {"weaving", 0x786297},
+    {"weaving", 0x78695A},
     {"haste", 0xD9C043},
     {"mining_fatigue", 0x4A4217},
     {"nausea", 0x551D4A},
