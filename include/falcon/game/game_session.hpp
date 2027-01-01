@@ -1044,11 +1044,15 @@ private:
         float yawo = 0.0f, tilto = 0.0f;
         // The detector rail this cart is standing on (DetectorRailBlock.checkPressed: it gives a signal while a cart is on it), or -1s.
         std::array<int, 3> detector = {-1, -1, -1};
+        // A chest cart's 27 slots (MinecartChest.getContainerSize); empty for the other carts.
+        SimpleContainer items{0};
     };
     bool placeMinecart(ItemStack& stack);  // MinecartItem.use: a cart on the rail the player looks at
     [[nodiscard]] int localMinecartUnderCrosshair(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance = nullptr) const;
     [[nodiscard]] LocalMinecart* localMinecart(int id);
     void boardLocalMinecart(int id);
+    // MinecartChest.interact: a right click opens the cart's chest (the player does not sit in it).
+    void openLocalChestCart(int id);
     void dismountLocalMinecart();
     // Player.attack on a cart (VehicleEntity.hurtServer): the blow lands; at more than 40 damage the cart breaks into its item.
     void attackLocalMinecart(int id);

@@ -957,7 +957,8 @@ void GameSession::interact(double dt, bool active) {
             const int boatId = localBoatUnderCrosshair(eye, look, boatReach, &boatDistance);
             const int cartId = localMinecartUnderCrosshair(eye, look, boatReach, &cartDistance);
             if (cartId >= 0 && (boatId < 0 || cartDistance < boatDistance)) {
-                boardLocalMinecart(cartId);  // (MinecartItem/Minecart.interact: a right click on a cart sits in it)
+                if (LocalMinecart* cart = localMinecart(cartId); cart != nullptr && cart->type == "chest_minecart") openLocalChestCart(cartId);
+                else boardLocalMinecart(cartId);  // (MinecartItem/Minecart.interact: a right click on a cart sits in it; a chest cart opens its chest)
                 placeCooldown_ = kPlaceDelay;
                 swingArm(useOffHand);
                 return;

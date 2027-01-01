@@ -242,6 +242,13 @@ void GameSession::attackLocalMinecart(int id) {
     causeExhaustion(0.1f);
 }
 
+// MinecartChest.interact: the chest of the cart opens for the player, who stays on their feet.
+void GameSession::openLocalChestCart(int id) {
+    LocalMinecart* cart = localMinecart(id);
+    if (cart == nullptr || remote_) return;
+    openLocalMenu(RemoteMenuKind::Chest, 3, &cart->items, false, text("entity.minecraft.chest_minecart"), StorageKind::None, nullptr);
+}
+
 void GameSession::destroyLocalMinecart(int id, bool dropItem) {
     for (auto it = localMinecarts_.begin(); it != localMinecarts_.end(); ++it) {
         if (it->id != id) continue;
@@ -250,6 +257,12 @@ void GameSession::destroyLocalMinecart(int id, bool dropItem) {
         if (dropItem && gameRuleOn("entity_drops")) {
             if (const auto item = itemRegistry().find(it->type); item && *item != Item::Air) {
                 itemEntities_.spawn(ItemStack(*item, 1), it->body.x, it->body.y + MinecartBody::kHeight * 0.5, it->body.z, 0.0, 0.0, 0.0, 10, randomFloat() * 6.2831855f);
+            }
+            // MinecartContainer.destroy: what was in the chest comes out with the cart (Containers.dropContents).
+            for (int slot = 0; slot < it->items.size(); ++slot) {
+                const ItemStack stack = it->items.item(slot);
+                if (stack.isEmpty()) continue;
+                itemEntities_.spawn(stack, it->body.x, it->body.y + MinecartBody::kHeight * 0.5, it->body.z, (randomFloat() - 0.5) * 0.2, 0.2, (randomFloat() - 0.5) * 0.2, 10, randomFloat() * 6.2831855f);
             }
         }
         localMinecarts_.erase(it);
