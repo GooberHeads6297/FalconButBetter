@@ -60,7 +60,7 @@ int ambientSoundInterval(std::string_view species) {
 
 // LivingEntity.getSoundVolume: the volume of a mob's hurt, death and ambient sounds (1.0 unless the class says otherwise).
 float soundVolume(std::string_view species, int size) {
-    if (species == "slime") return 0.4f * static_cast<float>(size);  // AbstractCubeMob.getSoundVolume: 0.4 times the size
+    if (species == "slime" || species == "magma_cube") return 0.4f * static_cast<float>(size);  // AbstractCubeMob.getSoundVolume: 0.4 times the size
     if (species == "bat") return 0.1f;  // Bat.getSoundVolume
     if (species == "cow") return 0.4f;  // AbstractCow.getSoundVolume
     if (species == "mooshroom") return 0.4f;  // AbstractCow.getSoundVolume
