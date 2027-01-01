@@ -280,6 +280,7 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                     fellFrom_ = fellFromClimbable(registry_->type(player_.inBlockState()).name);
                 }
                 tickGroundParticles(fallBefore, wasOnGround);
+                tickCatalystPulses();
                 // PowderSnowBlock.entityInside: an entity that moves sideways through powder snow has a half chance a tick of a snowflake
                 // from the block's top, scattered by a twelfth of a block in each horizontal direction and rising a twentieth a tick.
                 if (player_.insidePowderSnow && !remote_ && (player_.vx != 0.0 || player_.vz != 0.0) && randomInt(2) == 1) {

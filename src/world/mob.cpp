@@ -1151,6 +1151,7 @@ void Mobs::die(Mob& m) {
     // ExperienceOrb.award); it is not added to the bar from here.
     const int points = (m.species->traits & kMobCube) != 0 ? m.size : m.species->xp > 1 ? (m.baby() ? m.species->xp * 5 / 2 : m.species->xp) : m.species->xp == 0 ? 0 : 1 + randomInt(3);  // (0 pays nothing: a bat, an allay, a creaking has no experience in the game)
     if (byPlayer && host_.addExperience) host_.addExperience(points, m.x, m.y + 0.5, m.z);
+    if (byPlayer && host_.entityDied) host_.entityDied(m.x, m.y, m.z);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -692,6 +692,45 @@ void GameSession::explosionParticles(double x, double y, double z, float power) 
     }
 }
 
+// CatalystListener.handleGameEvent (ENTITY_DIE, the mob killed by a player, within the listener's radius of 8 blocks): each catalyst in that
+// reach takes the bloom (bloom = true, a tick to turn it off again), puts two sculk souls out of its top, and plays its bloom sound.
+// (The sculk it spreads from the mob's experience is not made: the spreader is not ported.)
+void GameSession::catalystsBloom(double x, double y, double z) {
+    const int cx = static_cast<int>(std::floor(x)), cy = static_cast<int>(std::floor(y)), cz = static_cast<int>(std::floor(z));
+    for (int dy = -8; dy <= 8; ++dy) {
+        for (int dz = -8; dz <= 8; ++dz) {
+            for (int dx = -8; dx <= 8; ++dx) {
+                const int bx = cx + dx, by = cy + dy, bz = cz + dz;
+                const double ex = bx + 0.5 - x, ey = by + 0.5 - y, ez = bz + 0.5 - z;
+                if (ex * ex + ey * ey + ez * ez > 64.0) continue;
+                const Block b = renderer_.level().block(bx, by, bz);
+                if (registry_->type(b).name != "sculk_catalyst") continue;
+                setBlock(bx, by, bz, registry_->with(b, "bloom", "true"));
+                bloomingCatalysts_.push_back({{bx, by, bz}, gameTime_ + 8});
+                for (int i = 0; i < 2; ++i) {
+                    particles_.spawnNamed("sculk_soul", bx + 0.5 + (randomFloat() * 2.0 - 1.0) * 0.2, by + 1.15, bz + 0.5 + (randomFloat() * 2.0 - 1.0) * 0.2, 0.0, 0.0, 0.0);
+                }
+                const std::array<double, 3> at = {bx + 0.5, by + 0.5, bz + 0.5};
+                playWorldSound("block.sculk_catalyst.bloom", SoundSource::Blocks, 1.0f, 0.6f + randomFloat() * 0.4f, &at);
+            }
+        }
+    }
+}
+
+// The catalysts whose bloom is over go back to no pulse (the scheduled tick of SculkCatalystBlock).
+void GameSession::tickCatalystPulses() {
+    for (auto it = bloomingCatalysts_.begin(); it != bloomingCatalysts_.end();) {
+        if (gameTime_ < it->second) {
+            ++it;
+            continue;
+        }
+        const auto [x, y, z] = it->first;
+        const Block b = renderer_.level().block(x, y, z);
+        if (registry_->type(b).name == "sculk_catalyst") setBlock(x, y, z, registry_->with(b, "bloom", "false"));
+        it = bloomingCatalysts_.erase(it);
+    }
+}
+
 void GameSession::tickBlasts() {
     for (Blast& blast : blasts_) {
         for (int i = 0; i < 6; ++i) {

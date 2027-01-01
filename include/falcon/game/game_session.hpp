@@ -604,6 +604,10 @@ private:
     };
     std::vector<Blast> blasts_;
     void explosionParticles(double x, double y, double z, float power);
+    // SculkCatalystBlockEntity.CatalystListener: a sculk catalyst within eight blocks of a mob's death blooms, and stops pulsing eight ticks on.
+    void catalystsBloom(double x, double y, double z);
+    void tickCatalystPulses();
+    std::vector<std::pair<std::array<int, 3>, long long>> bloomingCatalysts_;  // (where, the game tick its pulse ends)
     void tickBlasts();
     void crackParticle(Block block, int x, int y, int z, int face);
     void breakItem(const ItemType& item);  // LivingEntity.breakItem: the bits and the crack of a worn-out thing

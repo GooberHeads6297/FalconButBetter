@@ -395,6 +395,8 @@ struct MobsHost {
     std::function<void(int points, double x, double y, double z)> addExperience;
     // A particle a creature puts out (Level.addParticle): hearts, smoke, the puff of a death.
     std::function<void(const char* name, double x, double y, double z, double vx, double vy, double vz)> particle;
+    // A mob was killed by the player at (x, y, z) (the game's ENTITY_DIE with a living source): the sculk catalysts in reach bloom.
+    std::function<void(double x, double y, double z)> entityDied;
     std::function<void(int ticks)> burnPlayer;
     std::function<void(double x, double y, double z)> barter;  // a piglin pays for its gold: one roll of the game's bartering table
     std::function<void(const std::vector<MobEffectSpec>& effects)> arrowEffects;  // a tipped or spectral arrow met the player
