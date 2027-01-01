@@ -307,6 +307,7 @@ bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
     if (name == "sunflower" || name == "lilac" || name == "rose_bush" || name == "peony" || name == "pink_petals" || name == "wildflowers") return true;
     if (name == "bush" || name == "firefly_bush") return true;
     if (name == "red_shrub") return hasSpreadBeside(x, y, z);  // BushBlock.isValidBonemealTarget
+    if (name == "seagrass") return registry_.type(block(x, y + 1, z)).name == "water";  // SeagrassBlock.isValidBonemealTarget: water above it
     if (name == "tall_dry_grass") return hasSpreadBeside(x, y, z);  // TallDryGrassBlock: the spot beside that short dry grass can stand on
     if (name == "rooted_dirt") return registry_.isAir(block(x, y - 1, z));
     if (name == "crimson_nylium" || name == "warped_nylium") return clear;
@@ -395,6 +396,13 @@ bool BlockPhysics::boneMealOther(int x, int y, int z) {
         return true;
     }
     if (name == "red_shrub") return spreadBeside(x, y, z, "red_shrub");  // BushBlock.performBonemeal: one more beside it
+    if (name == "seagrass") {  // SeagrassBlock.performBonemeal: a tall seagrass, its top in the water above (both halves set at once)
+        const auto tall = registry_.find("tall_seagrass");
+        if (!tall || !host_.setBlock) return false;
+        host_.setBlock(x, y + 1, z, registry_.with(*tall, "half", "upper"));
+        host_.setBlock(x, y, z, registry_.with(*tall, "half", "lower"));
+        return true;
+    }
     if (name == "tall_dry_grass") return spreadBeside(x, y, z, "short_dry_grass");  // TallDryGrassBlock.performBonemeal: short dry grass beside it
     if (name == "bush" || name == "firefly_bush") {  // BonemealableBlock.getSpreadableNeighborPos: a second one beside it
         static constexpr int kSides[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
