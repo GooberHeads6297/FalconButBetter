@@ -180,6 +180,8 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
         } else if (category == SpawnCategory::Creature) {
             if (id == "turtle" && gy >= 63 + 4) continue;  // (Turtle.checkTurtleSpawnRules: under sea level + 4, which is 63 here)
             if (std::max(sky, block) < 9 || (!flies && !spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name))) continue;  // (Animal.isBrightEnoughToSpawn)
+        } else if (category == SpawnCategory::Axolotls) {
+            if (!spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name)) continue;  // (Axolotl.checkAxolotlSpawnRules: clay under the water)
         } else if (category == SpawnCategory::Ambient) {
             if (gy >= 63 || block > 4) continue;  // (Bat.checkBatSpawnRules)
         } else if (category == SpawnCategory::UndergroundWater) {
