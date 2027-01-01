@@ -1076,6 +1076,7 @@ float babyAgeScale(std::string_view species) {
     if (species == "armadillo") return 0.6f;  // Armadillo.getAgeScale
     if (species == "camel") return 0.6f;  // Camel.getAgeScale
     if (species == "dolphin") return 0.65f;  // Dolphin.getAgeScale
+    if (species == "goat") return 0.55f;  // Goat.getAgeScale
     return 0.5f;
 }
 
