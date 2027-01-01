@@ -66,7 +66,7 @@ SpawnCategory spawnCategoryOf(std::string_view species) {
     if (species == "cod" || species == "salmon" || species == "pufferfish" || species == "tropical_fish") return SpawnCategory::WaterAmbient;
     for (const std::string_view monster : {"zombie", "zombie_villager", "husk", "drowned", "skeleton", "stray", "bogged", "wither_skeleton", "creeper", "spider", "cave_spider", "enderman",
                                            "witch", "slime", "magma_cube", "zombified_piglin", "piglin", "ghast", "blaze", "hoglin", "zoglin", "zombie_horse", "guardian",
-                                           "phantom", "silverfish", "endermite", "pillager", "vindicator", "evoker", "illusioner", "piglin_brute", "ravager", "vex", "wither", "shulker", "creaking",
+                                           "phantom", "parched", "silverfish", "endermite", "pillager", "vindicator", "evoker", "illusioner", "piglin_brute", "ravager", "vex", "wither", "shulker", "creaking",
                                            "breeze", "elder_guardian", "warden"}) {
         if (species == monster) return SpawnCategory::Monster;
     }
