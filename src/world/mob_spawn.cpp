@@ -52,7 +52,7 @@ bool spawnableOn(std::string_view species, std::string_view block) {
     if (species == "mooshroom") return block == "mycelium";
     if (species == "polar_bear" && (block == "ice" || block == "snow_block")) return true;
     if (species == "turtle" || species == "camel") return block == "sand" || (species == "camel" && block == "red_sand");
-    if (species == "frog") return block == "grass_block" || block == "mud" || block == "moss_block";
+    if (species == "frog") return block == "grass_block" || block == "mud" || block == "mangrove_roots" || block == "muddy_mangrove_roots";
     if (species == "armadillo") return block == "grass_block" || block == "red_sand" || block == "coarse_dirt" || block.ends_with("terracotta");
     if (species == "goat") return block == "grass_block" || block == "stone" || block == "snow_block" || block == "gravel";
     if (species == "parrot") return block == "grass_block" || block.ends_with("_leaves") || block.ends_with("_log");
