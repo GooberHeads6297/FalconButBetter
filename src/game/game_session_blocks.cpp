@@ -963,6 +963,11 @@ void GameSession::interact(double dt, bool active) {
             swingArm(useOffHand);
             return;
         }
+        if (placeArmorStand(useStack)) {
+            placeCooldown_ = kPlaceDelay;
+            swingArm(useOffHand);
+            return;
+        }
     }
     if (!attack && !hitEntity) {  // (a mob hit keeps the cooldown it just set, so the click cannot dig the block behind it)
         breakCooldown_ = 0.0;

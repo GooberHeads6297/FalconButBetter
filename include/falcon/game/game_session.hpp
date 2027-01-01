@@ -1197,6 +1197,16 @@ private:
     void explodeRocket(const ItemStack& stack, double x, double y, double z);  // a rocket with stars at the end of its life
 
     // ---- paintings and item frames hung on blocks of a world of this computer (game_session_hanging.cpp) ----
+    // An armor stand put down in this world (ArmorStand): where its feet are, its yaw (a multiple of 45 degrees), its flags (1 small, 4 arms,
+    // 8 no base plate) and pose (the game's six parts, in degrees), and what it wears and holds: head, chest, legs, feet, main hand, off hand.
+    struct LocalStand {
+        int id = 0;
+        double x = 0.0, y = 0.0, z = 0.0;
+        float yaw = 0.0f;
+        int flags = 0;
+        std::array<std::array<float, 3>, 6> pose{{{0, 0, 0}, {0, 0, 0}, {-10, 0, -10}, {-10, 0, 10}, {-1, 0, -1}, {1, 0, 1}}};
+        std::array<ItemStack, 6> slots{};
+    };
     struct LocalHanging {
         bool frame = false;  // an item frame (or a glow one) rather than a painting
         bool glow = false;   // a glow item frame: what it holds is drawn at full brightness
@@ -1227,6 +1237,9 @@ private:
     // A picture that loses its wall, or a block that is put into what it covers, falls down (HangingEntity.tick: !survives()).
     void tickLocalHangings();
     void renderLocalHangings(const std::array<double, 3>& camPos);
+    // ArmorStandItem.useOn: a stand on the face the player looks at. False (nothing used up) when the face is the bottom or there is no room.
+    bool placeArmorStand(ItemStack& stack);
+    void renderLocalStands(const std::array<double, 3>& camPos);  // (game_session_stands.cpp)
     void renderCampfireFood(const std::array<double, 3>& camPos);  // (game_session_hanging.cpp, with the other pictures of items)
     void renderSpawnerMobs(const std::array<double, 3>& camPos);   // (game_session_spawners.cpp: the mob turning in each spawner)
     [[nodiscard]] std::vector<SavedHanging> savedHangings() const;
@@ -1904,6 +1917,8 @@ private:
     std::vector<LocalMinecart> localMinecarts_;  // the carts put down in a world of this computer
     int nextMinecartId_ = 1;
     int ridingMinecartId_ = -1;      // the local cart the player sits in, or -1
+    std::vector<LocalStand> localStands_;      // the armor stands put down in a world of this computer
+    int nextStandId_ = 1;
     std::vector<LocalHanging> localHangings_;  // the paintings and item frames hung in a world of this computer
     std::vector<PaintingVariant> paintingVariants_;  // the game's pictures, read the first time one is placed
     bool paintingVariantsTried_ = false;

@@ -431,6 +431,7 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
         renderLocalBoats(camPos);
         renderLocalMinecarts(camPos);
         renderLocalHangings(camPos);
+        renderLocalStands(camPos);
         renderCampfireFood(camPos);
         renderBrushedItems(camPos);  // the item of each brushed block, coming out of the face it was brushed from
         renderShelfItems(camPos);  // the items on the shelves of this world, on the front of each

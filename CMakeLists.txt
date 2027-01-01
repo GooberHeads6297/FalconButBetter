@@ -803,6 +803,7 @@ add_library(falcon_core
     src/game/game_session_blockuse.cpp
     src/game/game_session_interact.cpp
     src/game/game_session_hanging.cpp
+    src/game/game_session_stands.cpp
     src/game/game_session_dimensions.cpp
     src/game/game_session_portals.cpp
     src/game/game_session_dragon.cpp
