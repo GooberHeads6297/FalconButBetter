@@ -90,13 +90,12 @@ void BlockPhysics::growthRandomTick(int x, int y, int z, Block b) {
         if (registry_.get(b, "lit") == "true") put(x, y, z, registry_.with(b, "lit", "false"));
         return;
     }
-    if (name == "snow") {  // SnowLayerBlock.randomTick: snow under a block light of 12 or more melts, a layer at a time
+    if (name == "snow") {  // SnowLayerBlock.randomTick: snow under a block light above 11 is removed outright, the whole block at once
         int skyLight = 0, blockLight = 0;
         if (host_.light) host_.light(x, y, z, skyLight, blockLight);
         else blockLight = 0;
         if (!weather::snowMeltsInLight(blockLight)) return;
-        const int layers = number(b, "layers");
-        put(x, y, z, layers > 1 ? registry_.with(b, "layers", std::to_string(layers - 1)) : Block::Air);
+        put(x, y, z, Block::Air);
         return;
     }
     if (name == "wheat" || name == "carrots" || name == "potatoes" || name == "beetroots" || name == "nether_wart") {  // CropBlock.randomTick
