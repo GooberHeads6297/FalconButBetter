@@ -207,7 +207,7 @@ bool ContainerMenu::bundleClick(Slot& slot, bool primary) {
         if (in.isEmpty()) slot.onTake(player_, taken);
     } else if (carriedBundle && !primary && !slot.hasItem()) {
         ItemStack out = bundle::takeOne(carried_);
-        if (out.isEmpty()) return false;
+        if (out.isEmpty()) return true;  // an empty bundle still takes the click: nothing happens (not a placing of the bundle)
         const int all = out.count;
         ItemStack left = slot.safeInsert(std::move(out), all);
         if (!left.isEmpty()) {
@@ -226,9 +226,9 @@ bool ContainerMenu::bundleClick(Slot& slot, bool primary) {
         slot.setByPlayer(std::move(held));
     } else if (slotBundle && !primary && carried_.isEmpty()) {
         ItemStack held = slot.getItem();
-        if (!slot.allowModification(player_)) return false;
+        if (!slot.allowModification(player_)) return true;  // BundleItem.overrideOtherStackedOnMe: the click is taken, nothing moves
         ItemStack out = bundle::takeOne(held);
-        if (out.isEmpty()) return false;
+        if (out.isEmpty()) return true;
         slot.setByPlayer(std::move(held));
         setCarried(std::move(out));
         player_.bundleSound(BundleSound::RemoveOne);
