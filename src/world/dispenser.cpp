@@ -91,6 +91,7 @@ DispenseKind dispenseKindOf(std::string_view itemName) {
     if (endsWith(itemName, "shulker_box")) return DispenseKind::PlaceBlock;  // (every colour of box has it)
     if (endsWith(itemName, "_boat") || endsWith(itemName, "_raft")) return DispenseKind::Boat;
     if (itemName == "minecart" || endsWith(itemName, "_minecart")) return DispenseKind::Minecart;
+    if (endsWith(itemName, "spawn_egg")) return DispenseKind::SpawnMob;  // (minecraft:spawn_egg: spawn_mob, every egg)
     for (const DispenseBehaviour& behaviour : kDispenseBehaviours) {
         if (itemName == behaviour.item) return behaviour.kind;
     }
