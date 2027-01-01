@@ -651,26 +651,6 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
             };
             mobHost.dropItem = [this](ItemStack stack, double x, double y, double z) {
                 if (!gameRuleOn("mob_drops")) return;
-                // Looting: what a mob the player's own blow killed leaves behind is counted up by the weapon's level of it — the game's
-                // uniform_bonus_count, 0 to level more of each thing the mob's drop table gave (its rare entries' chances were rolled
-                // inside world/mob.cpp before this hook, so a level cannot raise those here).
-                if (mobSim_ && !stack.isEmpty()) {
-                    const Mob* killed = nullptr;
-                    for (const Mob& m : mobSim_->mobs()) {
-                        if (!m.dead() || m.lastHurt >= 0.0f) continue;  // (lastHurt below zero: the blow that killed it was the player's)
-                        if (std::abs(m.x - x) > 1.5 || std::abs(m.y - y) > 1.5 || std::abs(m.z - z) > 1.5) continue;
-                        killed = &m;
-                        break;
-                    }
-                    if (killed != nullptr) {
-                        const ItemStack& weapon = inventory_.selectedItem();
-                        const int looting = weapon.enchantments.empty() ? 0 : enchantmentLevel(weapon, "minecraft:looting");
-                        if (looting > 0) {
-                            const int extra = static_cast<int>(randomFloat() * static_cast<float>(looting + 1));
-                            if (extra > 0 && stack.isStackable()) stack.count = std::min(stack.count + extra, stack.maxStackSize());
-                        }
-                    }
-                }
                 itemEntities_.spawn(std::move(stack), x, y, z, static_cast<double>(randomFloat()) * 0.2 - 0.1, 0.2, static_cast<double>(randomFloat()) * 0.2 - 0.1, 10, randomFloat() * 6.2831855f);
             };
             // (a death or a birth drops its experience where it happened: the game rule mob_drops is about the items, and the experience

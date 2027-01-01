@@ -781,6 +781,8 @@ private:
     [[nodiscard]] float toolEfficiencyBonus(const ItemStack& tool);
     [[nodiscard]] bool wearSkipped(const ItemStack& stack);
     [[nodiscard]] int toolFortune(const ItemStack& tool);
+    // The looting level of the item in the player's hand: the killer's level for a mob that one of the player's blows killed.
+    [[nodiscard]] int killerLooting();
     [[nodiscard]] std::vector<ItemStack> wornArmor() const;
     // ---- the work stations (game_session_stations.cpp): the stonecutter, the loom, the grindstone, the smithing table and the beacon ----
     // The stonecutting and smithing recipes, the banner patterns and the item tags those windows ask about. They are read on the loading thread at

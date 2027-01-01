@@ -65,6 +65,10 @@ struct MobDrop {
     int min = 0, max = 0;
     float chance = 1.0f;
     bool playerOnly = false;  // the table's killed_by_player
+    // The looting terms (LootItemRandomChanceWithEnchantedBonusCondition, EnchantedCountIncreaseFunction): a looting level L adds
+    // Math.round(uniform(lootMin, lootMax) * L) to the count, and rolls lootChance + lootChanceStep * (L - 1) instead of chance. Zero: none.
+    float lootMin = 0.0f, lootMax = 0.0f;
+    float lootChance = 0.0f, lootChanceStep = 0.0f;
 };
 
 // One node's block path type (26.4.1 PathType in declaration order, the worst type wins in a footprint).
@@ -215,6 +219,7 @@ struct Mob {
     };
     std::vector<Effect> effects;  // status effects from a potion (not saved)
     float lastHurt = 0.0f;
+    int killLooting = 0;  // the looting level of the player's blow that killed it (its drops roll with it)
     float limbSpeed = 0.0f, limbPos = 0.0f, limbSpeedO = 0.0f, limbPosO = 0.0f;  // The walk animation
     bool persistent = false;  // never despawns (a /summoned mob, a mob that was named)
     bool playerCreated = false;  // a golem the player built (IronGolem.isPlayerCreated): it never turns on them
@@ -462,7 +467,7 @@ public:
     // The player hits a mob (or an explosion or a fall does): damage after armor, the knockback's strength, and where it came from. True when it counted.
     // `bypassArmor` is what the game's damage type tags say (`#minecraft:bypasses_armor`: fire, lava, falling, the void): those blows go through
     // a kit untouched, as they go through the player's armour.
-    bool hurt(int id, float amount, double fromX, double fromZ, float knockback, bool byPlayer, bool bypassArmor = false);
+    bool hurt(int id, float amount, double fromX, double fromZ, float knockback, bool byPlayer, bool bypassArmor = false, int looting = 0);
     // LivingEntity.knockback on its own: a push of this strength away from the direction (towardX, towardZ) (the blow of a sprinting player pushes a second time, along where they look).
     void push(int id, float strength, double towardX, double towardZ);
     [[nodiscard]] Mob* find(int id);

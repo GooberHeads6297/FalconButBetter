@@ -359,7 +359,7 @@ void GameSession::douseWithWater(double x, double y, double z) {
         const std::string& species = m.species->id;
         if (species == "blaze" || species == "enderman" || species == "snow_golem" || species == "strider") stung.push_back(m.id);
     }
-    for (const int id : stung) mobSim_->hurt(id, 1.0f, x, z, 0.0f, true);
+    for (const int id : stung) mobSim_->hurt(id, 1.0f, x, z, 0.0f, true, false, killerLooting());
 }
 
 // ThrownPotion.splash: the bottle breaks, and every body in the box four blocks either way and two up and down gets its effects, each
@@ -465,7 +465,7 @@ void GameSession::breakThrowable(const LocalPotion& shot) {
         }
         const std::string species = m.species != nullptr ? m.species->id : std::string();
         if (species == "blaze" || species == "ender_dragon") {
-            mobSim_->hurt(m.id, projectiles::kThrowableHurt, player_.x, player_.z, 0.5f, true);
+            mobSim_->hurt(m.id, projectiles::kThrowableHurt, player_.x, player_.z, 0.5f, true, false, killerLooting());
         } else {
             mobSim_->push(m.id, 0.5f, shot.x - m.x, shot.z - m.z);
         }

@@ -960,7 +960,7 @@ void Mobs::push(int id, float strength, double towardX, double towardZ) {
     if (m->onGround) m->vy = std::min(0.4, m->vy / 2.0 + static_cast<double>(strength));
 }
 
-bool Mobs::hurt(int id, float amount, double fromX, double fromZ, float knockback, bool byPlayer, bool bypassArmor) {
+bool Mobs::hurt(int id, float amount, double fromX, double fromZ, float knockback, bool byPlayer, bool bypassArmor, int looting) {
     Mob* m = find(id);
     if (m == nullptr || m->dead() || amount <= 0.0f) return false;
     const bool dragon = (m->species->traits & kMobDragon) != 0;
@@ -1013,7 +1013,7 @@ bool Mobs::hurt(int id, float amount, double fromX, double fromZ, float knockbac
             if (sitting) {
                 m->health = 0.0f;
                 m->vx = m->vy = m->vz = 0.0;
-                if (byPlayer) m->lastHurt = -1.0f;
+                if (byPlayer) { m->lastHurt = -1.0f; m->killLooting = looting; }
             } else {
                 m->health = 1.0f;
             }
@@ -1044,7 +1044,7 @@ bool Mobs::hurt(int id, float amount, double fromX, double fromZ, float knockbac
         }
     }
     if (m->dead()) {
-        if (byPlayer) m->lastHurt = -1.0f;  // (marks who did it, for the drops and the experience)
+        if (byPlayer) { m->lastHurt = -1.0f; m->killLooting = looting; }  // (marks who did it, for the drops and the experience)
         die(*m);
     }
     return true;
@@ -1119,7 +1119,10 @@ void Mobs::die(Mob& m) {
             std::string_view name = drop.item;
             // killed_by_player in the tables: a blaze's rod, a spider's eye and the undead's rare iron only come of the player's own kill.
             if (!byPlayer && (drop.playerOnly || name == "blaze_rod" || name == "spider_eye")) continue;
-            if (random() >= drop.chance) continue;
+            // random_chance_with_enchanted_bonus: a looting level rolls its own chance.
+            const int looting = byPlayer ? m.killLooting : 0;  // (a mob killed by something else has no looting to roll with)
+            const float chance = looting > 0 && drop.lootChance > 0.0f ? drop.lootChance + drop.lootChanceStep * static_cast<float>(looting - 1) : drop.chance;
+            if (random() >= chance) continue;
             if (name == "cod" && std::string_view(m.species->id) == "polar_bear" && randomInt(4) == 0) name = "salmon";  // (one pool, weighted 3 to 1)
             // Sheep's loot goes by its colour, and a shorn one has none to leave.
             std::string wool;
@@ -1133,7 +1136,9 @@ void Mobs::die(Mob& m) {
                 name = name == "porkchop" ? "cooked_porkchop" : name == "beef" ? "cooked_beef" : name == "mutton" ? "cooked_mutton" : name == "chicken" ? "cooked_chicken" :
                        name == "rabbit" ? "cooked_rabbit" : name == "cod" ? "cooked_cod" : name == "salmon" ? "cooked_salmon" : name;
             }
-            const int n = drop.min + (drop.max > drop.min ? randomInt(drop.max - drop.min + 1) : 0);
+            int n = drop.min + (drop.max > drop.min ? randomInt(drop.max - drop.min + 1) : 0);
+            // enchanted_count_increase: Math.round(uniform(lootMin, lootMax) * level) more, when the killer has looting (Math.round is floor(x + 0.5)).
+            if (looting > 0 && drop.lootMax > 0.0f) n += static_cast<int>(std::floor(static_cast<float>(looting) * (drop.lootMin + random() * (drop.lootMax - drop.lootMin)) + 0.5f));
             const auto item = itemRegistry().find(name);
             if (n <= 0 || !item) continue;
             host_.dropItem(ItemStack(*item, n), m.x, m.y + 0.3, m.z);

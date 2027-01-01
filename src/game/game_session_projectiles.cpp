@@ -495,7 +495,7 @@ void GameSession::explodeRocket(const ItemStack& stack, double x, double y, doub
             if (m.dead()) continue;
             const Aabb box = m.box();
             const double d = std::hypot((box.minX + box.maxX) * 0.5 - x, (box.minY + box.maxY) * 0.5 - y, (box.minZ + box.maxZ) * 0.5 - z);
-            if (d < 5.0) mobSim_->hurt(m.id, scaled(d), x, z, 0.4f, true);
+            if (d < 5.0) mobSim_->hurt(m.id, scaled(d), x, z, 0.4f, true, false, killerLooting());
         }
     }
 }
@@ -588,7 +588,7 @@ void GameSession::tickPlayerTridents() {
                         amount += enchantmentAttackBonus(t.stack, m.species != nullptr ? m.species->id : std::string(), *registry);
                     }
                 }
-                mobSim_->hurt(m.id, amount, t.x - t.vx, t.z - t.vz, 0.5f, true);
+                mobSim_->hurt(m.id, amount, t.x - t.vx, t.z - t.vz, 0.5f, true, false, killerLooting());
                 hitMob = true;
                 playWorldSound("item.trident.hit", SoundSource::Players, 1.0f, 1.0f);
                 break;

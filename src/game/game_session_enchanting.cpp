@@ -50,6 +50,11 @@ bool GameSession::wearSkipped(const ItemStack& stack) {
 
 int GameSession::toolFortune(const ItemStack& tool) { return tool.enchantments.empty() ? 0 : enchantmentLevel(tool, "minecraft:fortune"); }
 
+int GameSession::killerLooting() {
+    const ItemStack& weapon = inventory_.selectedItem();
+    return weapon.enchantments.empty() ? 0 : enchantmentLevel(weapon, "minecraft:looting");
+}
+
 std::vector<ItemStack> GameSession::wornArmor() const {
     std::vector<ItemStack> worn;
     for (const int slot : {Inventory::kFeet, Inventory::kLegs, Inventory::kChest, Inventory::kHead}) {
