@@ -18,14 +18,6 @@ using namespace session;
 
 namespace {
 
-// Mth.wrapDegrees: an angle in [-180, 180).
-float wrapDegrees(float degrees) {
-    float wrapped = std::fmod(degrees, 360.0f);
-    if (wrapped >= 180.0f) wrapped -= 360.0f;
-    if (wrapped < -180.0f) wrapped += 360.0f;
-    return wrapped;
-}
-
 // The slots of a stand (LocalStand::slots): what it wears, head first (the order the renderer reads them in), then what it holds.
 constexpr std::size_t kStandHead = 0, kStandChest = 1, kStandLegs = 2, kStandFeet = 3, kStandMain = 4, kStandOff = 5;
 
@@ -42,14 +34,14 @@ std::size_t standSlotFor(const ItemStack& stack) {
 }
 
 // ArmorStand.isDisabled: a hand is closed to items while the stand shows no arms (flag 4).
-bool standSlotDisabled(const LocalStand& stand, std::size_t slot) {
+bool standSlotDisabled(const GameSession::LocalStand& stand, std::size_t slot) {
     return (slot == kStandMain || slot == kStandOff) && (stand.flags & 4) == 0;
 }
 
 // ArmorStand.getClickedSlot: the slot the hit height is on, if it wears or holds something there. A small stand's height is doubled first.
 // The bands are the game's: feet 0.1 to 0.55 (0.9 small), legs 0.4 to 1.2, chest 0.9 (1.2 small) to 1.6, head from 1.6 up; else the main
 // hand, or the off hand when only that one holds something.
-std::size_t standSlotClicked(const LocalStand& stand, double localY) {
+std::size_t standSlotClicked(const GameSession::LocalStand& stand, double localY) {
     const bool small = (stand.flags & 1) != 0;
     const double y = small ? localY * 2.0 : localY;
     const auto has = [&](std::size_t slot) { return !stand.slots[slot].isEmpty(); };
@@ -121,7 +113,7 @@ void GameSession::renderLocalStands(const std::array<double, 3>& camPos) {
     const std::array<float, 3> fogColor = renderer_.fogColor();
     const std::array<float, 2> fogRange = renderer_.fogRange(fogEnd);
     const auto envFog = renderer_.envFog();
-    for (const LocalStand& stand : localStands_) {
+    for (const GameSession::LocalStand& stand : localStands_) {
         const double dx = stand.x - camPos[0], dz = stand.z - camPos[2];
         if (dx * dx + dz * dz > maxDistSq) continue;
         if (!renderer_.isChunkVisible(chunkOf(static_cast<int>(std::floor(stand.x))), chunkOf(static_cast<int>(std::floor(stand.z))))) continue;
@@ -149,7 +141,7 @@ void GameSession::renderLocalStands(const std::array<double, 3>& camPos) {
 // The drops follow the entity_drops rule, as the frames' do. The hit sound on the first blow is the game's hurt sound, heard here instead of
 // the wobble, which is not drawn yet.
 void GameSession::hitLocalStand(int id) {
-    const auto it = std::find_if(localStands_.begin(), localStands_.end(), [id](const LocalStand& stand) { return stand.id == id; });
+    const auto it = std::find_if(localStands_.begin(), localStands_.end(), [id](const GameSession::LocalStand& stand) { return stand.id == id; });
     if (it == localStands_.end() || info_.gameType == 2) return;
     const int bx = static_cast<int>(std::floor(it->x)), by = static_cast<int>(std::floor(it->y)), bz = static_cast<int>(std::floor(it->z));
     const std::array<double, 3> where = {bx + 0.5, by + 0.5, bz + 0.5};
@@ -205,7 +197,7 @@ bool GameSession::interactLocalStand(int id, bool offhand, double hitY) {
 std::vector<SavedStand> GameSession::savedStands() const {
     std::vector<SavedStand> out;
     out.reserve(localStands_.size());
-    for (const LocalStand& stand : localStands_) {
+    for (const GameSession::LocalStand& stand : localStands_) {
         SavedStand saved;
         saved.x = stand.x;
         saved.y = stand.y;

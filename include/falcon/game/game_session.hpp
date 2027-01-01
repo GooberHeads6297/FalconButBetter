@@ -1238,6 +1238,7 @@ private:
     void explodeRocket(const ItemStack& stack, double x, double y, double z);  // a rocket with stars at the end of its life
 
     // ---- paintings and item frames hung on blocks of a world of this computer (game_session_hanging.cpp) ----
+public:
     // An armor stand put down in this world (ArmorStand): where its feet are, its yaw (a multiple of 45 degrees), its flags (1 small, 4 arms,
     // 8 no base plate) and pose (the game's six parts, in degrees), and what it wears and holds: head, chest, legs, feet, main hand, off hand.
     struct LocalStand {
@@ -1249,6 +1250,7 @@ private:
         std::array<ItemStack, 6> slots{};
         long long lastHit = -100;  // the game tick of the last blow (ArmorStand.lastHit): a second one within five ticks breaks it
     };
+private:
     struct LocalHanging {
         bool frame = false;  // an item frame (or a glow one) rather than a painting
         bool glow = false;   // a glow item frame: what it holds is drawn at full brightness
