@@ -788,6 +788,13 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
     } else if (loaded.kind == 'a' || loaded.kind == 'b') {  // HumanoidModel.setupAnim
         if (EntityPart* leg = model.find("right_leg")) leg->rotation[0] = swingA;
         if (EntityPart* leg = model.find("left_leg")) leg->rotation[0] = swingB;
+        // HumanoidModel's BOW_AND_ARROW hold (AbstractSkeleton: aggressive with a bow): both arms level with the head, the right one turned -0.1 and the
+        // left 0.5 radians from its look, and both raised by pi/2 less the head's pitch.
+        if ((type == "skeleton" || type == "stray" || type == "bogged" || type == "parched") && pose.aggressive && pose.mainHand == "bow") {
+            const float yaw = pose.headYaw * kDegrees, pitch = pose.headPitch * kDegrees;
+            if (EntityPart* arm = model.find("right_arm")) { arm->rotation[0] = -kPi / 2.0f + pitch; arm->rotation[1] = yaw - 0.1f; }
+            if (EntityPart* arm = model.find("left_arm")) { arm->rotation[0] = -kPi / 2.0f + pitch; arm->rotation[1] = yaw + 0.5f; }
+        }
         if (type == "witch") {  // WitchModel.setupAnim: the legs swing at half stride, and the nose sways with the age, at 0.01 * (entityId % 10) a tick, 4.5 degrees
             if (EntityPart* leg = model.find("right_leg")) leg->rotation[0] *= 0.5f;
             if (EntityPart* leg = model.find("left_leg")) leg->rotation[0] *= 0.5f;
