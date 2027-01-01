@@ -102,7 +102,7 @@ MeleeResult GameSession::blowDamage(bool targetLiving, std::string_view victimSp
     // MobEffects.DAMAGE_BOOST puts +3 on the ATTACK_DAMAGE attribute a level (the "effect.strength" modifier): it is part of the base the cooldown scales.
     attacker.attackDamage = (held.isEmpty() ? 1.0f : held.type().attackDamage()) + effectAttackDamageBonus(effectAmplifier("strength"));
     attacker.attackDamage = std::max(0.0f, attacker.attackDamage - effectAttackDamagePenalty(effectAmplifier("weakness")));
-    attacker.attackSpeed = held.isEmpty() ? 4.0f : held.type().attackSpeed();
+    attacker.attackSpeed = (held.isEmpty() ? 4.0f : held.type().attackSpeed()) * effectAttackSpeedMultiplier(effectAmplifier("haste"), effectAmplifier("mining_fatigue"));
     attacker.ticksSinceAttack = sinceAttack_;
     attacker.fallDistance = player_.fallDistance;
     attacker.onGround = player_.onGround;
@@ -339,7 +339,7 @@ void GameSession::attackMob(int id) {
 // The attack indicator and the damage of a hit are both this.
 float GameSession::attackStrengthScale() {
     const ItemStack& held = inventory_.selectedItem();
-    const float speed = held.isEmpty() ? 4.0f : held.type().attackSpeed();
+    const float speed = (held.isEmpty() ? 4.0f : held.type().attackSpeed()) * effectAttackSpeedMultiplier(effectAmplifier("haste"), effectAmplifier("mining_fatigue"));
     return std::clamp((static_cast<float>(sinceAttack_) + static_cast<float>(partialTick_)) / (20.0f / speed), 0.0f, 1.0f);
 }
 
