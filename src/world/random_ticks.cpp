@@ -213,7 +213,7 @@ void BlockPhysics::decayLeaves(int x, int y, int z, Block b) {
         }
     }
     if (host_.drops) {
-        for (const ItemStack& stack : host_.drops(b)) items_.spawn(stack, x + 0.5, y + 0.5, z + 0.5, 0.0, 0.1, 0.0, 10, nextFloat() * 6.2831855f);
+        for (const ItemStack& stack : host_.drops(b, 0.0f)) items_.spawn(stack, x + 0.5, y + 0.5, z + 0.5, 0.0, 0.1, 0.0, 10, nextFloat() * 6.2831855f);
     }
     if (host_.setBlock) host_.setBlock(x, y, z, Block::Air);
 }

@@ -92,7 +92,7 @@ public:
         std::function<bool(int, int, int, Block)> setBlock;                                       // change a block (neighbours are told, the mesh is redone)
         std::function<void(const std::string&, float, float, double, double, double)> sound;     // event, volume, pitch, where
         std::function<bool(bool tnt)> explosionDecay;                                             // the *_explosion_drop_decay game rules
-        std::function<std::vector<ItemStack>(Block)> drops;                                       // what a block gives when it is destroyed
+        std::function<std::vector<ItemStack>(Block, float explosionRadius)> drops;                // what a block gives when it is destroyed (0 radius: no explosion)
         std::function<PhysicsPlayer()> player;
         std::function<void(float, const char*)> hurtPlayer;  // (the damage type's message id)
         // The same for an explosion, with where it went off (a shield may face it); hurtPlayer when this is not set.

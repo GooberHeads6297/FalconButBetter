@@ -367,10 +367,10 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                 };
                 // (a bang that is not primed TNT follows the mobs' rule: creepers and fireballs are what they are here)
                 host.explosionDecay = [this](bool tnt) { return gameRuleOn(tnt ? "tnt_explosion_drop_decay" : "mob_explosion_drop_decay"); };
-                host.drops = [this](Block b) {
+                host.drops = [this](Block b, float explosionRadius) {
                     if (!gameRuleOn("block_drops")) return std::vector<ItemStack>{};
                     std::mt19937 random(rng_());
-                    return loot_ ? loot_->drops(b, ItemStack(), random) : std::vector<ItemStack>{};
+                    return loot_ ? loot_->drops(b, ItemStack(), random, 0.0f, explosionRadius) : std::vector<ItemStack>{};
                 };
                 host.player = [this] {
                     PhysicsPlayer p;

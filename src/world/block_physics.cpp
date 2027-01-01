@@ -893,15 +893,9 @@ int BlockPhysics::explode(double cx, double cy, double cz, float radius, bool fi
         if (behaviours_->isTnt(index)) {
             primeTnt(pos[0], pos[1], pos[2], nextInt(20) + 10);  // TntBlock.onExplosionHit: a short fuse (80 / 8 .. 80 / 4 + 80 / 8)
         } else if (host_.drops) {
-            // LootContext's explosion_radius: with the rule on, each item survives one time in `radius` (ApplyExplosionDecay).
+            // LootContext's explosion_radius, with the rule on: the tables' survives_explosion and explosion_decay then decide what is left (BlockLoot::drops).
             const bool decay = host_.explosionDecay && host_.explosionDecay(tntBlast_);
-            for (ItemStack drop : host_.drops(b)) {
-                if (decay) {
-                    int kept = 0;
-                    for (int i = 0; i < drop.count; ++i) kept += nextFloat() <= 1.0f / radius ? 1 : 0;
-                    if (kept == 0) continue;
-                    drop.count = kept;
-                }
+            for (ItemStack drop : host_.drops(b, decay ? radius : 0.0f)) {
                 const auto jitter = [this] { return static_cast<double>(nextFloat()) * 0.5 - 0.25; };
                 items_.spawn(drop, pos[0] + 0.5 + jitter(), pos[1] + 0.5 + jitter() - 0.125, pos[2] + 0.5 + jitter(), static_cast<double>(nextFloat()) * 0.2 - 0.1, 0.2,
                              static_cast<double>(nextFloat()) * 0.2 - 0.1, 10, nextFloat() * 6.2831855f);
