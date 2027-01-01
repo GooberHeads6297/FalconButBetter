@@ -189,7 +189,12 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
             if (id == "zombified_piglin" && registry.type(level.block(gx, gy - 1, gz)).name == "nether_wart_block") continue;  // (ZombifiedPiglin: not on a wart block)
             // Endermite and Silverfish (checkAnyLightMonsterSpawnRules): no light test, but no player within 5 blocks.
             if ((id == "endermite" || id == "silverfish") && dx * dx + dy * dy + dz * dz <= 25.0) continue;
-            // (Guardian.checkGuardianSpawnRules: water under and at the spot, and no light test.)
+            // (Guardian.checkGuardianSpawnRules: a try in twenty skips the sky test; otherwise a spot that can see the sky from under the water is no good.
+            // canSeeSkyFromBelowWater reads the sky at sea level (63) for a spot under it. Water under and at the spot, and no light test.)
+            if (id == "guardian") {
+                const int top = host_.surfaceY ? host_.surfaceY(gx, gz) : 80;  // (canSeeSky: above the highest block of the column)
+                if (randomInt(20) != 0 && std::max(gy, 63) > top) continue;
+            }
             if (in.dimension == 0 && id != "endermite" && id != "silverfish" && id != "guardian") {  // Monster.isDarkEnoughToSpawnMonsters: no block light at all, and the sky's under what the night leaves
                 const int effective = std::max(0, sky - static_cast<int>(std::lround(in.darkSteps)));
                 // Monster.checkSurfaceMonstersSpawnRules: a husk or a parched needs the sky to see the spot (canSeeSky, taken as full sky light).
