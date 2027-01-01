@@ -1152,9 +1152,11 @@ void GameSession::interact(double dt, bool active) {
                     return;
                 }
             }
+            // (the piece's own equip sound, read before the swap puts the old one in the hand)
+            const char* equipSound = armorEquipSound(useStack.type().name);
             std::swap(useStack, worn);
             placeCooldown_ = kPlaceDelay;
-            playWorldSound("item.armor.equip_generic", SoundSource::Players, 1.0f, 1.0f);
+            playWorldSound(equipSound, SoundSource::Players, 1.0f, 1.0f);
             swingArm(useOffHand);
             return;
         }
