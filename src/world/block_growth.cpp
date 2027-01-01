@@ -176,7 +176,8 @@ bool BlockPhysics::otherRandomTick(int x, int y, int z, Block b) {
         return true;
     }
     if (name == "pitcher_crop") {
-        if (registry_.get(b, "half") == "lower" && brightness(x, y + 1, z) >= 9 && nextInt(static_cast<int>(25.0f / cropGrowthSpeed(x, y, z, registry_.state(b).block)) + 1) == 0)
+        // PitcherCropBlock.randomTick: no light test at all, only the growth roll (the grow itself is the lower half's).
+        if (registry_.get(b, "half") == "lower" && nextInt(static_cast<int>(25.0f / cropGrowthSpeed(x, y, z, registry_.state(b).block)) + 1) == 0)
             growPitcher(x, y, z, std::atoi(std::string(registry_.get(b, "age")).c_str()) + 1);
         return true;
     }
