@@ -723,6 +723,13 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
             };
             mobHost.effectPlayer = [this](const char* effect, int ticks, int amplifier) { addEffect(effect, ticks, amplifier); };
             mobHost.surfaceY = [this](int x, int z) { return renderer_.surfaceHeight(x, z); };
+            // WindChargedMobEffect's burst: the block physics' non-destructive blast, which pushes what is near and breaks nothing.
+            mobHost.windBurst = [this](double x, double y, double z, float radius) {
+                if (physics_ == nullptr) return;
+                TriggerBlast blast;
+                blast.radius = radius;
+                physics_->triggerExplosion(x, y, z, blast);
+            };
             mobHost.light = [this](int x, int y, int z, int& sky, int& block) { renderer_.lightAt(x, y, z, sky, block); };
             mobHost.setBlock = [this](int x, int y, int z, Block b) { return setBlock(x, y, z, b); };  // (a shorn sheep eats the grass under it)
             mobSim_ = std::make_unique<Mobs>(std::move(mobHost), static_cast<std::uint64_t>(info_.seed));

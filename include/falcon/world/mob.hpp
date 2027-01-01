@@ -407,6 +407,8 @@ struct MobsHost {
     std::function<void(const std::string& event, double x, double y, double z, float volume, float pitch, bool hostile)> sound;
     std::function<void(float amount, double fromX, double fromZ, float knockback)> hurtPlayer;
     std::function<void(double x, double y, double z, float power)> explode;
+    // A non-destructive blast at a point (WindChargedMobEffect's death burst): it pushes what is near and breaks no block.
+    std::function<void(double x, double y, double z, float radius)> windBurst;
     // The player's shield is up towards a blow from (fromX, fromZ): asked before hurtPlayer, so what the blow would have left on them (poison,
     // wither, hunger, fire) is left off too, as the game applies those only to a hit that got through.
     std::function<bool(double fromX, double fromZ)> shieldBlocks;
@@ -493,7 +495,7 @@ public:
     // A body that is hurt with the infested effect brings silverfish out (InfestedMobEffect.onMobHurt); the spawns are queued for the next tick.
     void bodyHurt(double x, double y, double z, const std::vector<std::string>& effects);
     // A killed body with the oozing effect leaves slimes behind (OozingMobEffect.onMobRemoved); the slimes are queued for the next tick.
-    void bodyDied(double x, double y, double z, const std::vector<std::string>& effects, bool mobGriefing);
+    void bodyDied(double x, double y, double z, double height, const std::vector<std::string>& effects, bool mobGriefing);
     // ServerLevel.sendBlockUpdated: when a block's collision shape changed, a mob whose active path runs near that
     // block re-plans towards its target (PathNavigation.shouldRecomputePath + recomputePath).
     void blockUpdated(int x, int y, int z, Block before, Block after);

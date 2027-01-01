@@ -743,7 +743,13 @@ bool hasEffectId(const std::vector<std::string>& effects, std::string_view id) {
 
 // OozingMobEffect.onMobRemoved: a killed body with the effect leaves two slimes of size 2, fewer when the slimes already within two blocks would
 // crowd the spot past the cramming limit of 24. They are queued, as the silverfish are.
-void Mobs::bodyDied(double x, double y, double z, const std::vector<std::string>& effects, bool mobGriefing) {
+void Mobs::bodyDied(double x, double y, double z, double height, const std::vector<std::string>& effects, bool mobGriefing) {
+    if (hasEffectId(effects, "wind_charged")) {
+        queued_.push_back([this, x, y, z, height] {
+            // WindChargedMobEffect.onMobRemoved: a Wind Burst at the middle of the body, of a radius of 3 to 5 (3 + 2 x a random float).
+            if (host_.windBurst) host_.windBurst(x, y + height * 0.5, z, 3.0f + random() * 2.0f);
+        });
+    }
     if (mobGriefing && hasEffectId(effects, "weaving")) {
         queued_.push_back([this, x, y, z] {
             // WeavingMobEffect.spawnCobwebsRandomlyAround: two or three cobwebs (randomBetweenInclusive 2 to 3), each on air that rests on a solid
@@ -1309,7 +1315,7 @@ void Mobs::die(Mob& m) {
             spill("redstone", bonus(4 + randomInt(5)));
         }
     }
-    bodyDied(m.x, m.y, m.z, effectIdsOf(m.effects), mobGriefing_);
+    bodyDied(m.x, m.y, m.z, m.height, effectIdsOf(m.effects), mobGriefing_);
     // The experience a kill pays is dropped where the mob fell, as orbs that have to be walked into (LivingEntity.die and
     // ExperienceOrb.award); it is not added to the bar from here.
     const int points = (m.species->traits & kMobCube) != 0 ? m.size : m.species->xp > 1 ? (m.baby() ? m.species->xp * 5 / 2 : m.species->xp) : m.species->xp == 0 ? 0 : 1 + randomInt(3);  // (0 pays nothing: a bat, an allay, a creaking has no experience in the game)
