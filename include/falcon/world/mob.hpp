@@ -335,7 +335,8 @@ struct Mob {
     int collarColor = kWolfCollarRed;  // a dye index (DyeColor): a wolf's collar starts red
     int woolColor = kSheepWoolWhite;
     bool sheared = false;
-    int woolTimer = 0;  // a shorn sheep: ticks left before its wool comes back (on grass)
+int eatGoalTick = 0;  // EatBlockGoal.eatAnimationTick: a sheep's graze on the server (20 ticks; it eats with 2 left). Not saved, as the game does not save it
+int eatAnimTick = 0;  // Sheep.eatAnimationTick: the head dip, 40 when a graze starts (entity event 10), run down each tick
     // What a baby took from its parents (Animal's attribute inheritance); 0 means "the species' own".
     float baseSpeed = 0.0f;
     float baseHealth = 0.0f;

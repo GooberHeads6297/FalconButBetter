@@ -1357,7 +1357,6 @@ int Mobs::shear(int id) {
     if (m == nullptr || m->dead() || std::string_view(m->species->id) != "sheep") return 0;
     if (m->sheared || m->baby()) return 0;
     m->sheared = true;
-    m->woolTimer = kSheepRegrowTicks / 2 + randomInt(kSheepRegrowTicks);
     const int count = 1 + randomInt(3);
     falcon::log::line("animal: sheep #%d shorn (%d wool)\n", m->id, count);
     return count;
@@ -3139,20 +3138,8 @@ void Mobs::tickMob(Mob& m, const MobTick& in) {
     const bool rained = in.rainsAt && in.rainsAt(fl(m.x), fl(m.y + static_cast<double>(m.height)), fl(m.z));
 
     if (!m.dead()) {
-        // Sheep: a shorn one grows its wool back after a while, and eats the grass it stands on to do it (EatBlockGoal and Sheep.eat's turning the grass
-        // into dirt; Falcon checks what is under it instead of hunting for a grass block, and has its own timer for how long that takes).
-        if (m.sheared && std::string_view(sp.id) == "sheep" && !m.baby()) {
-            if (m.woolTimer > 0 && --m.woolTimer == 0) {
-                const int gx = fl(m.x), gy = fl(m.y - 0.5), gz = fl(m.z);
-                if (level.isLoaded(gx, gz) && std::string_view(registry.type(level.block(gx, gy, gz)).name) == "grass_block") {
-                    const auto dirt = registry.find("dirt");
-                    if (dirt && host_.setBlock) host_.setBlock(gx, gy, gz, *dirt);
-                    m.sheared = false;
-                } else {
-                    m.woolTimer = 200 + randomInt(200);  // (no grass under it yet: it tries again later)
-                }
-            }
-        }
+        // Sheep.aiStep on the client: the head dip runs down from 40 ticks. A shorn sheep's wool grows back only by eating (Sheep.ate, in mob_goals.cpp).
+        if (m.eatAnimTick > 0) --m.eatAnimTick;
         // Zombie.tick, Skeleton.tick, AbstractPiglin and Hoglin.customServerAiStep: the places that turn one creature into another. A zombie held under
         // water drowns into one (600 ticks and 300 more), a husk loses its sand first, a skeleton in powder snow freezes into a stray, and what lives
         // in the Nether rots outside it.
@@ -4206,7 +4193,6 @@ void Mobs::fromNbt(const NbtTag& tag) {
             m->mount.bodyArmor = ItemStack();
             if (const NbtTag* armor = t.get("body_armor"); armor != nullptr) m->mount.bodyArmor = stackFromNbt(*armor);
             m->mount.temper = std::clamp(static_cast<int>(t.getInt("Temper")), 0, 100);
-            if (m->sheared) m->woolTimer = kSheepRegrowTicks / 2;
             m->baseSpeed = static_cast<float>(t.getDouble("SpeedAttr"));
             // (a horse saved before it rolled its own numbers keeps the ones spawn() has just rolled for it)
             if (t.get("SpeedAttr") != nullptr || !isHorseKind(m->species->id)) m->baseSpeed = static_cast<float>(t.getDouble("SpeedAttr"));

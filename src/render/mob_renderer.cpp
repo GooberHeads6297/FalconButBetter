@@ -733,6 +733,19 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
             tail->rotation[0] = tailAngle;
         }
     }
+    if (type == "sheep" && pose.eatTick > 0) {  // SheepModel.setupAnim while it grazes: Sheep.getHeadEatPositionScale sinks the head, getHeadEatAngleScale sets its pitch
+        const int t = pose.eatTick;
+        const float d = pose.eatPartial;
+        float dip = 1.0f;  // (4 to 36 ticks in, the head stays down)
+        if (t < 4) dip = (static_cast<float>(t) - d) / 4.0f;
+        else if (t > 36) dip = (40.0f - static_cast<float>(t) + d) / 4.0f;
+        float angle = 0.62831855f;  // (the graze's start and end hold this pitch)
+        if (t > 4 && t <= 36) angle = 0.62831855f + 0.21991149f * std::sin(28.7f * ((static_cast<float>(t) - 4.0f - d) / 32.0f));
+        if (EntityPart* head = model.find("head")) {
+            head->offset[1] += dip * 9.0f * (pose.baby ? 0.5f : 1.0f);  // (a lamb's head is at its age scale, as the game's is)
+            head->rotation[0] = angle;
+        }
+    }
     const float swingA = std::cos(p) * 1.4f * s, swingB = std::cos(p + kPi) * 1.4f * s;
     if (loaded.kind == 'q') {  // QuadrupedModel.setupAnim: the legs on a diagonal go together
         if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = swingA;

@@ -55,6 +55,32 @@ void strike(MobActs& a, Mob& victim, float damage) {
 
 }  // namespace
 
+// EatBlockGoal's test: short grass at the sheep's feet, or a grass block under it (the two things it can graze on).
+static bool sheepHasGrass(MobActs& a, const Mob& m) {
+    const BlockRegistry& registry = blockRegistry();
+    const int x = static_cast<int>(std::floor(m.x)), y = static_cast<int>(std::floor(m.y + 0.1)), z = static_cast<int>(std::floor(m.z));
+    return std::string_view(registry.type(a.level.block(x, y, z)).name) == "short_grass" || std::string_view(registry.type(a.level.block(x, y - 1, z)).name) == "grass_block";
+}
+
+// Sheep.ate, after EatBlockGoal.tick has found the grass: the short grass at its feet goes (when mobGriefing allows), or else the grass block under it
+// turns to dirt. Either way the sheep is unshorn, and a lamb grows a minute. Nothing found: nothing is eaten.
+static void sheepEats(MobActs& a, Mob& m) {
+    const BlockRegistry& registry = blockRegistry();
+    const int x = static_cast<int>(std::floor(m.x)), y = static_cast<int>(std::floor(m.y + 0.1)), z = static_cast<int>(std::floor(m.z));
+    if (std::string_view(registry.type(a.level.block(x, y, z)).name) == "short_grass") {
+        if (a.in.mobGriefing) a.setBlock(x, y, z, Block::Air);
+    } else if (std::string_view(registry.type(a.level.block(x, y - 1, z)).name) == "grass_block") {
+        if (a.in.mobGriefing) {
+            if (const auto dirt = registry.find("dirt")) a.setBlock(x, y - 1, z, *dirt);
+        }
+    } else {
+        return;
+    }
+    m.sheared = false;
+    if (m.baby()) m.growingAge = std::min(0, m.growingAge + 1200);
+    if (m.growingAge == 0) a.mobs.setAge(m.id, 0);
+}
+
 // SnowGolem.aiStep: it melts where the biome is too warm for it, and leaves a layer of snow under each of its four corners.
 static void snowGolem(MobActs& a) {
     Mob& m = a.m;
@@ -344,16 +370,21 @@ bool tickGoals(MobActs& a) {
             }
         }
     }
-    // EatBlockGoal: now and then an unshorn sheep grazes, eating the grass at its feet or turning the grass block under it to dirt; a lamb grazes often
-    // and grows a minute each time (Sheep.ate). (A shorn one's wool has its own timer, in world/mob.cpp.)
-    if (id == "sheep" && !m.sheared && m.onGround && a.randomInt(m.baby() ? 50 : 1000) == 0 && a.in.mobGriefing) {
-        const BlockRegistry& registry = blockRegistry();
-        const int x = static_cast<int>(std::floor(m.x)), y = static_cast<int>(std::floor(m.y + 0.1)), z = static_cast<int>(std::floor(m.z));
-        const auto dirt = registry.find("dirt");
-        bool ate = std::string_view(registry.type(a.level.block(x, y, z)).name) == "short_grass" && a.setBlock(x, y, z, Block::Air);
-        if (!ate && dirt && std::string_view(registry.type(a.level.block(x, y - 1, z)).name) == "grass_block") ate = a.setBlock(x, y - 1, z, *dirt);
-        if (ate && m.baby()) m.growingAge = std::min(0, m.growingAge + 1200);
-        if (ate && m.growingAge == 0) a.mobs.setAge(m.id, 0);
+    // EatBlockGoal (priority 5, any sheep): one tick in 500 (in 25 for a lamb; the game's 1000 and 50, halved by Goal.adjustedTickDelay) when there is grass
+    // to eat, it stops and grazes for 20 ticks (40 halved). With two ticks left it eats (Sheep.ate). Its head dips for the client's own 40-tick count.
+    if (id == "sheep") {
+        if (m.eatGoalTick > 0) {
+            --m.eatGoalTick;
+            a.stop();
+            if (m.eatGoalTick == 2) sheepEats(a, m);
+            return true;
+        }
+        if (a.randomInt(m.baby() ? 25 : 500) == 0 && sheepHasGrass(a, m)) {
+            m.eatGoalTick = 20;
+            m.eatAnimTick = 40;
+            a.stop();
+            return true;
+        }
     }
     // Enderman.registerGoals: with nothing else to do it goes for endermites.
     if (id == "enderman" && m.target == 0) {

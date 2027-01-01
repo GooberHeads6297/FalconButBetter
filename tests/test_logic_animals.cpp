@@ -247,13 +247,12 @@ void testAnimals() {
         const int wool = mobs.shear(id);
         LCHECK(wool >= 1 && wool <= 3);
         LCHECK(mobs.find(id)->sheared);
-        LCHECK(mobs.find(id)->woolTimer > 0);
         LCHECK(mobs.shear(id) == 0);  // (shorn: nothing left to give)
         LCHECK(mobs.dye(id, 14));     // red
         LCHECK(mobs.find(id)->woolColor == 14);
         LCHECK(!mobs.dye(id, 14));  // (already that colour)
         LCHECK(!mobs.dye(id, 16));  // (a colour the game does not have)
-        mobs.find(id)->woolTimer = 1;
+        mobs.find(id)->eatGoalTick = 3;  // (a graze under way: it eats with two ticks left, EatBlockGoal.tick)
         mobs.tick(in);
         LCHECK(!mobs.find(id)->sheared && grazed);  // (it ate the grass under it)
         grazed = false;
