@@ -272,6 +272,7 @@ void GameSession::attackLocalMinecart(int id) {
 void GameSession::openLocalContainerCart(int id) {
     LocalMinecart* cart = localMinecart(id);
     if (cart == nullptr || remote_) return;
+    const auto text = [this](const std::string& key) { return services_.language.get(key); };
     if (cart->type == "hopper_minecart") openLocalMenu(RemoteMenuKind::Hopper, 0, &cart->items, false, text("entity.minecraft.hopper_minecart"), StorageKind::None, nullptr);
     else openLocalMenu(RemoteMenuKind::Chest, 3, &cart->items, false, text("entity.minecraft.chest_minecart"), StorageKind::None, nullptr);
 }
@@ -558,7 +559,7 @@ std::vector<SavedMinecart> GameSession::savedMinecarts() const {
         c.vx = cart.body.vx;
         c.vy = cart.body.vy;
         c.vz = cart.body.vz;
-        for (int slot = 0; slot < cart.items.size(); ++slot) c.items.push_back(cart.items.item(slot));
+        for (int slot = 0; slot < cart.items.size(); ++slot) c.items.push_back(static_cast<const Container&>(cart.items).item(slot));
         c.fuel = cart.fuel;
         c.fuse = cart.fuse;
         c.command = cart.command;
