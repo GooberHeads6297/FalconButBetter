@@ -933,7 +933,8 @@ void CommandRunner::timeCommand() {
         // A marker is the next time of day that has it, not a day number: the day count stays.
         s.dayTime_ = s.dayTime_ - s.dayTime_ % daycycle::kTicksPerDay + ticks;
         if (s.dayTime_ < 0) s.dayTime_ = ticks;
-        return say(tr("commands.time.set", {std::to_string(s.dayTime_)}));
+        // TimeCommand.setTimeToTimeMarker: "Set <clock> to time marker <marker>".
+        return say(tr("commands.time.set.time_marker", {clock, "minecraft:" + marker}));
     }
     const auto parsed = daycycle::parseTime(arg("time"));
     if (!parsed) return fail("Invalid time '" + arg("time") + "'");
