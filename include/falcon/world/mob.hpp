@@ -451,6 +451,7 @@ struct MobTick {
     float darkSteps = 0.0f;          // how many levels of sky light the night takes away
     int dimension = 0;               // 0 overworld, 1 the Nether, 2 the End
     bool spawnMobs = true, spawnMonsters = true, mobGriefing = true, daylightBurns = true;
+    int maxEntityCramming = 24;      // the max_entity_cramming rule: how many others press on a mob before it takes damage (0: never)
     int renderDistance = 12;
     int simulationDistance = 0;      // chunks the entities tick in (0: renderDistance); beyond it they stand still, as Entity.tickInChunk does in the game
     std::array<double, 3> dragonPerch{0.5, 68.0, 0.5};  // where the dragon comes down to perch (the heightmap position of the exit podium's middle)

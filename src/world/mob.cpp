@@ -3915,14 +3915,15 @@ void Mobs::tick(const MobTick& in) {
         if (m.leashed) tickLead(m, in);
     }
     seatRiders();
-    // LivingEntity.pushEntities and the maxEntityCramming rule: a mob squeezed in with 24 others takes six points now and then.
-    if (tickCount_ % 10 == 0 && mobs_.size() > 24) {
+    // LivingEntity.pushEntities and the max_entity_cramming rule: a mob squeezed in with that many others takes six points now and then (0 turns it off).
+    const int maxCramming = in.maxEntityCramming;
+    if (maxCramming > 0 && tickCount_ % 10 == 0 && mobs_.size() > static_cast<std::size_t>(maxCramming)) {
         std::vector<int> crammed;
         for (const Mob& m : mobs_) {
             if (m.dead()) continue;
             const Aabb box = m.box();
             const auto touching = std::count_if(mobs_.begin(), mobs_.end(), [&](const Mob& o) { return &o != &m && !o.dead() && box.intersects(o.box()); });
-            if (touching >= 24 && randomInt(4) == 0) crammed.push_back(m.id);
+            if (touching >= maxCramming && randomInt(4) == 0) crammed.push_back(m.id);
         }
         for (const int id : crammed) hurt(id, 6.0f, find(id)->x, find(id)->z, 0.0f, false, true);
     }
