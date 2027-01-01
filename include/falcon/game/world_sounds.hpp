@@ -83,6 +83,8 @@ inline constexpr BlockKindEvent kBlockKindEvents[] = {
     // Flowers with their own break and place sounds; their set is empty, so Falcon was silent.
     {"cactus_flower", "break", "block.cactus_flower.break"},
     {"cactus_flower", "place", "block.cactus_flower.place"},
+    {"red_shrub", "break", "block.red_shrub.break"},
+    {"red_shrub", "place", "block.red_shrub.place"},
 };
 
 // The event a block's kind plays: its own row, else "block.<set>.<kind>" from its sound set. An empty result plays nothing.
