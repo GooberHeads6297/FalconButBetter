@@ -335,7 +335,7 @@ void test_wind_burst_physics_real(const std::filesystem::path& dataDir, const Bl
         return p;
     };
     double px = 0.0, py = 0.0, pz = 0.0, ex = 0.0, ey = 0.0, ez = 0.0;
-    host.hurtPlayer = [&](float) { ++hurtPlayer; };
+    host.hurtPlayer = [&](float, const char*) { ++hurtPlayer; };
     host.hurtEntity = [&](int, float, double, double, double) { ++hurtEntities; };
     host.pushPlayer = [&](double x, double y, double z) { ++pushPlayers; px += x; py += y; pz += z; };
     host.pushEntity = [&](int, double x, double y, double z) { ++pushEntities; ex += x; ey += y; ez += z; };
