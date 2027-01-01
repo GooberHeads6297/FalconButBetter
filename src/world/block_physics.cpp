@@ -848,8 +848,10 @@ int BlockPhysics::explode(double cx, double cy, double cz, float radius, bool fi
         const double px = (p.box.minX + p.box.maxX) * 0.5, pz = (p.box.minZ + p.box.maxZ) * 0.5;
         if (p.hurtable && affect(px, p.box.minY, pz, p.eyeY, seenPercent(cx, cy, cz, p.box), dx, dy, dz, impact) && impact > 0.0f) {
             const auto damage = static_cast<float>(static_cast<int>((impact * impact + impact) / 2.0f * 7.0f * diameter + 1.0f));
-            if (host_.blastPlayer) host_.blastPlayer(damage, cx, cz);
-            else if (host_.hurtPlayer) host_.hurtPlayer(damage, "explosion");
+            // (a bed or an anchor blast is the bad_respawn_point damage type, which Falcon tells by its message id; the others are "explosion")
+            const ExplosionSource source = sourceOfBlast();
+            if (host_.blastPlayer) host_.blastPlayer(damage, cx, cz, source);
+            else if (host_.hurtPlayer) host_.hurtPlayer(damage, source == ExplosionSource::Block ? "badRespawnPoint" : "explosion");
             if (host_.pushPlayer) host_.pushPlayer(dx * impact, dy * impact, dz * impact);
         }
     }
@@ -901,8 +903,7 @@ int BlockPhysics::explode(double cx, double cy, double cz, float radius, bool fi
             primeTnt(pos[0], pos[1], pos[2], nextInt(20) + 10);  // TntBlock.onExplosionHit: a short fuse (80 / 8 .. 80 / 4 + 80 / 8)
         } else if (host_.drops) {
             // LootContext's explosion_radius, with the rule on: the tables' survives_explosion and explosion_decay then decide what is left (BlockLoot::drops).
-            const ExplosionSource source = tntBlast_ ? ExplosionSource::Tnt : blockBlast_ ? ExplosionSource::Block : ExplosionSource::Mob;
-            const bool decay = host_.explosionDecay && host_.explosionDecay(source);
+            const bool decay = host_.explosionDecay && host_.explosionDecay(sourceOfBlast());
             for (ItemStack drop : host_.drops(b, decay ? radius : 0.0f)) {
                 const auto jitter = [this] { return static_cast<double>(nextFloat()) * 0.5 - 0.25; };
                 items_.spawn(drop, pos[0] + 0.5 + jitter(), pos[1] + 0.5 + jitter() - 0.125, pos[2] + 0.5 + jitter(), static_cast<double>(nextFloat()) * 0.2 - 0.1, 0.2,

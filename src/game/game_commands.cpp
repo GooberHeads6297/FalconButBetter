@@ -2183,11 +2183,16 @@ void GameSession::composeDeathMessage() {
     }
     if (byMob && !recent) key = "death.attack.generic";
     else if (!byMob && recent && services_.language.get(key + ".player") != key + ".player") key += ".player";
+    // DamageSource.getLocalizedDeathMessage for a bed or an anchor (bad_respawn_point): its ".message" form names the game as the killer, with
+    // the ".link" text as the second argument in place of an attacker.
+    const bool bed = hurtCause_ == "badRespawnPoint";
+    if (bed) key += ".message";
     if (services_.language.get(key) == key) key = "death.attack.generic";
     // DamageSource.getLocalizedDeathMessage: an attacker holding a named item gets the ".item" form, with the item's name as a third argument.
     const bool withItem = recent && !attackerItem_.empty() && services_.language.get(key + ".item") != key + ".item";
     if (withItem) key += ".item";
-    deathMessage_ = fill(services_.language.get(key), {teamedName(services_.playerName), recent ? attackerName_ : std::string(), withItem ? attackerItem_ : std::string()});
+    const std::string second = bed ? services_.language.get("death.attack.badRespawnPoint.link") : recent ? attackerName_ : std::string();
+    deathMessage_ = fill(services_.language.get(key), {teamedName(services_.playerName), second, withItem ? attackerItem_ : std::string()});
     // PlayerTeam.Visibility: a team may keep its deaths to itself; the only reader here is the one who died.
     const auto team = teams_.find(teamOf(services_.playerName));
     const bool hidden = team != teams_.end() && (team->second.deathMessageVisibility == "never" || team->second.deathMessageVisibility == "hideForOwnTeam");

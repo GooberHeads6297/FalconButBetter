@@ -103,8 +103,8 @@ public:
         std::function<std::vector<ItemStack>(Block, float explosionRadius)> drops;                // what a block gives when it is destroyed (0 radius: no explosion)
         std::function<PhysicsPlayer()> player;
         std::function<void(float, const char*)> hurtPlayer;  // (the damage type's message id)
-        // The same for an explosion, with where it went off (a shield may face it); hurtPlayer when this is not set.
-        std::function<void(float amount, double fromX, double fromZ)> blastPlayer;
+        // The same for an explosion, with where it went off (a shield may face it) and what set it off; hurtPlayer when this is not set.
+        std::function<void(float amount, double fromX, double fromZ, ExplosionSource source)> blastPlayer;
         std::function<void(int, int, int, int&, int&)> light;                                      // the sky and block light of a cell (crops and grass need some)
         // Whether the weather falls on a block right now (Level.isRainingAt: the world's own answer, see world/weather.hpp): the rain
         // waters farmland and puts fire out. Unset: no weather (a world with none, or a test).
@@ -311,6 +311,7 @@ private:
     Host host_;
     bool tntBlast_ = false;    // the explosion going off is primed TNT's own
     bool blockBlast_ = false;  // ... or a block's (explodeByBlock)
+    [[nodiscard]] ExplosionSource sourceOfBlast() const { return tntBlast_ ? ExplosionSource::Tnt : blockBlast_ ? ExplosionSource::Block : ExplosionSource::Mob; }
     std::mt19937 rng_;
     long long time_ = 0;
     std::multimap<long long, std::array<int, 3>> due_;

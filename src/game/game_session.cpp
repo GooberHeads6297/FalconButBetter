@@ -412,14 +412,15 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                     return p;
                 };
                 host.hurtPlayer = [this](float amount, const char* cause) { hurt(amount, false, false, DamageKind::Generic, cause); };  // (falling stalactites and anvils)
-                host.blastPlayer = [this](float amount, double fromX, double fromZ) {
+                host.blastPlayer = [this](float amount, double fromX, double fromZ, BlockPhysics::ExplosionSource source) {
                     if (blockingWithShield() && projectiles::shieldCovers(fromX, fromZ, player_.x, player_.z, player_.yaw)) {
                         playWorldSound("item.shield.block", SoundSource::Players, 1.0f, 0.8f + 0.4f * randomFloat());
                         ItemStack& shield = inventory_.item(usedSlot_);
                         for (int i = projectiles::shieldWear(amount); i > 0 && shield.isDamageable(); --i) wearTool(shield, 1);
                         return;
                     }
-                    hurt(amount, false, false, DamageKind::Explosion);
+                    // DamageTypes.BAD_RESPAWN_POINT for a bed or an anchor (its death message is the bed's own), else DamageTypes.EXPLOSION.
+                    hurt(amount, false, false, DamageKind::Explosion, source == BlockPhysics::ExplosionSource::Block ? "badRespawnPoint" : nullptr);
                 };
                 host.light = [this](int lx, int ly, int lz, int& sky, int& blockLight) { renderer_.lightAt(lx, ly, lz, sky, blockLight); };
                 host.rainsAt = [this](int x, int y, int z) { return rainsAt(x, y, z); };  // (the rain waters farmland and puts fire out)
