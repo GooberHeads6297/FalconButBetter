@@ -261,6 +261,22 @@ namespace {
 constexpr int kSpreadSides[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 }  // namespace
 
+// GrowingPlantBodyBlock: the body's bone meal goes to the head, found along the way the plant grows (getHeadPos), and the head grows as its own does.
+struct PlantBody {
+    const char* body;
+    const char* head;
+    int dy;          // the way it grows: +1 up, -1 down
+    bool underWater; // kelp grows only into water
+};
+constexpr PlantBody kPlantBodies[] = {{"kelp_plant", "kelp", 1, true}};
+
+const PlantBody* plantBodyOf(std::string_view name) {
+    for (const PlantBody& plant : kPlantBodies) {
+        if (name == plant.body) return &plant;
+    }
+    return nullptr;
+}
+
 bool BlockPhysics::hasSpreadBeside(int x, int y, int z) const {
     for (const auto& side : kSpreadSides) {
         const int bx = x + side[0], bz = z + side[1];
@@ -306,6 +322,13 @@ bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
     if (name == "short_grass" || name == "fern" || name == "short_dry_grass") return clear;
     if (name == "sunflower" || name == "lilac" || name == "rose_bush" || name == "peony" || name == "pink_petals" || name == "wildflowers") return true;
     if (name == "bush" || name == "firefly_bush") return true;
+    if (const PlantBody* plant = plantBodyOf(name)) {  // GrowingPlantHeadBlock.canGrowInto one block beyond the head, inside the build height
+        int hy = y;
+        while (registry_.type(block(x, hy, z)).name == name) hy += plant->dy;
+        if (registry_.type(block(x, hy, z)).name != plant->head) return false;
+        const Block ahead = block(x, hy + plant->dy, z);
+        return plant->underWater ? registry_.type(ahead).name == "water" : registry_.isAir(ahead);
+    }
     if (name == "red_shrub") return hasSpreadBeside(x, y, z);  // BushBlock.isValidBonemealTarget
     if (name == "seagrass") return registry_.type(block(x, y + 1, z)).name == "water";  // SeagrassBlock.isValidBonemealTarget: water above it
     if (name == "tall_dry_grass") return hasSpreadBeside(x, y, z);  // TallDryGrassBlock: the spot beside that short dry grass can stand on
@@ -396,6 +419,15 @@ bool BlockPhysics::boneMealOther(int x, int y, int z) {
         return true;
     }
     if (name == "red_shrub") return spreadBeside(x, y, z, "red_shrub");  // BushBlock.performBonemeal: one more beside it
+    if (const PlantBody* plant = plantBodyOf(name)) {  // GrowingPlantHeadBlock.performBonemeal on the head: one block, or more for the vines
+        int hy = y;
+        while (registry_.type(block(x, hy, z)).name == name) hy += plant->dy;
+        int more = 1;
+        while (!plant->underWater && more < 25 && nextInt(1000) < 826) ++more;
+        int at = hy;
+        for (int i = 0; i < more && growClimber(x, at, z, block(x, at, z)); ++i) at += plant->dy;
+        return true;
+    }
     if (name == "seagrass") {  // SeagrassBlock.performBonemeal: a tall seagrass, its top in the water above (both halves set at once)
         const auto tall = registry_.find("tall_seagrass");
         if (!tall || !host_.setBlock) return false;
