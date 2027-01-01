@@ -4,6 +4,7 @@
 #include "falcon/assets/resource_manager.hpp"
 #include "falcon/shaderpacks/iris_blocks.hpp"
 #include "falcon/util/log.hpp"
+#include "falcon/world/breeding.hpp"
 
 #include "entity_draw.hpp"
 #include "mob_anim.hpp"
@@ -472,10 +473,13 @@ MobRenderer::Loaded& MobRenderer::load(const std::string& type, bool baby, int v
         const std::string shaped = std::string(variant == 2 ? "minecraft:warm_" : "minecraft:cold_") + spec->model + (baby ? "_baby#main" : "#main");
         model = loadEntityModel(dataDir_, shaped, error);
     }
+    // TropicalFishRenderer: a small or a large body by the pattern's base (the low byte of the packed variant: 0 small, 1 large).
+    const bool tropicalLarge = type == "tropical_fish" && (variant & 0xFF) == 1;
+    if (type == "tropical_fish") model = loadEntityModel(dataDir_, tropicalLarge ? "minecraft:tropical_fish_large#main" : "minecraft:tropical_fish_small#main", error);
     if (!model && baby) model = loadEntityModel(dataDir_, std::string("minecraft:") + spec->model + "_baby#main", error);
     if (!model) model = loadEntityModel(dataDir_, std::string("minecraft:") + spec->model + "#main", error);
     if (!model) return entry;
-    const std::string picture = variantPicture(type, variant, spec->texture);
+    const std::string picture = type == "tropical_fish" ? std::string(tropicalLarge ? "fish/tropical_b" : "fish/tropical_a") : variantPicture(type, variant, spec->texture);
     std::optional<Image> image;
     if (baby) image = readPicture("textures/entity/" + picture + "_baby.png");
     if (!image) image = readPicture("textures/entity/" + picture + ".png");
@@ -484,6 +488,15 @@ MobRenderer::Loaded& MobRenderer::load(const std::string& type, bool baby, int v
     entry.texture = std::make_unique<Texture2D>(*image, FilterMode::Nearest);
     entry.kind = spec->kind;
     entry.scale = spec->scale;
+    if (type == "tropical_fish") {  // TropicalFishPatternLayer: the pattern's picture (tropical_a_pattern_N, tropical_b_ for a large base) and its own model of the body
+        const int patternIndex = (variant >> 8) & 0xFF;  // Pattern.getPackedId: the pattern's index, above the base's id
+        std::string patternError;
+        const auto patternImage = readPicture(std::string("textures/entity/fish/tropical_") + (tropicalLarge ? "b" : "a") + "_pattern_" + std::to_string(patternIndex + 1) + ".png");
+        if (auto patternModel = loadEntityModel(dataDir_, tropicalLarge ? "minecraft:tropical_fish_large#pattern" : "minecraft:tropical_fish_small#pattern", patternError); patternModel && patternImage && !patternImage->empty()) {
+            entry.pattern = std::move(*patternModel);
+            entry.patternTexture = std::make_unique<Texture2D>(*patternImage, FilterMode::Nearest);
+        }
+    }
     if (type == "armor_stand") {  // the small stand has a model of its own
         std::string smallError;
         if (auto small = loadEntityModel(dataDir_, "minecraft:armor_stand_small#main", smallError)) entry.small = std::move(*small);
@@ -826,7 +839,17 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
     // A tamed wolf wears the tame picture of its variant rather than the wild one.
     const Texture2D* coat = pose.coat.empty() ? nullptr : entityPicture(pose.coat, pose.baby);
     const Texture2D& skin = coat != nullptr ? *coat : pose.tamed && loaded.tameTexture ? *loaded.tameTexture : pose.angry && loaded.angryTexture ? *loaded.angryTexture : *loaded.texture;
-    draw(vertices, skin, 1.0f, 1.0f, 1.0f);
+    // TropicalFishRenderer.getModelTint: the whole body takes the base colour (the game's TEXTURE_TINT_COLORS, which are kAnimalDyes' colours).
+    const std::uint32_t tint = type == "tropical_fish" ? kAnimalDyes[(pose.variant >> 16) & 0xF].color : 0xFFFFFFu;
+    draw(vertices, skin, static_cast<float>((tint >> 16) & 0xFFu) / 255.0f, static_cast<float>((tint >> 8) & 0xFFu) / 255.0f, static_cast<float>(tint & 0xFFu) / 255.0f);
+    if (loaded.pattern && loaded.patternTexture) {  // TropicalFishPatternLayer: the pattern over the body, in the pattern colour (coloredCutoutModelCopyLayerRender)
+        EntityPart layer = *loaded.pattern;
+        copyPose(layer, model);
+        std::vector<Vertex> list;
+        collect(layer, Xf{}, entity, all, list);
+        const std::uint32_t dye = kAnimalDyes[(pose.variant >> 24) & 0xF].color;
+        draw(list, *loaded.patternTexture, static_cast<float>((dye >> 16) & 0xFFu) / 255.0f, static_cast<float>((dye >> 8) & 0xFFu) / 255.0f, static_cast<float>(dye & 0xFFu) / 255.0f);
+    }
     if (loaded.clothes && loaded.clothesTexture) {
         EntityPart clothes = *loaded.clothes;
         copyPose(clothes, model);

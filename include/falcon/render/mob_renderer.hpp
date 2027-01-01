@@ -182,6 +182,8 @@ private:
         std::unique_ptr<Texture2D> texture, woolTexture, collarTexture, undercoatTexture;
         std::unique_ptr<Texture2D> angryTexture;  // an angry wolf's
         std::unique_ptr<Texture2D> tameTexture;  // a tamed wolf's own picture (its variant's tame asset)
+        std::optional<EntityPart> pattern;  // a tropical fish's pattern layer (TropicalFishPatternLayer), drawn over its body in the pattern colour
+        std::unique_ptr<Texture2D> patternTexture;
         char kind = 's';
         float scale = 1.0f;
     };
