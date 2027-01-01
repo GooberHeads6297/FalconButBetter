@@ -26,6 +26,10 @@ void BlockPhysics::projectileHit(int x, int y, int z, int face, double hitY, boo
         host_.setBlock(x, y, z, Block::Air);
         return;
     }
+    if (name == "amethyst_block") {  // AmethystSoundUtils.onProjectileHit: any shot rings the block, at volume 1 and a pitch of 0.5 plus 1.2 of a random
+        if (host_.sound) host_.sound("block.amethyst_block.chime", 1.0f, 0.5f + nextFloat() * 1.2f, x + 0.5, y + 0.5, z + 0.5);
+        return;
+    }
     if (!burning) return;
     if (name == "tnt") {  // TntBlock.onProjectileHit
         if (host_.setBlock(x, y, z, Block::Air)) primeTnt(x, y, z);
