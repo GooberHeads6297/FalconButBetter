@@ -168,6 +168,8 @@ struct MobKit {
 // TropicalFish.saveToBucketTag and its reading back: the components text a bucket of a tropical fish carries ("" for any other fish), and the packed
 // variant read from such text (-1 when it has none).
 [[nodiscard]] std::string tropicalBucketComponents(int variant);
+[[nodiscard]] std::string axolotlBucketComponents(int variant);
+[[nodiscard]] int axolotlVariantOfBucket(const std::string& components);  // -1 when the bucket holds none
 [[nodiscard]] int tropicalVariantOfBucket(const std::string& components);
 
 // What a villager works with (world/trading.hpp): the profession one of the blocks within sixteen blocks gave it (Villager's POI claim,

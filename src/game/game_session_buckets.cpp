@@ -332,7 +332,9 @@ bool GameSession::placeFish(const std::array<double, 3>& eye, const std::array<d
     if (found[0] < 0) return false;
     Mob* mob = mobSim_->spawn(species, found[0] + 0.5, found[1] + 0.5, found[2] + 0.5, /*persistent=*/true);
     if (mob == nullptr) return false;
-    if (const int variant = tropicalVariantOfBucket(held.components); variant >= 0) mob->variant = variant;  // (a fish keeps its look out of the bucket)
+    if (const int variant = species == "axolotl" ? axolotlVariantOfBucket(held.components) : tropicalVariantOfBucket(held.components); variant >= 0) {
+        mob->variant = variant;  // (a fish or an axolotl keeps its look out of the bucket)
+    }
     mob->yaw = mob->yawo = player_.yaw + 180.0f;  // (it faces the player, as a mob put down does)
     const std::array<double, 3> where = {found[0] + 0.5, found[1] + 0.5, found[2] + 0.5};
     playWorldSound("item.bucket.empty_fish", SoundSource::Neutral, 1.0f, 1.0f, &where);
@@ -361,7 +363,10 @@ bool GameSession::bucketFish(int mobId, bool offhand) {
     if (held.isEmpty() || held.type().name != "water_bucket") return false;
     const auto filled = itemRegistry().find(bucket);
     if (!filled) return false;
-    const std::string fishParts = bucket == "tropical_fish_bucket" ? tropicalBucketComponents(mob->variant) : std::string();  // (read before the fish is taken out)
+    // (read before the mob is taken out: a tropical fish keeps its pattern, an axolotl its variant; the others carry nothing)
+    const std::string fishParts = bucket == "tropical_fish_bucket" ? tropicalBucketComponents(mob->variant)
+                                  : bucket == "axolotl_bucket"     ? axolotlBucketComponents(mob->variant)
+                                                                    : std::string();
     const std::array<double, 3> where = {mob->x, mob->y + static_cast<double>(mob->height) * 0.5, mob->z};
     mobSim_->remove([mobId](const Mob& m) { return m.id == mobId; });
     playWorldSound("item.bucket.fill_fish", SoundSource::Neutral, 1.0f, 1.0f, &where);

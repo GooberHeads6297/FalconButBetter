@@ -188,7 +188,9 @@ void GameSession::dispenseFrom(int x, int y, int z) {
                 // MobBucketItem.checkExtraContent: the fish goes into the water with it.
                 if (!fish.empty() && mobSim_ != nullptr) {
                     if (Mob* placed = mobSim_->spawn(fish, plan.cell[0] + 0.5, plan.cell[1] + 0.5, plan.cell[2] + 0.5, /*persistent=*/true); placed != nullptr) {
-                        if (const int variant = tropicalVariantOfBucket(plan.stack.components); variant >= 0) placed->variant = variant;
+                        if (const int variant = fish == "axolotl" ? axolotlVariantOfBucket(plan.stack.components) : tropicalVariantOfBucket(plan.stack.components); variant >= 0) {
+                            placed->variant = variant;
+                        }
                     }
                 }
             }

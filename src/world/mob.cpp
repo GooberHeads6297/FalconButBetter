@@ -795,6 +795,19 @@ namespace {
 constexpr const char* kTropicalPatternNames[12] = {"kob", "sunstreak", "snooper", "dasher", "brinely", "spotty", "flopper", "stripey", "glitter", "blockfish", "betty", "clayfish"};
 }  // namespace
 
+// Axolotl.saveToBucketTag: a bucket of an axolotl keeps its Variant (the int the game stores under that key) in bucket_entity_data.
+std::string axolotlBucketComponents(int variant) { return "minecraft:bucket_entity_data={Variant:" + std::to_string(variant) + "}"; }
+
+int axolotlVariantOfBucket(const std::string& components) {
+    const std::string tag = "minecraft:bucket_entity_data={Variant:";
+    const std::size_t at = components.find(tag);
+    if (at == std::string::npos) return -1;
+    int variant = 0;
+    std::size_t i = at + tag.size();
+    for (; i < components.size() && components[i] >= '0' && components[i] <= '9'; ++i) variant = variant * 10 + (components[i] - '0');
+    return i == at + tag.size() ? -1 : variant;
+}
+
 // TropicalFish.saveToBucketTag: a bucket of a tropical fish keeps its pattern and both colours as three components. The item keeps the components
 // as text ("" for none), written here the same way for every fish; tropicalVariantOfBucket reads them back (-1 when the text has none).
 std::string tropicalBucketComponents(int variant) {
