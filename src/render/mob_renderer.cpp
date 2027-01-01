@@ -788,6 +788,12 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
     } else if (loaded.kind == 'a' || loaded.kind == 'b') {  // HumanoidModel.setupAnim
         if (EntityPart* leg = model.find("right_leg")) leg->rotation[0] = swingA;
         if (EntityPart* leg = model.find("left_leg")) leg->rotation[0] = swingB;
+        if (type == "witch") {  // WitchModel.setupAnim: the legs swing at half stride, and the nose sways with the age, at 0.01 * (entityId % 10) a tick, 4.5 degrees
+            if (EntityPart* leg = model.find("right_leg")) leg->rotation[0] *= 0.5f;
+            if (EntityPart* leg = model.find("left_leg")) leg->rotation[0] *= 0.5f;
+            const float pace = 0.01f * static_cast<float>(pose.entityId % 10);
+            if (EntityPart* nose = model.find("nose")) nose->rotation[0] = std::sin(static_cast<float>(pose.ageTicks) * pace) * 4.5f * kDegrees;
+        }
         if (type == "villager") {  // VillagerModel.setupAnim: the legs swing at half the humanoid stride, and their pivots are set to y = 0 each frame
             if (EntityPart* leg = model.find("right_leg")) { leg->rotation[0] *= 0.5f; leg->offset[1] = 0.0f; }
             if (EntityPart* leg = model.find("left_leg")) { leg->rotation[0] *= 0.5f; leg->offset[1] = 0.0f; }
