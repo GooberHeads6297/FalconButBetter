@@ -50,7 +50,7 @@ What a singleplayer world does beyond its terrain, how it is built, and what was
   told by their blocks. The other species (`world/mob_special.cpp`): magma cubes and slimes by size, glow squid, dolphins, axolotls, frogs and tadpoles, guardians, shulkers, vexes, the wither,
   ravagers, zoglins, camels, armadillos, sniffers, allays, breezes, the creaking, and skeleton and zombie horses, each with a short form of its own goals.
 - Not done: spawn costs and the structures' other spawn lists, the creaking heart, doors, boats and minecarts for mobs, pathfinding to open doors,
-  fire on a burning mob. Raids and patrols are not started: they hang on a bad omen effect, a village's bed and bell memory and pillager waves, and `world/trading.cpp` has none of that.
+  fire on a burning mob. Pillager patrols spawn (without a village check or a patrol walk); raids are not started.
   Villagers and their trades are in the section below.
 - **Between creatures** (`world/mob_goals.cpp`): creepers flee cats, skeletons wolves, villagers the undead and raiders (and go to bed at night); zombies hunt and infect villagers; iron and snow
   golems fight monsters; wild animals hunt and flee one another and tamed wolves fight what their owner hits; endermen carry blocks; zombie villagers can be cured, piglins bartered with and
@@ -302,8 +302,8 @@ Not done: frogspawn (there is no tadpole), the large shapes are approximations (
 
 `src/game/game_session_minecarts.cpp` and `world/minecart.hpp` (the cart on its own, tested): the game's `MinecartItem.use` and `AbstractMinecart`.
 
-* Placing: the `minecart` item (and the five cargo carts, which are carts and nothing more for now: a chest, hopper, furnace, TNT or command block cart carries and does nothing yet, and all of them are drawn as the
-  plain cart) used on a rail block. The cart goes at the middle of that block, a sixteenth of a block up (the top of the rail), the way `MinecartItem.use` puts it; a click on anything that is not a rail does nothing, as
+* Placing: the `minecart` item (and the five cargo carts, which now show their block and do their work: chest and hopper storage, furnace fuel and push, a TNT fuse, a command on a
+  powered rail; none of that has been tried in game) used on a rail block. The cart goes at the middle of that block, a sixteenth of a block up (the top of the rail), the way `MinecartItem.use` puts it; a click on anything that is not a rail does nothing,
   in the game. In survival one cart of the stack is used up.
 * Riding: a right click on a cart sits in it (a cart is ridden like a boat, minus the steering), Sneak puts the player down beside it, and a left click breaks it (a blow counts ten times its damage; past 40 the cart breaks and drops
   itself, and a creative player's blow breaks it at once with no drop).
@@ -383,6 +383,7 @@ Not done: frogspawn (there is no tadpole), the large shapes are approximations (
 All three are in the Game Menu (Escape) and work.
 
 * **Advancements** (`game/progress_screens.cpp`, `game/advancements.cpp`): the tree is read from the game's own `data/minecraft/advancement/{story,nether,end,adventure,husbandry}`. The layout is a simple
+  (Since 2027-01-01 many more triggers fire: kills, taming, breeding, trades, food, beds, brewing, crafting at the smithing table, places and more. Untested.)
   tidy tree, not the game's own (`TreeNodePosition`), so the positions differ. Only the criteria Falcon can check are met: an inventory change (items and item tags), changing dimension, and the tick
   trigger; kills, trades, structures, potions and the rest stay locked. Progress is saved in the world (`falcon_save.dat`), checked every second, and the chat says "<player> has made the advancement [Title]".
 * **Statistics**: counters for time, distances (walking, sprinting, crouching, swimming, falling, flying), jumps, deaths, blocks mined, items picked up, mobs killed, damage dealt and taken; tabs General,
@@ -1010,3 +1011,10 @@ text is drawn within 16 blocks. All signs share one draw call per font page and 
 
 Not done: the text of signs inside generated structures, `/data` on signs, text carried by `/clone` or a picked block, chat filtering and the click commands a sign's text can
 carry. The multiplayer side has not been run against a server.
+
+## Added on 2027-01-01 (compiles; not tested or run)
+
+* **Entities and block entities**: armor stands (place, equip, break, save), shelves, the item coming out of suspicious blocks, the mob in a spawner, the End gateway beam, the dragon's own
+  fireball, clickable leash knots.
+* **Mobs**: drops follow the loot tables, with Looting; per-species spawn rules; phantoms and wandering traders; tropical fish patterns, llama carpets, wolf armour, mob-worn skulls.
+* **Survival**: armour wears down when hit; bundle sounds; axolotl and tadpole buckets; more bone meal targets; the infested, oozing, weaving and wind charged effects.
