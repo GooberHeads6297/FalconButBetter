@@ -153,6 +153,7 @@ void GameSession::tickPortal() {
                     std::array<double, 3> destination{};
                     if (endGatewayDestination(bx, by, bz, destination)) {
                         teleportInEnd(destination[0], destination[1], destination[2]);
+                        advancementEvent("enter_block", {}, {}, "end_gateway");
                         return;
                     }
                 }
