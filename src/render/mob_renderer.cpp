@@ -144,6 +144,8 @@ constexpr MobSpec kMobs[] = {
     {"cherry_chest_boat", "chest_boat/cherry", "chest_boat/cherry", 'B', 1.0f, 1.375f, 0.5625f},
     {"pale_oak_boat", "boat/pale_oak", "boat/pale_oak", 'B', 1.0f, 1.375f, 0.5625f},
     {"pale_oak_chest_boat", "chest_boat/pale_oak", "chest_boat/pale_oak", 'B', 1.0f, 1.375f, 0.5625f},
+    {"poplar_boat", "boat/poplar", "boat/poplar", 'B', 1.0f, 1.375f, 0.5625f},
+    {"poplar_chest_boat", "chest_boat/poplar", "chest_boat/poplar", 'B', 1.0f, 1.375f, 0.5625f},
     {"bamboo_raft", "boat/bamboo", "boat/bamboo", 'B', 1.0f, 1.375f, 0.5625f},
     {"bamboo_chest_raft", "chest_boat/bamboo", "chest_boat/bamboo", 'B', 1.0f, 1.375f, 0.5625f},
     {"minecart", "minecart", "minecart/minecart", 'M', 1.0f, 0.98f, 0.7f},
