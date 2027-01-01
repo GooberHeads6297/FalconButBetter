@@ -1175,7 +1175,7 @@ void GameSession::tickBurning() {
             burnTicks_ = 0;
             playWorldSound("entity.generic.extinguish_fire", SoundSource::Players, 0.7f, 1.6f + (randomFloat() - randomFloat()) * 0.4f);
         } else {
-            if (burnTicks_ % 20 == 0 && fireDamage) hurt(1.0f, false, false, DamageKind::Fire, "onFire");
+            if (burnTicks_ % 20 == 0 && fireDamage) hurt(1.0f, false, true, DamageKind::Fire, "onFire");  // (on_fire bypasses armor)
             --burnTicks_;
         }
     }
