@@ -53,7 +53,7 @@ bool spawnableOn(std::string_view species, std::string_view block) {
     if (species == "polar_bear" && (block == "ice" || block == "snow_block")) return true;
     if (species == "turtle" || species == "camel") return block == "sand" || (species == "camel" && block == "red_sand");
     if (species == "frog") return block == "grass_block" || block == "mud" || block == "mangrove_roots" || block == "muddy_mangrove_roots";
-    if (species == "armadillo") return block == "grass_block" || block == "red_sand" || block == "coarse_dirt" || block.ends_with("terracotta");
+    if (species == "armadillo") return block == "grass_block" || block == "red_sand" || block == "coarse_dirt" || block == "terracotta" || block == "white_terracotta" || block == "yellow_terracotta" || block == "orange_terracotta" || block == "red_terracotta" || block == "brown_terracotta" || block == "light_gray_terracotta";
     if (species == "goat") return block == "grass_block" || block == "stone" || block == "snow" || block == "snow_block" || block == "packed_ice" || block == "gravel";
     if (species == "parrot") return block == "grass_block" || block == "air" || block.ends_with("_leaves") || block.ends_with("_log") || block.ends_with("_wood");
     if (species == "rabbit") return block == "grass_block" || block == "snow" || block == "snow_block" || block == "sand";
