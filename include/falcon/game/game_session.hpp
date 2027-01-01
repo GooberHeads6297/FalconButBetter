@@ -695,6 +695,10 @@ private:
     // the empty hand that sits a tamed one down. False when the animal has nothing to do with the item, so that the click carries on to the block.
     void renderLeads(const std::array<double, 3>& camPos);  // (game_session_animals.cpp)
     bool useFenceKnot(int x, int y, int z);
+    // The knot a ray meets first (its small box at the fence's middle, written to `post`), and a blow on one, which breaks it: every creature
+    // tied to it is let go, and a lead comes out for each (LeashFenceKnotEntity, BlockAttachedEntity.hurtServer).
+    bool leashKnotUnderCrosshair(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance, std::array<int, 3>* post) const;
+    void hitLeashKnot(const std::array<int, 3>& post);
     bool interactAnimal(int mobId, bool offhand);
     // ---- riding an animal (game_session_riding.cpp) ----
     bool interactMount(int mobId, bool offhand);  // a hand on a horse, a donkey, a mule or a llama: gets on it

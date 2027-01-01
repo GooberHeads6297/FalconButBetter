@@ -800,6 +800,9 @@ void GameSession::interact(double dt, bool active) {
         const int cart = localMinecartUnderCrosshair(eye, look, pickReach, &cartDistance);
         const int hanging = localHangingUnderCrosshair(eye, look, pickReach, &hangingDistance);
         const int standHit = localStandUnderCrosshair(eye, look, pickReach, &standDistance);
+        std::array<int, 3> knotPost{};
+        double knotDistance = pickReach;
+        const bool knotHit = leashKnotUnderCrosshair(eye, look, pickReach, &knotDistance, &knotPost);
         const int modEntity = modEntityUnderCrosshair(eye, look, pickReach, &modEntityDistance);
         // Whichever of them the line meets first is the one that is hit.
         int nearest = -1;
@@ -815,6 +818,7 @@ void GameSession::interact(double dt, bool active) {
         consider(2, cart, cartDistance);
         consider(3, hanging, hangingDistance);
         consider(5, standHit, standDistance);
+        consider(6, knotHit ? 1 : -1, knotDistance);
         consider(4, modEntity, modEntityDistance);
         if (nearest >= 0) {
             stopDigging();
@@ -823,6 +827,7 @@ void GameSession::interact(double dt, bool active) {
                 else if (nearest == 1) attackLocalBoat(boat);
                 else if (nearest == 2) attackLocalMinecart(cart);
                 else if (nearest == 4) attackModEntity(modEntity);  // (a mod's own entity: the mod hears of the blow before it lands)
+                else if (nearest == 6) hitLeashKnot(knotPost);  // (the knot lets its creatures go, and a lead comes out for each)
                 else if (nearest == 5) hitLocalStand(standHit);  // (a stand wobbles at the first blow, and breaks at the second)
                 else hitLocalHanging(hanging);  // (a painting breaks; a frame gives up its item, then breaks)
                 swingArm();

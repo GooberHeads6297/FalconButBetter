@@ -40,6 +40,63 @@ bool GameSession::useFenceKnot(int x, int y, int z) {
     return true;
 }
 
+// The knot a ray meets first: a box three eighths of a block across, centred where the knots are drawn (the fence's middle, 0.375 up). Only a
+// knot that has a creature tied to it is there, as in renderLeads.
+bool GameSession::leashKnotUnderCrosshair(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance,
+                                          std::array<int, 3>* post) const {
+    if (remote_ || !mobSim_) return false;
+    bool found = false;
+    double best = maxDistance + 1.0e-6;
+    std::vector<std::array<int, 3>> posts;
+    for (const Mob& m : mobSim_->mobs()) {
+        if (!m.leashed || !m.tied || m.dead() || std::find(posts.begin(), posts.end(), m.post) != posts.end()) continue;
+        posts.push_back(m.post);
+    }
+    for (const std::array<int, 3>& knot : posts) {
+        const double cx = knot[0] + 0.5, cy = knot[1] + 0.375, cz = knot[2] + 0.5, h = 0.1875;
+        const double lo[3] = {cx - h, cy - h, cz - h}, hi[3] = {cx + h, cy + h, cz + h};
+        double tMin = 0.0, tMax = best;
+        bool hit = true;
+        for (int a = 0; a < 3 && hit; ++a) {
+            const double o = eye[static_cast<std::size_t>(a)], d = look[static_cast<std::size_t>(a)];
+            if (std::abs(d) < 1.0e-12) {
+                hit = o >= lo[a] && o <= hi[a];
+                continue;
+            }
+            double t1 = (lo[a] - o) / d, t2 = (hi[a] - o) / d;
+            if (t1 > t2) std::swap(t1, t2);
+            tMin = std::max(tMin, t1);
+            tMax = std::min(tMax, t2);
+            hit = tMin <= tMax;
+        }
+        if (hit && tMin >= 0.0 && tMin <= best) {
+            best = tMin;
+            found = true;
+            if (post != nullptr) *post = knot;
+        }
+    }
+    if (found && distance != nullptr) *distance = best;
+    return found;
+}
+
+// A blow on a knot: the creatures tied to it are let go, a lead comes out for each one (unless the player is creative), and the knot breaks
+// with its sound.
+void GameSession::hitLeashKnot(const std::array<int, 3>& post) {
+    if (remote_ || !mobSim_) return;
+    bool any = false;
+    for (Mob& m : mobSim_->mobs()) {
+        if (!m.leashed || !m.tied || m.post != post) continue;
+        m.leashed = m.tied = false;
+        any = true;
+        if (const auto lead = itemRegistry().find("lead"); lead && !creative()) {
+            itemEntities_.spawn(ItemStack(*lead, 1), m.x, m.y + 0.5, m.z, 0.0, 0.2, 0.0, 10, randomFloat() * 6.2831855f);
+        }
+    }
+    if (!any) return;
+    const std::array<double, 3> where = {post[0] + 0.5, post[1] + 0.375, post[2] + 0.5};
+    playWorldSound("entity.leash_knot.break", SoundSource::Neutral, 1.0f, 1.0f, &where);
+}
+
 // The ropes of the mobs on a lead, to the player's hand or their fence.
 void GameSession::renderLeads(const std::array<double, 3>& camPos) {
     if (remote_ || !mobs_ || !mobSim_) return;
