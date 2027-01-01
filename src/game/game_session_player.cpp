@@ -805,7 +805,7 @@ void GameSession::tickStatistics(bool jumped) {
         causeExhaustion(player_.sprinting ? 0.2f : 0.05f);  // Player.jumpFromGround
     }
     const std::array<double, 3> now = {player_.x, player_.y, player_.z};
-    if (statPositionKnown_ && ridingMobId_ >= 0 && mobSim_ && [&] { const Mob* m = mobSim_->find(ridingMobId_); return m != nullptr && std::string_view(m->species->id) == "horse"; }()) {
+    if (statPositionKnown_ && ridingMobId_ >= 0 && mobSim_ && [&] { const Mob* m = mobSim_->find(ridingMobId_); return m != nullptr && (std::string_view(m->species->id) == "horse" || std::string_view(m->species->id) == "donkey" || std::string_view(m->species->id) == "mule"); }()) {
         const double travelled = std::hypot(now[0] - statPosition_[0], now[1] - statPosition_[1], now[2] - statPosition_[2]);
         if (travelled < 10.0) stats_["custom/horse_one_cm"] += std::llround(travelled * 100.0);
     }
