@@ -159,7 +159,7 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
                 // Monster.checkSurfaceMonstersSpawnRules: a husk or a parched needs the sky to see the spot (canSeeSky, taken as full sky light).
                 if ((id == "husk" || id == "parched") && sky < 15) continue;
                 // Monster.checkColdVariantSpawnRules: a stray in an ice cave, or over powder snow, or with the sky over the block below it (not the cold biomes' rule: the ice caves are the only tagged one in the data).
-                if (id == "stray" && !biome.ends_with("ice_caves") && registry.type(level.block(gx, gy + 1, gz)).name != "powder_snow") {
+                if ((id == "stray" || id == "frostbite") && !biome.ends_with("ice_caves") && registry.type(level.block(gx, gy + 1, gz)).name != "powder_snow") {
                     int belowSky = 0, belowBlock = 0;
                     if (host_.light) host_.light(gx, gy - 1, gz, belowSky, belowBlock);
                     if (belowSky < 15) continue;
