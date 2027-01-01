@@ -763,6 +763,12 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         turn = 0.47123894f + age * kPi * -0.05f;  // the outer ring, 5 pixels out, 11 pixels up and rising and falling slowly
         for (int i = 8; i < 12; ++i, turn += kPi / 2.0f) rod(i, 11.0f + std::cos((static_cast<float>(i) * 1.5f + age) * 0.5f), 5.0f, turn);
     }
+    if (type == "ghast") {  // GhastModel.setupAnim (animateTentacles): the nine tentacles sway, each a little behind the last: 0.2 * sin(0.3 * age + i) + 0.4
+        const float age = static_cast<float>(pose.ageTicks);
+        for (int i = 0; i < 9; ++i) {
+            if (EntityPart* tentacle = model.find(("tentacle" + std::to_string(i)).c_str())) tentacle->rotation[0] = std::sin(age * 0.3f + static_cast<float>(i)) * 0.2f + 0.4f;
+        }
+    }
     const float swingA = std::cos(p) * 1.4f * s, swingB = std::cos(p + kPi) * 1.4f * s;
     if (loaded.kind == 'q') {  // QuadrupedModel.setupAnim: the legs on a diagonal go together
         if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = swingA;
