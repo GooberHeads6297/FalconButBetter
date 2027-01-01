@@ -788,6 +788,17 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
     } else if (loaded.kind == 'a' || loaded.kind == 'b') {  // HumanoidModel.setupAnim
         if (EntityPart* leg = model.find("right_leg")) leg->rotation[0] = swingA;
         if (EntityPart* leg = model.find("left_leg")) leg->rotation[0] = swingB;
+        if (type == "iron_golem") {  // IronGolemModel.setupAnim's walk: Mth.triangleWave of the walk position, 13 long, swings the arms and legs, scaled by the speed
+            // (an offered flower raises the right arm instead, which is not drawn here; an attack is not simulated, so it does not take the arms either)
+            const float pos = pose.walkPosition, speed = pose.walkSpeed;
+            const float wave = (std::abs(std::fmod(pos, 13.0f) - 6.5f) - 3.25f) / 3.25f;  // Mth.triangleWave(pos, 13)
+            if (!pose.flowerOffered) {
+                if (EntityPart* arm = model.find("right_arm")) arm->rotation[0] = (-0.2f + 1.5f * wave) * speed;
+                if (EntityPart* arm = model.find("left_arm")) arm->rotation[0] = (-0.2f - 1.5f * wave) * speed;
+            }
+            if (EntityPart* leg = model.find("right_leg")) { leg->rotation[0] = -1.5f * wave * speed; leg->rotation[1] = 0.0f; }
+            if (EntityPart* leg = model.find("left_leg")) { leg->rotation[0] = 1.5f * wave * speed; leg->rotation[1] = 0.0f; }
+        }
         // HumanoidModel's BOW_AND_ARROW hold (AbstractSkeleton: aggressive with a bow): both arms level with the head, the right one turned -0.1 and the
         // left 0.5 radians from its look, and both raised by pi/2 less the head's pitch.
         if ((type == "skeleton" || type == "stray" || type == "bogged" || type == "parched") && pose.aggressive && pose.mainHand == "bow") {
