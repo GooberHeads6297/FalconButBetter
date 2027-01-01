@@ -168,7 +168,9 @@ void GameSession::strikeLightning(int x, int y, int z) {
     for (Mob& mob : mobSim_->mobs()) {
         if (mob.dead() || !mob.box().intersects(reach)) continue;
         mob.burn = std::max(mob.burn, 160);
+        mob.killedByLightning = true;  // (the bolt's damage source is tagged is_lightning, which turtle.json's bowl asks for)
         mobSim_->hurt(mob.id, 5.0f, x + 0.5, z + 0.5, 0.0f, false);
+        mob.killedByLightning = false;
         const std::string type = mob.species != nullptr ? mob.species->id : std::string();
         if (type == "creeper") mob.charged = true;  // (Creeper.thunderHit)
         if (type == "pig") changes.push_back({mob.id, "zombified_piglin", mob.x, mob.y, mob.z});

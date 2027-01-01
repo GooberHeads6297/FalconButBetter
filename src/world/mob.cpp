@@ -1220,6 +1220,10 @@ void Mobs::die(Mob& m) {
         if (byPlayer && m.killedByFireball && std::string_view(m.species->id) == "ghast") {
             if (const auto disc = itemRegistry().find("music_disc_tears")) host_.dropItem(ItemStack(*disc, 1), m.x, m.y + 0.3, m.z);
         }
+        // turtle.json's bowl: the blow that kills it is a lightning bolt's (the damage source tagged is_lightning), one bowl.
+        if (m.killedByLightning && loot && std::string_view(m.species->id) == "turtle") {
+            if (const auto bowl = itemRegistry().find("bowl")) host_.dropItem(ItemStack(*bowl, 1), m.x, m.y + 0.3, m.z);
+        }
         if (std::string_view(m.species->id) == "witch" && loot) {  // entities/witch: the ingredient pool (sticks twice as likely), then the redstone
             constexpr std::array<const char*, 7> kPool = {"glowstone_dust", "sugar", "spider_eye", "glass_bottle", "gunpowder", "stick", "stick"};
             // Each entry's count takes the killer's looting too: enchanted_count_increase, uniform 0 to 1 a level, rounded.
