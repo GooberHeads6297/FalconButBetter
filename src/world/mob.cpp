@@ -725,6 +725,35 @@ float mobDamageThroughArmor(float amount, const MobArmor& armor) {
 
 // ---------------------------------------------------------------------------------------------------------------
 
+namespace {
+
+// The effect ids a body carries: the rules that act when it is hurt or dies (Mobs::bodyHurt, Mobs::bodyDied) read these.
+std::vector<std::string> effectIdsOf(const std::vector<Mob::Effect>& effects) {
+    std::vector<std::string> ids;
+    ids.reserve(effects.size());
+    for (const Mob::Effect& e : effects) ids.push_back(e.id);
+    return ids;
+}
+
+bool hasEffectId(const std::vector<std::string>& effects, std::string_view id) {
+    return std::find(effects.begin(), effects.end(), id) != effects.end();
+}
+
+}  // namespace
+
+// InfestedMobEffect.onMobHurt: a tenth of the blows to a body with the effect bring one or two silverfish out beside it (randomBetweenInclusive 1 to 2),
+// at a random angle round the body. Spawning moves the mob list, so the silverfish wait for the next tick.
+void Mobs::bodyHurt(double x, double y, double z, const std::vector<std::string>& effects) {
+    if (!hasEffectId(effects, "infested") || random() >= 0.1f) return;
+    const int count = 1 + randomInt(2);
+    queued_.push_back([this, x, y, z, count] {
+        for (int i = 0; i < count; ++i) {
+            const double angle = static_cast<double>(random()) * 2.0 * 3.141592653589793;
+            spawn("silverfish", x + 0.3 * std::cos(angle), y + 0.5, z + 0.3 * std::sin(angle));
+        }
+    });
+}
+
 Mobs::Mobs(MobsHost host, std::uint64_t seed)
     : host_(std::move(host)), rng_(seed ^ 0x6d6f62734d6f6273ull), equipRng_(seed ^ 0x65717569706b6974ull),
       tradeRng_(static_cast<std::mt19937::result_type>(seed ^ 0x7472616465526e67ull)) {
@@ -1059,6 +1088,7 @@ bool Mobs::hurt(int id, float amount, double fromX, double fromZ, float knockbac
     if (byPlayer && knockback > 0.0f && (kind == "guardian" || kind == "elder_guardian") && std::abs(fromX - playerAt_[0]) < 0.6 && std::abs(fromZ - playerAt_[1]) < 0.6 && host_.hurtPlayer) {
         host_.hurtPlayer(2.0f, m->x, m->z, 0.0f);
     }
+    bodyHurt(m->x, m->y, m->z, effectIdsOf(m->effects));
     knockback *= 1.0f - meleeKnockbackResistance(kind);  // (KNOCKBACK_RESISTANCE)
     if (knockback > 0.0f && !dragon) push(id, knockback, fromX - m->x, fromZ - m->z);  // (pushed away from where the blow came from; the dragon keeps its course)
     const bool hostile = m->species->kind != MobKind::Passive;
@@ -3914,6 +3944,12 @@ void Mobs::tick(const MobTick& in) {
     if (in.level == nullptr) return;
     level_ = in.level;
     gameTime_ = in.gameTime;
+    // The spawns and blocks the effects queued (bodyHurt, bodyDied) run here, where no loop over the mobs is in progress.
+    if (!queued_.empty()) {
+        std::vector<std::function<void()>> work;
+        work.swap(queued_);
+        for (const auto& action : work) action();
+    }
     if (kitDifficultyOverride() < 0) kitDifficulty_ = in.difficulty;  // (a mob spawned between ticks is equipped at the world's difficulty)
     ++tickCount_;
     playerAt_ = {in.player[0], in.player[2]};

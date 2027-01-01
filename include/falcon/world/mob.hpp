@@ -487,6 +487,8 @@ public:
     Mob* spawn(const std::string& type, double x, double y, double z, bool persistent = false);
     // One game tick for every mob and shot, then the coming and going of mobs.
     void tick(const MobTick& in);
+    // A body that is hurt with the infested effect brings silverfish out (InfestedMobEffect.onMobHurt); the spawns are queued for the next tick.
+    void bodyHurt(double x, double y, double z, const std::vector<std::string>& effects);
     // ServerLevel.sendBlockUpdated: when a block's collision shape changed, a mob whose active path runs near that
     // block re-plans towards its target (PathNavigation.shouldRecomputePath + recomputePath).
     void blockUpdated(int x, int y, int z, Block before, Block after);
@@ -634,6 +636,7 @@ private:
     std::array<double, 2> playerAt_{};  // where the player stood at the last tick (a blow from there is one struck by hand)
     int ownerFoe_ = 0;  // the creature the player last struck: tamed wolves go for it (OwnerHurtTargetGoal)
     bool chargedBlast_ = false;  // a charged creeper's explosion is running: the next creature it kills leaves its head
+    std::vector<std::function<void()>> queued_;  // the spawns and blocks an effect queued (bodyHurt, bodyDied), run at the start of the next tick
     const Level* level_ = nullptr;      // the level of the last tick (ServerLevel of the navigating mobs, for block updates between ticks)
     long long gameTime_ = 0;            // Level.getGameTime of the last tick
 };

@@ -848,6 +848,12 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
         if (applied <= 0.0f) return true;
     }
     vitals_.health = std::max(0.0f, vitals_.health - applied);
+    // InfestedMobEffect.onMobHurt on the player: a tenth of the blows bring silverfish out beside them (Mobs::bodyHurt).
+    if (mobSim_ && !remote_) {
+        std::vector<std::string> ids;
+        for (const ActiveEffect& e : effects_) ids.push_back(e.id);
+        mobSim_->bodyHurt(player_.x, player_.y, player_.z, ids);
+    }
     if (cause != nullptr) {
         hurtCause_ = cause;
     } else {
