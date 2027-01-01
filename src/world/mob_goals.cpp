@@ -193,6 +193,19 @@ void pandaSneeze(MobActs& a) {
     if (a.randomInt(700) == 0) a.drop("slime_ball", 1);
 }
 
+// GiveGiftToHero.getLootTableToThrow: a baby's gift, the unemployed's for a villager with no workstation (and a nitwit), else its profession's table.
+static std::string heroGiftTable(const Mob& m) {
+    static constexpr std::array<const char*, 13> kJobs = {"armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher",
+                                                          "leatherworker", "librarian", "mason", "shepherd", "toolsmith", "weaponsmith"};
+    if (m.baby()) return "gameplay/hero_of_the_village/baby_gift";
+    if (m.trader) {
+        for (const char* job : kJobs) {
+            if (m.trader->profession == job) return std::string("gameplay/hero_of_the_village/") + job + "_gift";
+        }
+    }
+    return "gameplay/hero_of_the_village/unemployed_gift";
+}
+
 bool tickGoals(MobActs& a) {
     Mob& m = a.m;
     const std::string_view id = m.species->id;
@@ -247,19 +260,6 @@ bool tickGoals(MobActs& a) {
             if (a.in.playerWokeLongSleep && a.random() < chance) a.catGift();
         }
     }
-    // GiveGiftToHero.getLootTableToThrow: a baby's gift, the unemployed's for a villager with no workstation (and a nitwit), else its profession's table.
-static std::string heroGiftTable(const Mob& m) {
-    static constexpr std::array<const char*, 13> kJobs = {"armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher",
-                                                          "leatherworker", "librarian", "mason", "shepherd", "toolsmith", "weaponsmith"};
-    if (m.baby()) return "gameplay/hero_of_the_village/baby_gift";
-    if (m.trader) {
-        for (const char* job : kJobs) {
-            if (m.trader->profession == job) return std::string("gameplay/hero_of_the_village/") + job + "_gift";
-        }
-    }
-    return "gameplay/hero_of_the_village/unemployed_gift";
-}
-
 // Creeper.registerGoals: AvoidEntityGoal for ocelots and cats, at six blocks.
     if (id == "creeper") {
         if (const Mob* cat = nearest(a, 6.0, [](const Mob& o) { const std::string_view s = o.species->id; return s == "cat" || s == "ocelot"; })) {
