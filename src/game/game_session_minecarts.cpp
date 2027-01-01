@@ -381,6 +381,7 @@ std::vector<SavedMinecart> GameSession::savedMinecarts() const {
         c.vx = cart.body.vx;
         c.vy = cart.body.vy;
         c.vz = cart.body.vz;
+        for (int slot = 0; slot < cart.items.size(); ++slot) c.items.push_back(cart.items.item(slot));
         out.push_back(std::move(c));
     }
     return out;
@@ -401,6 +402,10 @@ void GameSession::loadMinecarts(const std::vector<SavedMinecart>& minecarts) {
         cart.body.vy = saved.vy;
         cart.body.vz = saved.vz;
         cart.type = saved.type;
+        if (cart.type == "chest_minecart") {
+            cart.items = SimpleContainer(27);
+            for (std::size_t slot = 0; slot < saved.items.size() && slot < 27; ++slot) cart.items.setItem(static_cast<int>(slot), saved.items[slot]);
+        }
         cart.id = nextMinecartId_++;
         cart.xo = cart.body.x;
         cart.yo = cart.body.y;
@@ -444,6 +449,7 @@ bool GameSession::spawnTestMinecart(const std::string& type, bool ride) {
     const int bx = static_cast<int>(std::floor(aheadX)), bz = static_cast<int>(std::floor(aheadZ));
     LocalMinecart cart;
     cart.type = type;
+    if (type == "chest_minecart") cart.items = SimpleContainer(27);
     cart.body.x = aheadX;
     cart.body.z = aheadZ;
     cart.body.y = player_.y;

@@ -702,6 +702,14 @@ NbtTag saveToNbt(const WorldSave& save) {
             t.put("x", dbl(c.x)).put("y", dbl(c.y)).put("z", dbl(c.z));
             t.put("yaw", flt(static_cast<double>(c.yaw)));
             t.put("vx", dbl(c.vx)).put("vy", dbl(c.vy)).put("vz", dbl(c.vz));
+            std::vector<NbtTag> items;
+            for (std::size_t slot = 0; slot < c.items.size(); ++slot) {
+                if (c.items[slot].isEmpty()) continue;
+                NbtTag item = stackToNbt(c.items[slot]);
+                item.put("slot", integer(static_cast<std::int64_t>(slot)));
+                items.push_back(std::move(item));
+            }
+            t.put("items", NbtTag::ofList(std::move(items)));
             minecarts.push_back(std::move(t));
         }
         root.put("minecarts", NbtTag::ofList(std::move(minecarts)));
@@ -982,6 +990,14 @@ void loadSaveNbt(const NbtTag& root, WorldSave& loaded) {
             c.vx = t.getDouble("vx");
             c.vy = t.getDouble("vy");
             c.vz = t.getDouble("vz");
+            if (const NbtTag* items = t.get("items"); items != nullptr && items->type == NbtTag::Type::List) {
+                for (const NbtTag& item : items->items) {
+                    const std::int64_t slot = item.getInt("slot", -1);
+                    if (slot < 0 || slot >= 27) continue;  // (a chest cart has 27 slots, MinecartChest.getContainerSize)
+                    if (c.items.size() <= static_cast<std::size_t>(slot)) c.items.resize(static_cast<std::size_t>(slot) + 1);
+                    c.items[static_cast<std::size_t>(slot)] = stackFromNbt(item);
+                }
+            }
             loaded.minecarts.push_back(std::move(c));
         }
     }

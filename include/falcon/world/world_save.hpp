@@ -135,6 +135,7 @@ struct SavedMinecart {
     double x = 0.0, y = 0.0, z = 0.0;
     float yaw = 0.0f;
     double vx = 0.0, vy = 0.0, vz = 0.0;
+    std::vector<ItemStack> items;  // a chest cart's slots, by slot number (empty ones included; none for the other carts)
 };
 
 // A mod's own data for a world (falcon/game/mod_player.hpp is the player's half of the mod API): by mod id, a small key/value store of strings. It is
