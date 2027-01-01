@@ -767,6 +767,14 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
     // LivingEntity.hurtServer: a damage type with the is_fire tag does nothing to a body with Fire Resistance (a fireball's hit too, not only
     // the burning and the lava).
     if (kind == DamageKind::Fire && hasEffect("fire_resistance")) return false;
+    // Player.hurtServer: a damage type with scaling "always" (explosion, bad_respawn_point) is worked out for the difficulty before the armour:
+    // peaceful none, easy half and one more point at most, hard half as much again. (The types that scale only when a mob caused them are
+    // the mobs' own hits.)
+    if (kind == DamageKind::Explosion && (cause == nullptr || std::string_view(cause) == "explosion" || std::string_view(cause) == "badRespawnPoint")) {
+        if (difficulty_ == 0) return false;
+        if (difficulty_ == 1) amount = std::min(amount / 2.0f + 1.0f, amount);
+        if (difficulty_ == 3) amount = amount * 3.0f / 2.0f;
+    }
     if (!bypassArmor) {  // CombatRules.getDamageAfterAbsorb: armor takes up to four fifths of a hit (more of a small one), toughness helps against big ones
         const float armor = armorPoints();
         if (armor > 0.0f) {
