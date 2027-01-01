@@ -4,6 +4,7 @@
 #include "falcon/render/mob_renderer.hpp"
 #include "falcon/world/player.hpp"
 #include "falcon/world/spawn_tables.hpp"
+#include "falcon/worldgen/random.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +13,22 @@
 
 namespace falcon {
 namespace {
+
+// WorldgenRandom.seedSlimeChunk (the salt 987234911 that Slime.checkSlimeSpawnRules passes): a chunk is a slime chunk when the random source seeded from
+// its position and the world's seed gives 0 from nextInt(10). The int products wrap as 32-bit ints before they widen to long, as the game's do.
+bool isSlimeChunk(std::int32_t chunkX, std::int32_t chunkZ, std::int64_t worldSeed) {
+    const auto widen = [](std::uint32_t v) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(v))); };
+    const std::uint32_t x = static_cast<std::uint32_t>(chunkX), z = static_cast<std::uint32_t>(chunkZ);
+    std::uint64_t seed = static_cast<std::uint64_t>(worldSeed);
+    seed += widen(x * x * 4987142u);
+    seed += widen(x * 5947611u);
+    seed += widen(z * z) * 4392871ull;
+    seed += widen(z * 389711u);
+    seed ^= 987234911ull;
+    worldgen::LegacyRandomSource source(static_cast<std::int64_t>(seed));
+    return source.nextInt(10) == 0;
+}
+
 
 int fl(double v) { return static_cast<int>(std::floor(v)); }
 
@@ -177,9 +194,9 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
                     if (belowSky < 15) continue;
                 }
                 if (id == "slime") {
-                    // Slime.checkSlimeSpawnRules: the swamps' surface at night, or deep down in one chunk in ten.
+                    // Slime.checkSlimeSpawnRules: the swamps' surface at night, or deep down in a slime chunk.
                     const bool swamp = biome.ends_with("swamp") && gy > 50 && gy < 70 && block <= randomInt(8);
-                    const bool deep = gy < 40 && ((chunkOf(gx) * 341873128LL ^ chunkOf(gz) * 132897987LL) % 10 == 0);
+                    const bool deep = gy < 40 && isSlimeChunk(chunkOf(gx), chunkOf(gz), worldSeed_);
                     if (!swamp && !deep) continue;
                 } else if (block > 0 || effective > randomInt(32) || effective > randomInt(8)) {  // (the sky's light against a random 0-31 first, then the light test against 0-7)
                     continue;

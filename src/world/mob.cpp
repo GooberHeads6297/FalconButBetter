@@ -728,6 +728,7 @@ float mobDamageThroughArmor(float amount, const MobArmor& armor) {
 Mobs::Mobs(MobsHost host, std::uint64_t seed)
     : host_(std::move(host)), rng_(seed ^ 0x6d6f62734d6f6273ull), equipRng_(seed ^ 0x65717569706b6974ull),
       tradeRng_(static_cast<std::mt19937::result_type>(seed ^ 0x7472616465526e67ull)) {
+    worldSeed_ = static_cast<std::int64_t>(seed);
     if (const int override = kitDifficultyOverride(); override >= 0) kitDifficulty_ = override;  // (a test aid: see kitDifficultyOverride)
 }
 
