@@ -69,6 +69,10 @@ inline constexpr BlockKindEvent kBlockKindEvents[] = {
     {"sweet_berry_bush", "place", "block.sweet_berry_bush.place"},
     {"firefly_bush", "break", "block.sweet_berry_bush.break"},
     {"firefly_bush", "place", "block.sweet_berry_bush.place"},
+    // A bamboo sapling has its own sounds; a grown bamboo stalk keeps the bamboo set.
+    {"bamboo_sapling", "break", "block.bamboo_sapling.break"},
+    {"bamboo_sapling", "place", "block.bamboo_sapling.place"},
+    {"bamboo_sapling", "hit", "block.bamboo_sapling.hit"},
 };
 
 // The event a block's kind plays: its own row, else "block.<set>.<kind>" from its sound set. An empty result plays nothing.
