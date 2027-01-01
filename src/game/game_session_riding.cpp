@@ -80,8 +80,10 @@ bool GameSession::saddleMob(int mobId, bool offhand) {
         playWorldSound(species == "pig" || species == "strider" ? "entity." + species + ".saddle" : std::string("entity.horse.saddle"), SoundSource::Neutral, 0.5f, 1.0f, &where);
         return true;
     }
-    // Equippable's body slot: armour on a tamed, grown horse that wears none.
-    if (std::string_view(mob->species->id) == "horse" && mob->tamed && !mob->baby() && mob->mount.bodyArmor.isEmpty() && !horseArmorMaterial(item).empty()) {
+    // Equippable's body slot: armour on a tamed, grown horse that wears none, and a wolf armour on a tamed, grown wolf (its allowed entity is the wolf).
+    const bool horseArmour = std::string_view(mob->species->id) == "horse" && !horseArmorMaterial(item).empty();
+    const bool wolfArmour = std::string_view(mob->species->id) == "wolf" && item == "wolf_armor";
+    if ((horseArmour || wolfArmour) && mob->tamed && !mob->baby() && mob->mount.bodyArmor.isEmpty()) {
         mob->mount.bodyArmor = held;
         mob->mount.bodyArmor.count = 1;
         mob->persistent = true;
@@ -89,7 +91,7 @@ bool GameSession::saddleMob(int mobId, bool offhand) {
             held.shrink(1);
             if (held.isEmpty()) held = ItemStack();
         }
-        playWorldSound("entity.horse.armor", SoundSource::Neutral, 0.5f, 1.0f, &where);
+        playWorldSound(wolfArmour ? "item.armor.equip_wolf" : "entity.horse.armor", SoundSource::Neutral, 0.5f, 1.0f, &where);
         return true;
     }
     // AbstractChestedHorse.equipChest: a chest on a tamed, grown donkey, mule or llama.
