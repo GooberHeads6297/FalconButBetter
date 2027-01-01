@@ -1324,7 +1324,7 @@ Image ItemIcons::renderModelWith(const std::string& itemModel, int size, int sta
         return renderPart(part, size).image;
     }
     // A composite (a bed's head and foot) is one picture: each piece keeps its translation, and the whole is fitted as one model.
-    bool joined = model.parts.size() > 1;
+    bool joined = false;
     for (const IconPart& part : model.parts) {
         joined = joined || part.translation[0] != 0.0f || part.translation[1] != 0.0f || part.translation[2] != 0.0f;
     }
