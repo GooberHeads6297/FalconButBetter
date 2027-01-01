@@ -146,7 +146,7 @@ const std::vector<PotionType>& buildPotionTypes() {
             {"slow_falling", {effect("slow_falling", 1800)}},
             {"long_slow_falling", {effect("slow_falling", 4800)}},
             {"turtle_master", {effect("slowness", 400, 3), effect("resistance", 400, 2)}},
-            {"long_turtle_master", {effect("slowness", 1200, 3), effect("resistance", 1200, 2)}},
+            {"long_turtle_master", {effect("slowness", 800, 3), effect("resistance", 800, 2)}},
             {"strong_turtle_master", {effect("slowness", 400, 5), effect("resistance", 400, 3)}},
             {"oozing", {effect("oozing", 3600)}},
             {"infested", {effect("infested", 3600)}},
