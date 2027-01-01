@@ -829,6 +829,23 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
             if (EntityPart* part = model.find("back_legs")) part->rotation[0] = -bob * kPi * 0.05f + 0.7853982f;
         }
     }
+    if (type == "turtle") {  // TurtleModel.setupAnim, laying an egg left out (Falcon keeps no such state): on land the front legs turn and the hind legs
+        // sway at five times the raw walk position, and in the water the hind legs and front flippers paddle. Falcon takes 'on land' as standing on the ground.
+        const float pos = pose.walkPosition, speed = pose.walkSpeed;
+        if (pose.onGround) {
+            const float wave = std::cos(pos * 5.0f);
+            if (EntityPart* leg = model.find("right_front_leg")) leg->rotation[1] = -wave * 8.0f * speed;
+            if (EntityPart* leg = model.find("left_front_leg")) leg->rotation[1] = wave * 8.0f * speed;
+            if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[1] = -wave * 3.0f * speed;
+            if (EntityPart* leg = model.find("left_hind_leg")) leg->rotation[1] = wave * 3.0f * speed;
+        } else {
+            const float stroke = std::cos(pos * 0.6662f * 0.6f) * (0.5f * speed);
+            if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = stroke;
+            if (EntityPart* leg = model.find("left_hind_leg")) leg->rotation[0] = -stroke;
+            if (EntityPart* leg = model.find("right_front_leg")) leg->rotation[2] = -stroke;
+            if (EntityPart* leg = model.find("left_front_leg")) leg->rotation[2] = stroke;
+        }
+    }
     const float swingA = std::cos(p) * 1.4f * s, swingB = std::cos(p + kPi) * 1.4f * s;
     if (loaded.kind == 'q') {  // QuadrupedModel.setupAnim: the legs on a diagonal go together
         if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = swingA;
