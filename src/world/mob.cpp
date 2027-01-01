@@ -169,6 +169,7 @@ std::string mobSoundEvent(const Mob& m, std::string_view event) {
     if (std::string_view(m.species->id) == "drowned" && m.inWater) name += "_water";
     if (id == "dolphin" && event == "ambient" && m.inWater) name += "_water";
     if (id == "skeleton_horse" && event == "ambient" && m.inWater) name += "_water";
+    if (id == "axolotl" && event == "ambient") return "entity.axolotl." + std::string(m.inWater ? "idle_water" : "idle_air");
     return name;
 }
 
