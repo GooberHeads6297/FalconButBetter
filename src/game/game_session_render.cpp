@@ -178,6 +178,8 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
         pose.death = m.dead() ? static_cast<float>(m.deathTime) + partial + 1.0f : 0.0f;
         pose.action = m.action;
         pose.flapTime = m.oFlapTime + (m.flapTime - m.oFlapTime) * partial;
+        pose.chickenFlap = m.oFlap + (m.flap - m.oFlap) * partial;
+        pose.chickenFlapSpeed = m.oFlapSpeed + (m.flapSpeed - m.oFlapSpeed) * partial;
         pose.charged = m.charged;
         pose.swell = m.fuse > 0 ? (static_cast<float>(m.fuse) + (m.fuseDir > 0 ? partial : -partial)) / 28.0f : 0.0f;
         int sky = 15, block = 0;

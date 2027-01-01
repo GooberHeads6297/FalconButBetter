@@ -39,6 +39,7 @@ struct MobPose {
     float hurt = 0.0f;   // 0..1: how red the mob is from a blow (it fades in half a second)
     float death = 0.0f;  // ticks since it died (0: alive): it falls over on its side
     float flapTime = 0.0f;  // the Ender Dragon's wing beat (EnderDragon.flapTime, eased from oFlapTime)
+    float chickenFlap = 0.0f, chickenFlapSpeed = 0.0f;  // a chicken's wing beat: its phase and how far the wings are out (ChickenRenderState.flap, flapSpeed)
     float swell = 0.0f;  // a creeper about to go off: how far its fuse has come, 0..1
     bool charged = false;  // a creeper lightning struck: the blue charge runs over it
     // An animal that has not grown up: its own model and picture (<model>_baby) and half the size (AgeableMob's 0.5).

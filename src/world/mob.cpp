@@ -3030,6 +3030,15 @@ void Mobs::tickMob(Mob& m, const MobTick& in) {
     if (m.growingAge != 0) m.love = 0;  // (Animal.aiStep: hearts are only for a grown animal that is not in a cooldown)
     if (m.love > 0 && --m.love % 10 == 0) emitAround(m, "heart", 1);  // (Animal.aiStep)
 
+    if (std::string_view(sp.id) == "chicken") {  // Chicken.aiStep: the wings beat, faster in the air than on the ground, and a chicken falling slows its fall
+        m.oFlap = m.flap;
+        m.oFlapSpeed = m.flapSpeed;
+        m.flapSpeed = std::clamp(m.flapSpeed + (m.onGround ? -1.0f : 4.0f) * 0.3f, 0.0f, 1.0f);
+        if (!m.onGround && m.flapping < 1.0f) m.flapping = 1.0f;
+        m.flapping *= 0.9f;
+        if (!m.onGround && m.vy < 0.0) m.vy *= 0.6;
+        m.flap += m.flapping * 2.0f;
+    }
     if ((sp.traits & kMobDragon) != 0) {  // EnderDragon.tick: the wing beat (flapTime) is eased from oFlapTime each frame; a perched dragon beats slowly
         m.oFlapTime = m.flapTime;
         if (!m.dead()) {

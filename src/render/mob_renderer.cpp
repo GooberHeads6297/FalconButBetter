@@ -699,6 +699,11 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         paddle("left_paddle", pose.paddleRowing[0], false);
         paddle("right_paddle", pose.paddleRowing[1], true);
     }
+    if (type == "chicken") {  // ChickenModel.setupAnim: each wing hangs out by the beat, (sin(flap) + 1) * flapSpeed: the right one up, the left one down
+        const float beat = (std::sin(pose.chickenFlap) + 1.0f) * pose.chickenFlapSpeed;
+        if (EntityPart* wing = model.find("right_wing")) wing->rotation[2] = beat;
+        if (EntityPart* wing = model.find("left_wing")) wing->rotation[2] = -beat;
+    }
     const float swingA = std::cos(p) * 1.4f * s, swingB = std::cos(p + kPi) * 1.4f * s;
     if (loaded.kind == 'q') {  // QuadrupedModel.setupAnim: the legs on a diagonal go together
         if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = swingA;

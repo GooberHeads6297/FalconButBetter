@@ -308,6 +308,8 @@ struct Mob {
     double dragonBreathX = 0.0, dragonBreathY = 0.0, dragonBreathZ = 0.0;
     int dragonXp = 12000;  // EnderDragon.tickDeath: 12000 the first kill, 500 after (hasPreviouslyKilledDragon)
     float oFlapTime = 0.0f, flapTime = 0.0f;
+    // A chicken's wing beat (Chicken.flap, flapSpeed, flapping and their old values): not saved, as the game does not save them.
+    float oFlap = 0.0f, flap = 0.0f, oFlapSpeed = 0.0f, flapSpeed = 0.0f, flapping = 1.0f;
     double stepDist = 0.0;  // how far it has walked since its last footstep sound
     int size = 1;           // AbstractCubeMob's size (slime, magma cube)
     int air = 300;          // ticks a water animal lasts out of water
