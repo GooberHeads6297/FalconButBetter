@@ -1022,6 +1022,28 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
             }
         }
     }
+    // LlamaDecorLayer: an adult llama's carpet (its dye's llama_body texture), then a trader llama's own striped decor, which every trader wears (baby included).
+    const bool carpet = type == "llama" && !pose.bodyArmor.empty() && !pose.baby;
+    const bool trader = type == "trader_llama";
+    if (carpet || trader) {
+        if (!loaded.decorTried) {
+            loaded.decorTried = true;
+            std::string error;
+            if (auto layer = loadEntityModel(dataDir_, pose.baby ? "minecraft:llama_baby#decor" : "minecraft:llama#decor", error)) loaded.decor = std::move(*layer);
+        }
+        if (loaded.decor) {
+            EntityPart worn = *loaded.decor;
+            copyPose(worn, model);
+            std::vector<Vertex> list;
+            collect(worn, Xf{}, entity, all, list);
+            if (carpet) {
+                if (const Texture2D* texture = armorTexture("llama_body", pose.bodyArmor)) draw(list, *texture, 1.0f, 1.0f, 1.0f);
+            }
+            if (trader) {
+                if (const Texture2D* texture = armorTexture("llama_body", pose.baby ? "trader_llama_baby" : "trader_llama")) draw(list, *texture, 1.0f, 1.0f, 1.0f);
+            }
+        }
+    }
     if (pose.saddled && loaded.saddle && loaded.saddleTexture) {
         EntityPart saddle = *loaded.saddle;
         copyPose(saddle, model);

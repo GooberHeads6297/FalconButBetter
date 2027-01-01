@@ -160,9 +160,12 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
         pose.coat = coatPicture(m.species->id, m.mount.variant);
         pose.markings = markingsPicture(m.species->id, m.mount.variant);
         pose.ridden = m.mount.ridden;
-        // A horse's armour is named by its material; a wolf armour's picture is its equippable asset (items: wolf_armor, asset armadillo_scute).
+        // The body slot's picture: a horse's armour by its material, a wolf armour by its equippable asset (armadillo_scute), a llama's carpet by its dye.
         const std::string wornName = m.mount.bodyArmor.isEmpty() ? std::string() : m.mount.bodyArmor.type().name;
-        pose.bodyArmor = wornName == "wolf_armor" ? std::string("armadillo_scute") : horseArmorMaterial(wornName);
+        std::string bodyPicture = horseArmorMaterial(wornName);
+        if (wornName == "wolf_armor") bodyPicture = "armadillo_scute";
+        else if (bodyPicture.empty()) bodyPicture = llamaCarpetMaterial(wornName);
+        pose.bodyArmor = bodyPicture;
         pose.woolColor = kAnimalDyes[static_cast<std::size_t>(std::clamp(m.woolColor, 0, static_cast<int>(kAnimalDyes.size()) - 1))].color;
         pose.collarColor = kAnimalDyes[static_cast<std::size_t>(std::clamp(m.collarColor, 0, static_cast<int>(kAnimalDyes.size()) - 1))].color;
         // What it wears: the item's name per armour slot, head first (the renderer draws them as the mob model's own armour layers).

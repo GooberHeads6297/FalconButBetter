@@ -1,6 +1,7 @@
 #include "falcon/world/mount.hpp"
 
 #include "falcon/world/block_registry.hpp"
+#include "falcon/world/breeding.hpp"
 #include "falcon/world/mob.hpp"
 
 #include <algorithm>
@@ -92,6 +93,17 @@ std::string horseArmorMaterial(std::string_view item) {
     if (item.size() <= kSuffix.size() || item.substr(item.size() - kSuffix.size()) != kSuffix) return {};
     const std::string_view material = item.substr(0, item.size() - kSuffix.size());
     return material == "golden" ? std::string("gold") : std::string(material);
+}
+
+std::string llamaCarpetMaterial(std::string_view item) {
+    // Only the sixteen dye carpets have an Equippable for a llama (allowed entities llama and trader_llama); moss carpets do not.
+    constexpr std::string_view kSuffix = "_carpet";
+    if (item.size() <= kSuffix.size() || item.substr(item.size() - kSuffix.size()) != kSuffix) return {};
+    const std::string_view dye = item.substr(0, item.size() - kSuffix.size());
+    for (const AnimalDye& entry : kAnimalDyes) {
+        if (dye == entry.name) return std::string(dye);
+    }
+    return {};
 }
 
 std::string_view steeringItem(std::string_view species) {

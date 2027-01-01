@@ -181,6 +181,8 @@ private:
         std::unique_ptr<Texture2D> saddleTexture;
         std::optional<EntityPart> bodyArmor;  // a horse's armour layer
         bool bodyArmorTried = false;
+        std::optional<EntityPart> decor;  // LlamaDecorLayer's model: a llama's carpet, and a trader llama's own decor
+        bool decorTried = false;
         std::array<std::optional<EntityPart>, 4> armorLayers;  // head, chest, legs, feet: the model's own armour layers, read when first worn
         std::array<bool, 4> armorTried{};
         std::unique_ptr<Texture2D> texture, woolTexture, collarTexture, undercoatTexture;
