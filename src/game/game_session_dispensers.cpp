@@ -91,6 +91,8 @@ void GameSession::dispenseFrom(int x, int y, int z) {
     // triangles between 0.8 and 1.2); the other shots make the launch sound.
     if (plan.kind == DispenseKind::Fireball) {
         playWorldSound("entity.blaze.shoot", SoundSource::Blocks, 2.0f, 1.0f + (randomFloat() - randomFloat()) * 0.2f, &at);
+    } else if (plan.kind == DispenseKind::Rocket) {
+        playWorldSound("entity.firework_rocket.shoot", SoundSource::Blocks, 1.0f, 1.2f, &at);  // (firework_rocket.json: pitch 1.2)
     } else if (plan.stack.type().name == "wind_charge") {
         // (wind_charge.json: the throw sound at half volume, and a pitch uniform between a third and a half)
         playWorldSound("entity.wind_charge.throw", SoundSource::Blocks, 0.5f, 0.33333334f + randomFloat() * (0.5f - 0.33333334f), &at);
