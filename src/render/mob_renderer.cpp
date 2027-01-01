@@ -794,6 +794,19 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         if (EntityPart* part = model.find("left_wing")) { part->rotation = {0.47123888f, sweep, -0.47123888f}; }
         if (EntityPart* part = model.find("right_wing")) { part->rotation = {0.47123888f, -sweep, 0.47123888f}; }
     }
+    if (type == "strider") {  // StriderModel.setupAnim's legs and rocking body: the same whether it is ridden or not (only the body's own turn differs, and is left out)
+        // The walk position is taken raw; the speed is capped at a quarter (Math.min(speed, 0.25)).
+        const float pos = pose.walkPosition, speed = std::min(pose.walkSpeed, 0.25f);
+        if (EntityPart* part = model.find("body")) part->rotation[2] = 0.1f * std::sin(pos * 1.5f) * 4.0f * speed;
+        if (EntityPart* leg = model.find("left_leg")) {
+            leg->rotation[0] = std::sin(pos * 1.5f * 0.5f) * 2.0f * speed;
+            leg->rotation[2] = 0.17453292f * std::cos(pos * 1.5f * 0.5f) * speed;
+        }
+        if (EntityPart* leg = model.find("right_leg")) {
+            leg->rotation[0] = std::sin(pos * 1.5f * 0.5f + kPi) * 2.0f * speed;
+            leg->rotation[2] = 0.17453292f * std::cos(pos * 1.5f * 0.5f + kPi) * speed;
+        }
+    }
     const float swingA = std::cos(p) * 1.4f * s, swingB = std::cos(p + kPi) * 1.4f * s;
     if (loaded.kind == 'q') {  // QuadrupedModel.setupAnim: the legs on a diagonal go together
         if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = swingA;
