@@ -815,6 +815,17 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
         if (difficulty_ == 1) amount = std::min(amount / 2.0f + 1.0f, amount);
         if (difficulty_ == 3) amount = amount * 3.0f / 2.0f;
     }
+    if (!bypassArmor) {
+        // LivingEntity.hurtArmor, before the armor soaks the hit: every worn piece loses max(1, damage / 4) durability, and netherite does not burn
+        // in fire (its damage_resistant component).
+        const int wear = std::max(1, static_cast<int>(amount / 4.0f));
+        for (const int slot : {Inventory::kFeet, Inventory::kLegs, Inventory::kChest, Inventory::kHead}) {
+            ItemStack& piece = inventory_.item(slot);
+            if (piece.isEmpty() || !piece.isDamageable()) continue;
+            if (kind == DamageKind::Fire && piece.type().name.starts_with("netherite_")) continue;
+            wearTool(piece, wear);
+        }
+    }
     if (!bypassArmor) {  // CombatRules.getDamageAfterAbsorb: armor takes up to four fifths of a hit (more of a small one), toughness helps against big ones
         const float armor = armorPoints();
         if (armor > 0.0f) {
