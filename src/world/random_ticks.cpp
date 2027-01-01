@@ -116,13 +116,12 @@ void BlockPhysics::growthRandomTick(int x, int y, int z, Block b) {
         while (height < 3 && registry_.type(static_cast<int>(registry_.state(block(x, y - height, z)).block)).name == name) ++height;
         if (height >= 3 && name == "sugar_cane") return;
         const int age = number(b, "age");
-        // CactusBlock.randomTick: at age 8 a cactus with room round its crown may flower, sooner on a tall one.
+        // CactusBlock.randomTick: at age 8 the cactus may flower (a flower that can stand above it, with a 1 in 4 chance when it is three
+        // high and 1 in 10 when it is not); a cactus three high that is ripe stays as it is.
         if (name == "cactus" && age == 8 && nextFloat() < (height >= 3 ? 0.25f : 0.1f)) {
-            bool room = true;
-            static constexpr int kSides[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-            for (const auto& d : kSides) room = room && registry_.isAir(block(x + d[0], y + 1, z + d[1]));
-            if (const auto flower = registry_.find("cactus_flower"); flower && room) put(x, y + 1, z, *flower);
+            if (const auto flower = registry_.find("cactus_flower")) put(x, y + 1, z, *flower);
         }
+        if (name == "cactus" && age == 15 && height >= 3) return;
         if (age >= 15) {
             if (height < 3) put(x, y + 1, z, registry_.defaultState(static_cast<int>(st.block)));
             put(x, y, z, registry_.with(b, "age", "0"));
