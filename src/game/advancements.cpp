@@ -175,6 +175,17 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
             if (!known) c.unchecked = true;
         } else if (key == "player" && c.trigger == "minecraft:location") {  // LocationTrigger: the player is where the predicate says
             if (!locationOnly(base, value, c)) c.unchecked = true;
+        } else if (key == "level") {  // ConstructBeaconTrigger: the beacon's level, exact or a min and max
+            if (value.is_number_integer()) {
+                c.levelMin = c.levelMax = value.get<int>();
+            } else if (value.is_object()) {
+                c.levelMin = value.value("min", 0);
+                c.levelMax = value.value("max", 1000000);
+            } else {
+                c.unchecked = true;
+                return;
+            }
+            c.hasLevel = true;
         } else if (key == "loot_tables") {  // ContainerLootTrigger: the loot tables named
             if (!plainNames(value, c.lootTables)) c.unchecked = true;
         } else if (key == "recipes") {  // RecipeCraftedTrigger: the recipe ids named in "recipes"
@@ -367,7 +378,7 @@ void AdvancementTree::complete(std::set<std::string>& progress, const Advancemen
 }
 
 void AdvancementTree::happened(std::set<std::string>& progress, const std::string& trigger, const std::string& entity, const std::string& item, const std::string& block,
-                               const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion, const std::string& recipe, const std::string& lootTable) const {
+                               const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion, const std::string& recipe, const std::string& lootTable, int value) const {
     const std::string full = "minecraft:" + trigger;
     for (const AdvancementDef& d : defs_) {
         if (progress.count(d.id) != 0) continue;
@@ -380,6 +391,7 @@ void AdvancementTree::happened(std::set<std::string>& progress, const std::strin
             if (!c.potions.empty() && c.potions.count(potion) == 0) continue;
             if (!c.recipes.empty() && c.recipes.count(recipe) == 0) continue;
             if (!c.lootTables.empty() && c.lootTables.count(withoutNamespace(lootTable)) == 0) continue;
+            if (c.hasLevel && (value < c.levelMin || value > c.levelMax)) continue;
             changed = progress.insert(d.id + "#" + name).second || changed;
         }
         if (changed) complete(progress, d, onDone);

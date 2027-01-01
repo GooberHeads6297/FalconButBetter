@@ -36,7 +36,9 @@ struct AdvancementDef {
         std::set<std::string> lootTables;  // player_generates_container_loot: the loot tables it is about
         std::set<std::string> biomes;      // location: the biomes the player is in (empty: any); the dimension is `dimension` as for changed_dimension
         bool hasY = false;                 // location: position.y is bounded by yMin and yMax
-        double yMin = 0.0, yMax = 0.0;  // recipe_crafted: the recipe ids it is about (a smithing trim's is its file's name; empty: any)
+        double yMin = 0.0, yMax = 0.0;
+        bool hasLevel = false;             // construct_beacon: the level it asks for (levelMin..levelMax)
+        int levelMin = 0, levelMax = 0;  // recipe_crafted: the recipe ids it is about (a smithing trim's is its file's name; empty: any)
         bool unchecked = false;                         // it asks for something Falcon cannot tell, so no event meets it
     };
     std::map<std::string, Criterion> criteria;
@@ -72,7 +74,7 @@ public:
     void evaluate(std::set<std::string>& progress, const AdvancementContext& context, const std::function<void(const AdvancementDef&)>& onDone) const;
     // Something happened in the game ("consume_item" of an "apple"): the criteria of that trigger which it satisfies are met.
     void happened(std::set<std::string>& progress, const std::string& trigger, const std::string& entity, const std::string& item, const std::string& block,
-                  const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion = {}, const std::string& recipe = {}, const std::string& lootTable = {}) const;
+                  const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion = {}, const std::string& recipe = {}, const std::string& lootTable = {}, int value = -1) const;
     // Whether the advancement shows in its tab: a root does, a done one does, and so do the ones next to what is done (vanilla shows two steps ahead).
     [[nodiscard]] bool visible(int index, const std::set<std::string>& progress) const;
     // How many of the tab's advancements are done, and how many there are.

@@ -382,6 +382,13 @@ void GameSession::takeSmithingResult() {
 // ---------------------------------------------------------------------------------------------------------------
 // The beacon
 
+void GameSession::beaconLevelFound(const std::array<int, 3>& pos, BlockStorage& storage) {
+    const int previous = storage.beacon.level;
+    storage.beacon.level = beaconLevelAt(pos[0], pos[1], pos[2]);
+    // BeaconBlockEntity.updateBase tells the players in range (ConstructBeaconTrigger) the level of the pyramid it has.
+    if (storage.beacon.level > 0 && storage.beacon.level != previous) advancementEvent("construct_beacon", {}, {}, {}, {}, {}, {}, storage.beacon.level);
+}
+
 int GameSession::beaconLevelAt(int x, int y, int z) const {
     if (!blockTags_) return 0;
     // BeaconBlockEntity's beam: anything opaque above, bedrock excepted, cuts it off and the beacon does nothing.
@@ -401,7 +408,7 @@ bool GameSession::openBeacon(int x, int y, int z) {
     const StationData* data = stationData();
     const std::array<int, 3> pos = {x, y, z};
     BlockStorage& storage = storages_.ensure(pos, StorageKind::Beacon);
-    storage.beacon.level = beaconLevelAt(x, y, z);  // (it may have been built up or broken since the last time it was used)
+    beaconLevelFound({x, y, z}, storage);  // (it may have been built up or broken since the last time it was used)
     openLocalMenu(RemoteMenuKind::Beacon, 0, &storage.items, true, services_.language.get(kBeaconTitle), StorageKind::Beacon, &pos);
     RemoteMenu* menu = remoteMenu_.get();
     if (menu == nullptr) return false;
@@ -467,7 +474,7 @@ void GameSession::confirmBeaconPower() {
     BlockStorage* storage = storages_.find(*stationPos_);
     if (storage == nullptr || storage->kind != StorageKind::Beacon) return;
     const std::array<int, 3> pos = *stationPos_;
-    storage->beacon.level = beaconLevelAt(pos[0], pos[1], pos[2]);
+    beaconLevelFound(pos, *storage);
     if (storage->beacon.level <= 0) {
         addChatMessage("\xC2\xA7" "7The beacon needs a pyramid of iron, gold, diamond, emerald or netherite blocks.");
         return;

@@ -153,7 +153,7 @@ void GameSession::storageBlockReplaced(Block old, Block now, int x, int y, int z
     // A beacon has a block entity of its own even before its window is opened (BeaconBlockEntity): it is put down with its pyramid's level already counted,
     // and a block of the pyramid being put down or broken counts it again, so that its beam is there without anyone having to look at it.
     if (registry_->type(now).name == "beacon") {
-        storages_.ensure({x, y, z}, StorageKind::Beacon).beacon.level = beaconLevelAt(x, y, z);
+        beaconLevelFound({x, y, z}, storages_.ensure({x, y, z}, StorageKind::Beacon));
     } else {
         const auto isBase = [&](Block b) {
             return blockTags_ != nullptr && blockTags_->contains("#minecraft:beacon_base_blocks", static_cast<std::size_t>(registry_->state(b).block));
@@ -161,7 +161,7 @@ void GameSession::storageBlockReplaced(Block old, Block now, int x, int y, int z
         if (isBase(old) || isBase(now)) {
             for (int dy = 1; dy <= 4; ++dy) {
                 if (registry_->type(renderer_.level().block(x, y + dy, z)).name != "beacon") continue;
-                storages_.ensure({x, y + dy, z}, StorageKind::Beacon).beacon.level = beaconLevelAt(x, y + dy, z);
+                beaconLevelFound({x, y + dy, z}, storages_.ensure({x, y + dy, z}, StorageKind::Beacon));
                 break;
             }
         }
