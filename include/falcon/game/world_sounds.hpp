@@ -111,4 +111,11 @@ struct SoundMix {
 // The player's cry when a fall hurts: a small one up to 4 points of damage, a big one above.
 [[nodiscard]] inline const char* fallDamageEvent(int damage) { return damage > 4 ? "entity.player.big_fall" : "entity.player.small_fall"; }
 
+// The sound of a mob going into a bucket: the bucket item's own empty event (MobBucketItem: axolotl_bucket, tadpole_bucket, and the fish).
+[[nodiscard]] inline std::string mobBucketEmptyEvent(std::string_view species) {
+    if (species == "axolotl") return "item.bucket.empty_axolotl";
+    if (species == "tadpole") return "item.bucket.empty_tadpole";
+    return "item.bucket.empty_fish";
+}
+
 }  // namespace falcon

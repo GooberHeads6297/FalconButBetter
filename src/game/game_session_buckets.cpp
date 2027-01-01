@@ -337,7 +337,7 @@ bool GameSession::placeFish(const std::array<double, 3>& eye, const std::array<d
     }
     mob->yaw = mob->yawo = player_.yaw + 180.0f;  // (it faces the player, as a mob put down does)
     const std::array<double, 3> where = {found[0] + 0.5, found[1] + 0.5, found[2] + 0.5};
-    playWorldSound("item.bucket.empty_fish", SoundSource::Neutral, 1.0f, 1.0f, &where);
+    playWorldSound(mobBucketEmptyEvent(species), SoundSource::Neutral, 1.0f, 1.0f, &where);
     if (const auto bucket = itemRegistry().find("bucket"); bucket && !creative()) {
         if (held.count <= 1) {
             held = ItemStack(*bucket, 1);

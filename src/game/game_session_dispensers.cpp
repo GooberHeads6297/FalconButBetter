@@ -184,7 +184,7 @@ void GameSession::dispenseFrom(int x, int y, int z) {
             } else {
                 const Block fluid = registry_->with(lava ? commonBlocks().lava : commonBlocks().water, "level", "0");
                 setBlock(plan.cell[0], plan.cell[1], plan.cell[2], fluid);
-                playWorldSound(lava ? "item.bucket.empty_lava" : fish.empty() ? "item.bucket.empty" : "item.bucket.empty_fish", SoundSource::Blocks, 1.0f, 1.0f, &at);
+                playWorldSound(lava ? "item.bucket.empty_lava" : fish.empty() ? "item.bucket.empty" : mobBucketEmptyEvent(fish), SoundSource::Blocks, 1.0f, 1.0f, &at);
                 // MobBucketItem.checkExtraContent: the fish goes into the water with it.
                 if (!fish.empty() && mobSim_ != nullptr) {
                     if (Mob* placed = mobSim_->spawn(fish, plan.cell[0] + 0.5, plan.cell[1] + 0.5, plan.cell[2] + 0.5, /*persistent=*/true); placed != nullptr) {
