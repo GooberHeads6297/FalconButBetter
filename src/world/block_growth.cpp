@@ -298,6 +298,54 @@ bool BlockPhysics::spreadBeside(int x, int y, int z, const char* name) {
     return true;
 }
 
+namespace {
+// MossyCarpetBlock's four wall sides, in the game's order, with the cell each one looks at.
+struct CarpetSide {
+    const char* name;
+    int dx, dz;
+};
+constexpr CarpetSide kCarpetSides[4] = {{"north", 0, -1}, {"east", 1, 0}, {"south", 0, 1}, {"west", -1, 0}};
+}  // namespace
+
+// MossyCarpetBlock.getUpdatedState: a side is low where the wall behind it is full (every side is, when the flag is set or the carpet
+// is a base), tall where the carpet above has that side too, and gone where the carpet below has none of that side.
+Block BlockPhysics::carpetSides(Block state, int x, int y, int z, bool flag) const {
+    const bool base = registry_.get(state, "base") == "true";
+    flag = flag || base;
+    Block out = state;
+    for (const CarpetSide& side : kCarpetSides) {
+        const Block wall = block(x + side.dx, y, z + side.dz);
+        std::string_view value = registry_.state(wall).has(kStateFullCollision) ? (flag ? std::string_view("low") : registry_.get(state, side.name)) : std::string_view("none");
+        if (value == "low") {
+            const Block above = block(x, y + 1, z);
+            if (registry_.type(above).name == "pale_moss_carpet" && registry_.get(above, side.name) != "none" && registry_.get(above, "base") != "true") value = "tall";
+            const Block below = block(x, y - 1, z);
+            if (!base && registry_.type(below).name == "pale_moss_carpet" && registry_.get(below, side.name) == "none") value = "none";
+        }
+        out = registry_.with(out, side.name, value);
+    }
+    return out;
+}
+
+// MossyCarpetBlock.createTopperWithSideChance (the bone meal keeps every side): the carpet above a base carpet, if the cell can take one
+// and the carpet has a side to show.
+bool BlockPhysics::carpetTopper(int x, int y, int z, Block& out) const {
+    const Block above = block(x, y + 1, z);
+    if (registry_.type(above).name == "pale_moss_carpet") {
+        if (registry_.get(above, "base") == "true") return false;
+    } else if (!registry_.state(above).has(kStateReplaceable)) {
+        return false;
+    }
+    const auto carpet = registry_.find("pale_moss_carpet");
+    if (!carpet) return false;
+    const Block topper = carpetSides(registry_.with(*carpet, "base", "false"), x, y + 1, z, true);
+    bool faces = false;
+    for (const CarpetSide& side : kCarpetSides) faces = faces || registry_.get(topper, side.name) != "none";
+    if (!faces) return false;
+    out = topper;
+    return true;
+}
+
 bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
     const Block b = block(x, y, z);
     const std::string& name = registry_.type(b).name;
@@ -334,6 +382,10 @@ bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
         static constexpr const char* kCoral[] = {"tube_coral_block", "brain_coral_block", "bubble_coral_block", "fire_coral_block", "horn_coral_block"};
         const std::string& under = registry_.type(block(x, y - 1, z)).name;
         return registry_.get(b, "waterlogged") == "true" && std::find(std::begin(kCoral), std::end(kCoral), under) != std::end(kCoral);
+    }
+    if (name == "pale_moss_carpet") {  // MossyCarpetBlock.isValidBonemealTarget: a base carpet with a topper that can stand
+        Block topper = Block::Air;
+        return registry_.get(b, "base") == "true" && carpetTopper(x, y, z, topper);
     }
     if (name == "pale_hanging_moss") {  // HangingMossBlock.isValidBonemealTarget: the lowest moss of the column has air below it, in the build height
         int tip = y;
@@ -474,6 +526,11 @@ bool BlockPhysics::boneMealOther(int x, int y, int z) {
             ++phase;
         }
         host_.setBlock(x, y, z, registry_.with(b, "pickles", "4"));
+        return true;
+    }
+    if (name == "pale_moss_carpet") {  // MossyCarpetBlock.performBonemeal: the topper goes on the carpet above
+        Block topper = Block::Air;
+        if (carpetTopper(x, y, z, topper) && host_.setBlock) host_.setBlock(x, y + 1, z, topper);
         return true;
     }
     if (name == "pale_hanging_moss") {  // HangingMossBlock.performBonemeal: the moss that grows is this one, made a tip, and set under the lowest

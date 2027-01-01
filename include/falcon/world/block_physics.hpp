@@ -246,6 +246,10 @@ private:
     // BonemealableBlock.hasSpreadableNeighbourPos / findSpreadableNeighbourPos: a horizontal neighbour that is empty and has a full block under it.
     [[nodiscard]] bool hasSpreadBeside(int x, int y, int z) const;
     bool spreadBeside(int x, int y, int z, const char* name);
+    // MossyCarpetBlock: the wall sides a carpet has at a cell (getUpdatedState), and the topper a base carpet grows above it
+    // (createTopperWithSideChance), which is true when one can stand there and is put in out.
+    [[nodiscard]] Block carpetSides(Block state, int x, int y, int z, bool flag) const;
+    [[nodiscard]] bool carpetTopper(int x, int y, int z, Block& out) const;
     void boneMealGrass(int x, int y, int z);
     void boneMealMoss(int x, int y, int z);
     void growHugeMushroom(int x, int y, int z);
