@@ -197,7 +197,9 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
         } else if (category == SpawnCategory::UndergroundWater) {
             if (gy > 30 || sky > 0 || block > 0) continue;  // (GlowSquid.checkGlowSquidSpawnRules)
         } else if (category == SpawnCategory::Water || category == SpawnCategory::WaterAmbient) {
-            if (gy < 50 || gy > 63) continue;  // (WaterAnimal.checkSurfaceWaterAnimalSpawnRules: sea level - 13 up to sea level, which is 63 here)
+            // (WaterAnimal.checkSurfaceWaterAnimalSpawnRules: sea level - 13 up to sea level, which is 63 here. AbstractNautilus.checkNautilusSpawnRules: sea level - 25
+            // up to sea level - 5, which is 38 to 58 here.)
+            if (id == "nautilus" ? (gy < 38 || gy > 58) : (gy < 50 || gy > 63)) continue;
         }
         if (Mob* made = spawn(id, gx + 0.5, gy, gz + 0.5); made != nullptr) {
             ++placed;
