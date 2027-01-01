@@ -156,8 +156,8 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
         if (category == SpawnCategory::Monster) {
             if (in.dimension == 0) {  // Monster.isDarkEnoughToSpawnMonsters: no block light at all, and the sky's under what the night leaves
                 const int effective = std::max(0, sky - static_cast<int>(std::lround(in.darkSteps)));
-                // Monster.checkSurfaceMonstersSpawnRules: a husk needs the sky to see the spot (canSeeSky, taken as full sky light).
-                if (id == "husk" && sky < 15) continue;
+                // Monster.checkSurfaceMonstersSpawnRules: a husk or a parched needs the sky to see the spot (canSeeSky, taken as full sky light).
+                if ((id == "husk" || id == "parched") && sky < 15) continue;
                 if (id == "slime") {
                     // Slime.checkSlimeSpawnRules: the swamps' surface at night, or deep down in one chunk in ten.
                     const bool swamp = biome.ends_with("swamp") && gy > 50 && gy < 70 && block <= randomInt(8);
