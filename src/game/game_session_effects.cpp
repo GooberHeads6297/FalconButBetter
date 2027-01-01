@@ -39,14 +39,14 @@ void GameSession::addEffect(const std::string& id, int durationTicks, int amplif
     if (id.empty()) return;
     amplifier = std::clamp(amplifier, 0, 255);
     // The three that happen at once: InstantHealthMobEffect heals 4 << amplifier, InstantDamageMobEffect hurts for 6 << amplifier (through armor, as magic damage),
-    // and SaturationMobEffect fills the player up by a point of food and a point of saturation per level.
+    // and SaturationMobEffect fills the player up by a point of food and two points of saturation per level (FoodData.eat with the level as nutrition and a modifier of 1, which FoodConstants.saturationByModifier doubles).
     if (isInstant(id)) {
         if (!remote_ && !dead_) {
             if (id == "instant_health") vitals_.health = std::min(vitals_.maxHealth, vitals_.health + static_cast<float>(4 << std::min(amplifier, 10)));
             else if (id == "instant_damage") hurt(static_cast<float>(6 << std::min(amplifier, 10)), false, true, DamageKind::Generic, "magic");
             else {
                 vitals_.food = std::min(20, vitals_.food + amplifier + 1);
-                vitals_.saturation = std::min(static_cast<float>(vitals_.food), vitals_.saturation + static_cast<float>(amplifier + 1));
+                vitals_.saturation = std::min(static_cast<float>(vitals_.food), vitals_.saturation + 2.0f * static_cast<float>(amplifier + 1));
             }
         }
         return;
