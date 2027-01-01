@@ -704,6 +704,7 @@ void GameSession::tickBlasts() {
 }
 
 void GameSession::breakItem(const ItemType& item) {
+    if (!remote_) addStat("broken/" + item.name);  // ServerPlayer.onEquippedItemBroken: Stats.ITEM_BROKEN, once for each thing worn out
     spawnEatingCrumbs(item, 5);
     playWorldSound("entity.item.break", SoundSource::Players, 0.8f, 0.8f + 0.4f * randomFloat());
 }
