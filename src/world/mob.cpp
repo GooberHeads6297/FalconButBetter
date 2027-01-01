@@ -228,7 +228,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"bat", MobKind::Passive, 6.0f, 0.1f, 0.0f, 16.0f, kMobFlies | kMobNoFallDamage, 0, {{}}},
         {"silverfish", MobKind::Hostile, 8.0f, 0.25f, 1.0f, 16.0f, 0, 5, {{}}},
         {"endermite", MobKind::Hostile, 8.0f, 0.25f, 2.0f, 16.0f, 0, 3, {{}}},
-        {"slime", MobKind::Hostile, 16.0f, 0.2f, 0.0f, 16.0f, kMobCube, 1, {{{"slime_ball", 0, 2, 1.0f}}}},
+        {"slime", MobKind::Hostile, 16.0f, 0.2f, 0.0f, 16.0f, kMobCube, 1, {{{"slime_ball", 0, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"magma_cube", MobKind::Hostile, 16.0f, 0.2f, 0.0f, 16.0f, kMobCube | kMobFireImmune | kMobNoFallDamage, 1, {{{"magma_cream", -2, 1, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"squid", MobKind::Passive, 10.0f, 0.2f, 0.0f, 16.0f, kMobSwims | kMobWaterBound, 1, {{{"ink_sac", 1, 3, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"glow_squid", MobKind::Passive, 10.0f, 0.2f, 0.0f, 16.0f, kMobSwims | kMobWaterBound, 1, {{{"glow_ink_sac", 1, 3, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}},
