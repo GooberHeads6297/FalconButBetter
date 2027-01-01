@@ -428,8 +428,17 @@ bool BlockPhysics::boneMealOther(int x, int y, int z) {
     if (const PlantBody* plant = plantBodyOf(name)) {  // GrowingPlantHeadBlock.performBonemeal on the head: one block, or more for the vines
         int hy = y;
         while (registry_.type(block(x, hy, z)).name == name) hy += plant->dy;
+        // KelpBlock gives one block; NetherVines.getBlocksToGrowWhenBonemealed is a roll that starts at 1 and gets 0.826 times less
+        // likely each time it wins, so the count is 1 and then ever rarer.
         int more = 1;
-        while (!plant->underWater && more < 25 && nextInt(1000) < 826) ++more;
+        if (!plant->underWater) {
+            double chance = 1.0;
+            more = 0;
+            while (static_cast<double>(nextInt(1000000)) < chance * 1000000.0) {
+                chance *= 0.826;
+                ++more;
+            }
+        }
         int at = hy;
         for (int i = 0; i < more && growClimber(x, at, z, block(x, at, z)); ++i) at += plant->dy;
         return true;
