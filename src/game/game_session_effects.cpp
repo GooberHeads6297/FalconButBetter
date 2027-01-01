@@ -147,9 +147,9 @@ void GameSession::tickEffects() {
             if (id == "regeneration") {
                 if (effectTicks_ % (50 >> amplifier) == 0 && vitals_.health < vitals_.maxHealth) vitals_.health = std::min(vitals_.maxHealth, vitals_.health + 1.0f);
             } else if (id == "poison") {
-                if (effectTicks_ % (25 >> amplifier) == 0 && vitals_.health > 1.0f) hurt(1.0f, true, true, DamageKind::Generic, "magic");
+                if (effectTicks_ % (25 >> amplifier) == 0 && vitals_.health > 1.0f) hurt(1.0f, false, true, DamageKind::Generic, "magic");  // (poison: magic, no cooldown bypass)
             } else if (id == "wither") {
-                if (effectTicks_ % (40 >> amplifier) == 0) hurt(1.0f, true, true, DamageKind::Generic, "wither");
+                if (effectTicks_ % (40 >> amplifier) == 0) hurt(1.0f, false, true, DamageKind::Generic, "wither");
             } else if (id == "hunger") {
                 causeExhaustion(0.005f * static_cast<float>(amplifier + 1));
             }
