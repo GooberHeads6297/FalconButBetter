@@ -403,8 +403,6 @@ void GameSession::dropPotSides(const std::string& sherds, int x, int y, int z) {
         popItem(sherds.substr(at + 10, end - at - 10).c_str(), 1, x, y, z);
     }
     if (sides < 4) popItem("brick", 4 - sides, x, y, z);
-    const std::array<double, 3> where = {x + 0.5, y + 0.5, z + 0.5};
-    playWorldSound("block.decorated_pot.shatter", SoundSource::Blocks, 1.0f, 1.0f, &where);
 }
 
 // DecoratedPotBlock.onProjectileHit: what flies into a pot shatters it (the game rule projectiles_can_break_blocks); what it held spills.
@@ -418,6 +416,11 @@ void GameSession::shatterPot(int x, int y, int z) {
         if (const auto water = registry_->find("water")) left = *water;
     }
     spawnBlockBreakParticles(pot, x, y, z);
+    {  // the pot's own break sound, heard where it was: a cracked pot shatters (playBlockSound picks it from the state)
+        const std::array<double, 3> where = {x + 0.5, y + 0.5, z + 0.5};
+        const BlockType& potType = registry_->type(pot);
+        playBlockSound(pot, "break", breakOrPlaceMix(potType.soundVolume, potType.soundPitch), SoundSource::Blocks, &where);
+    }
     setBlock(x, y, z, left);
     if (gameRuleOn("block_drops")) dropPotSides(sherds, x, y, z);
 }
