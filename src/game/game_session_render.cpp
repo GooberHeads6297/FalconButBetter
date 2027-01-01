@@ -183,6 +183,7 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
         pose.eatTick = m.eatAnimTick;
         pose.eatPartial = partial;
         pose.entityId = m.id;
+        pose.onGround = m.onGround;
         pose.sitting = m.sitting;
         pose.charged = m.charged;
         pose.swell = m.fuse > 0 ? (static_cast<float>(m.fuse) + (m.fuseDir > 0 ? partial : -partial)) / 28.0f : 0.0f;

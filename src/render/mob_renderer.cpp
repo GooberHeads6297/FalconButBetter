@@ -807,6 +807,28 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
             leg->rotation[2] = 0.17453292f * std::cos(pos * 1.5f * 0.5f + kPi) * speed;
         }
     }
+    if (type == "bee" && !pose.onGround) {  // BeeModel.setupAnim in the air: the wings beat on the age, the legs fold to a quarter turn, and a calm bee's bone bobs
+        const float age = static_cast<float>(pose.ageTicks);
+        EntityPart* rightWing = model.find("right_wing");
+        EntityPart* leftWing = model.find("left_wing");
+        const float beat = std::cos(age * 120.32113f * kDegrees) * kPi * 0.15f;
+        if (rightWing != nullptr) { rightWing->rotation[1] = 0.0f; rightWing->rotation[2] = beat; }
+        if (leftWing != nullptr && rightWing != nullptr) {
+            leftWing->rotation = {rightWing->rotation[0], 0.0f, -beat};
+        }
+        for (const char* leg : {"front_legs", "middle_legs", "back_legs"}) {
+            if (EntityPart* part = model.find(leg)) part->rotation[0] = 0.7853982f;
+        }
+        if (!pose.angry) {  // BeeModel.bobUpAndDown(cos(0.18 * age), age): the bone tilts and rises and falls; the legs follow
+            const float bob = std::cos(age * 0.18f);
+            if (EntityPart* bone = model.find("bone")) {
+                bone->rotation[0] = 0.1f + bob * kPi * 0.025f;
+                bone->offset[1] -= bob * 0.9f;
+            }
+            if (EntityPart* part = model.find("front_legs")) part->rotation[0] = -bob * kPi * 0.1f + 0.3926991f;
+            if (EntityPart* part = model.find("back_legs")) part->rotation[0] = -bob * kPi * 0.05f + 0.7853982f;
+        }
+    }
     const float swingA = std::cos(p) * 1.4f * s, swingB = std::cos(p + kPi) * 1.4f * s;
     if (loaded.kind == 'q') {  // QuadrupedModel.setupAnim: the legs on a diagonal go together
         if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = swingA;

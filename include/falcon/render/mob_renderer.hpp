@@ -44,6 +44,7 @@ struct MobPose {
     bool sitting = false;     // a tamed wolf (or cat) told to sit (TamableAnimal.sitting): WolfModel.setSittingPose takes over its body and legs
     float eatPartial = 0.0f;  // the partial tick the head's dip is taken at
     int entityId = 0;         // the mob's id: a witch's nose sways at a pace of its own (id % 10)
+    bool onGround = true;     // the mob stands on something (a flier's wings and legs change when it is in the air)
     float swell = 0.0f;  // a creeper about to go off: how far its fuse has come, 0..1
     bool charged = false;  // a creeper lightning struck: the blue charge runs over it
     // An animal that has not grown up: its own model and picture (<model>_baby) and half the size (AgeableMob's 0.5).
