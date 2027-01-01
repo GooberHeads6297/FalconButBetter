@@ -85,6 +85,7 @@ float soundVolume(std::string_view species) {
 /// LivingEntity.getVoicePitch: (nextFloat - nextFloat) * 0.2 plus 1.0, or plus 1.5 for a baby. `jitter` is that difference.
 float voicePitch(std::string_view species, bool baby, float jitter) {
     if (baby && species == "zombie_villager") return 2.0f + jitter * 0.2f;  // ZombieVillager.getVoicePitch: a baby's base is 2.0
+    if (species == "bat") return (1.0f + jitter * 0.2f) * 0.95f;  // Bat.getVoicePitch: AmbientCreature's pitch times 0.95
     return (baby ? 1.5f : 1.0f) + jitter * 0.2f;
 }
 
