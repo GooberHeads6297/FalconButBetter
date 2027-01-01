@@ -235,7 +235,9 @@ private:
     [[nodiscard]] BlockPos getOnPos(float offset) const;
     [[nodiscard]] Block blockAt(int bx, int by, int bz) const;
     [[nodiscard]] Block blockAtFeet() const;
+public:
     [[nodiscard]] Block inBlockState();
+private:
     void checkFallDamage(double movedY, Block landedOn);
     void resetCurrentImpulseContext();
     void tryResetCurrentImpulseContext();
@@ -265,7 +267,9 @@ private:
     void applyInput();
     void jumpFromGround();
     [[nodiscard]] float blockJumpFactor();
+public:
     [[nodiscard]] bool onClimbable();
+private:
     [[nodiscard]] Vec3 handleOnClimbable(Vec3 v);
     void travel(Vec3 input);
     void travelInAir(Vec3 input);
