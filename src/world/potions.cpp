@@ -124,7 +124,7 @@ const std::vector<PotionType>& buildPotionTypes() {
             {"strong_swiftness", {effect("speed", 1800, 1)}},
             {"slowness", {effect("slowness", 1800)}},
             {"long_slowness", {effect("slowness", 4800)}},
-            {"strong_slowness", {effect("slowness", 800, 3)}},
+            {"strong_slowness", {effect("slowness", 400, 3)}},
             {"water_breathing", {effect("water_breathing", 3600)}},
             {"long_water_breathing", {effect("water_breathing", 9600)}},
             {"healing", {effect("instant_health", 1)}},
