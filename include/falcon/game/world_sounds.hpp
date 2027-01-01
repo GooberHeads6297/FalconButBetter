@@ -118,4 +118,11 @@ struct SoundMix {
     return "item.bucket.empty_fish";
 }
 
+// The sound of a mob going into a bucket from a water bucket: the mob's own getPickupSound (Axolotl, Tadpole, AbstractFish).
+[[nodiscard]] inline std::string mobBucketFillEvent(std::string_view species) {
+    if (species == "axolotl") return "item.bucket.fill_axolotl";
+    if (species == "tadpole") return "item.bucket.fill_tadpole";
+    return "item.bucket.fill_fish";
+}
+
 }  // namespace falcon

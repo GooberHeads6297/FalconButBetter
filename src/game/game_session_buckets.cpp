@@ -369,7 +369,7 @@ bool GameSession::bucketFish(int mobId, bool offhand) {
                                                                     : std::string();
     const std::array<double, 3> where = {mob->x, mob->y + static_cast<double>(mob->height) * 0.5, mob->z};
     mobSim_->remove([mobId](const Mob& m) { return m.id == mobId; });
-    playWorldSound("item.bucket.fill_fish", SoundSource::Neutral, 1.0f, 1.0f, &where);
+    playWorldSound(mobBucketFillEvent(mob->species->id), SoundSource::Neutral, 1.0f, 1.0f, &where);
     advancementEvent("filled_bucket", {}, bucket);
     if (!creative()) {
         if (held.count <= 1) {
