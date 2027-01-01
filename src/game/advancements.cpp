@@ -104,6 +104,14 @@ bool plainNames(const nlohmann::json& value, std::set<std::string>& out) {
     return true;
 }
 
+// A location that is only "this block" (a match_block with its blocks and no state): the blocks Falcon can check. A state, or any_of / all_of, is not known here.
+bool matchBlockOnly(const std::filesystem::path& base, const nlohmann::json& location, std::set<std::string>& out) {
+    if (!location.is_object() || location.contains("state") || !location.contains("blocks")) return false;
+    if (!location.contains("type") || location["type"] != "minecraft:match_block") return false;
+    collectNames(base, "block", location["blocks"], out);
+    return !out.empty();
+}
+
 // What an event must be about, from a criterion's conditions.
 void readEventConditions(const std::filesystem::path& base, const nlohmann::json& conditions, AdvancementDef::Criterion& c) {
     for (const auto& [key, value] : conditions.items()) {
@@ -111,6 +119,8 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
             if (!entityTypeOnly(base, value, c.entities)) c.unchecked = true;
         } else if (key == "item" && value.is_object() && value.size() == 1 && value.contains("items")) {
             collectNames(base, "item", value["items"], c.items);
+        } else if (key == "location") {  // (placed_block: the block placed is the one named)
+            if (!matchBlockOnly(base, value, c.blocks)) c.unchecked = true;
         } else if (key == "recipes") {  // RecipeCraftedTrigger: the recipe ids named in "recipes"
             if (!plainNames(value, c.recipes)) c.unchecked = true;
         } else if (key == "blocks") {
