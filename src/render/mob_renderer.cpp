@@ -769,6 +769,18 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
             if (EntityPart* tentacle = model.find(("tentacle" + std::to_string(i)).c_str())) tentacle->rotation[0] = std::sin(age * 0.3f + static_cast<float>(i)) * 0.2f + 0.4f;
         }
     }
+    if (type == "phantom") {  // PhantomModel.setupAnim: the wings beat on flapTime (the id times 3, Phantom.getUniqueFlapTickOffset, plus the age)
+        // at 7.448451 degrees a tick, each wing folds 16 degrees either way (the two tips alike), and the tail bobs at twice the beat.
+        const float flap = (static_cast<float>(pose.entityId * 3) + static_cast<float>(pose.ageTicks)) * 7.448451f * kDegrees;
+        const float wing = std::cos(flap) * 16.0f * kDegrees;
+        const float tail = -(5.0f + std::cos(flap * 2.0f) * 5.0f) * kDegrees;
+        if (EntityPart* part = model.find("left_wing_base")) part->rotation[2] = wing;
+        if (EntityPart* part = model.find("left_wing_tip")) part->rotation[2] = wing;
+        if (EntityPart* part = model.find("right_wing_base")) part->rotation[2] = -wing;
+        if (EntityPart* part = model.find("right_wing_tip")) part->rotation[2] = -wing;
+        if (EntityPart* part = model.find("tail_base")) part->rotation[0] = tail;
+        if (EntityPart* part = model.find("tail_tip")) part->rotation[0] = tail;
+    }
     const float swingA = std::cos(p) * 1.4f * s, swingB = std::cos(p + kPi) * 1.4f * s;
     if (loaded.kind == 'q') {  // QuadrupedModel.setupAnim: the legs on a diagonal go together
         if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = swingA;
