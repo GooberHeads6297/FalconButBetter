@@ -940,6 +940,8 @@ void CommandRunner::timeCommand() {
     const auto parsed = daycycle::parseTime(arg("time"));
     if (!parsed) return fail("Invalid time '" + arg("time") + "'");
     ticks = *parsed;
+    // TimeCommand.setTotalTicks: a set to the time the clock is at already fails (commands.time.set.already_at_time).
+    if (!has("add") && s.dayTime_ == ticks) return fail(tr("commands.time.set.already_at_time", {clock, std::to_string(ticks)}));
     if (has("add")) s.dayTime_ += ticks;
     else s.dayTime_ = ticks;
     // TimeCommand.setTotalTicks / addTime: "Set <clock> to <ticks> tick(s)", with the clock's total after the change.
