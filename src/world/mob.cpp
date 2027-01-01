@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <limits>
 #include <string_view>
 
@@ -751,6 +752,37 @@ void Mobs::rollEquipment(Mob& m) {
     }
 }
 
+namespace {
+
+// TropicalFish.packVariant: the variant is one int. Bits 0..15 are the pattern (Pattern.getPackedId: the base's id, SMALL 0 or LARGE 1, and the
+// pattern's index << 8), bits 16..23 the base colour and bits 24..31 the pattern colour (both DyeColor ids).
+constexpr int packTropical(int pattern, int base, int patternColour) { return pattern | (base << 16) | (patternColour << 24); }
+
+// TropicalFish.Pattern in declaration order: KOB, SUNSTREAK, SNOOPER, DASHER, BRINELY, SPOTTY (small), then FLOPPER, STRIPEY, GLITTER, BLOCKFISH,
+// BETTY, CLAYFISH (large).
+constexpr int kTropicalPatterns[12] = {0, 256, 512, 768, 1024, 1280, 1, 257, 513, 769, 1025, 1281};
+
+// TropicalFish.COMMON_VARIANTS in order, as pattern, base colour, pattern colour.
+constexpr int kTropicalCommon[22] = {
+    packTropical(257, 1, 7),   packTropical(1, 7, 7),      packTropical(1, 7, 11),    packTropical(1281, 0, 7),  packTropical(256, 11, 7),
+    packTropical(0, 1, 0),     packTropical(1280, 6, 3),   packTropical(769, 10, 4),  packTropical(1281, 0, 14), packTropical(1280, 0, 4),
+    packTropical(513, 0, 7),   packTropical(1281, 0, 1),   packTropical(768, 9, 6),    packTropical(1024, 5, 3),  packTropical(1025, 14, 0),
+    packTropical(512, 7, 14),  packTropical(769, 14, 0),   packTropical(1, 0, 4),      packTropical(0, 14, 0),    packTropical(256, 7, 0),
+    packTropical(768, 9, 4),   packTropical(1, 4, 4),
+};
+
+// TropicalFish.finalizeSpawn: nine times in ten one of the common variants; otherwise a random pattern, then a random base colour and a random
+// pattern colour, in that order. `below(n)` is a number from 0 to n - 1 and `unit()` a float from 0 to 1, both from the mob's own random source.
+int tropicalFishVariant(const std::function<int(int)>& below, const std::function<float()>& unit) {
+    if (unit() < 0.9f) return kTropicalCommon[below(22)];
+    const int pattern = kTropicalPatterns[below(12)];
+    const int base = below(16);
+    const int patternColour = below(16);
+    return packTropical(pattern, base, patternColour);
+}
+
+}  // namespace
+
 Mob* Mobs::spawn(const std::string& type, double x, double y, double z, bool persistent) {
     const MobSpecies* species = mobSpecies(type);
     if (species == nullptr) return nullptr;
@@ -775,6 +807,7 @@ Mob* Mobs::spawn(const std::string& type, double x, double y, double z, bool per
     m.eggTimer = 6000 + randomInt(6000);
     m.flyAngle = random() * 6.28318f;
     if (type == "axolotl") m.variant = randomInt(4);  // (the four common colours; the blue one only comes of breeding)
+    if (type == "tropical_fish") m.variant = tropicalFishVariant([this](int bound) { return randomInt(bound); }, [this] { return random(); });
     if (type == "villager") m.trader.emplace();  // (a villager is born with no job: it takes one from a workstation, Villager.assignProfessionWhenSpawned)
     rollEquipment(m);
     if ((species->traits & kMobCube) != 0) setCubeSize(m, 1 << randomInt(3));  // (Slime.finalizeSpawn: 1, 2 or 4)
