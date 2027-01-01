@@ -28,4 +28,8 @@ struct GolemPattern {
 // Whether the pumpkin just put at (x, y, z) completes one.
 [[nodiscard]] bool findGolemPattern(const Level& level, int x, int y, int z, GolemPattern& out);
 
+// WitherSkullBlock.canSpawnMob: the wither's base (soul blocks in a T with air at its feet) stands with its head in (x, y, z). The skull
+// is not there yet: its cell is not read.
+[[nodiscard]] bool witherBaseAt(const Level& level, int x, int y, int z);
+
 }  // namespace falcon

@@ -65,6 +65,7 @@ constexpr DispenseBehaviour kDispenseBehaviours[] = {
     {"shears", DispenseKind::Shear},
     {"brush", DispenseKind::Brush},
     {"carved_pumpkin", DispenseKind::CarvedPumpkin},
+    {"wither_skeleton_skull", DispenseKind::WitherSkull},
     {"glass_bottle", DispenseKind::Bottle},
     {"potion", DispenseKind::WaterBottle},
     {"honeycomb", DispenseKind::Wax},
@@ -164,6 +165,8 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
     const StateInfo& frontInfo = world.registry.state(front);
     // SpawnGolemFromCarvedPumpkinDispenseBehavior: the pumpkin goes down only in an empty cell where a golem's base stands; else the next behaviour (equip) runs.
     if (kind == DispenseKind::CarvedPumpkin && !(world.registry.isAir(front) && world.canSpawnGolem && world.canSpawnGolem(cx, cy, cz))) kind = DispenseKind::Equip;
+    // SpawnWitherFromWitherSkeletonSkullDispenseBehavior: WitherSkullBlock.canSpawnMob decides; a skull that cannot is worn instead.
+    if (kind == DispenseKind::WitherSkull && !(world.canSpawnWither && world.canSpawnWither(cx, cy, cz))) kind = DispenseKind::Equip;
     switch (kind) {
         case DispenseKind::Arrow:
             // AbstractProjectileDispenseBehavior: an arrow shot along the facing; a tipped or spectral one keeps what it does.
@@ -327,6 +330,19 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
             plan.block = world.registry.defaultState(*blockIndex);  // (CarvedPumpkinBlock.defaultBlockState)
             return plan;
         }
+        case DispenseKind::WitherSkull: {
+            const auto blockIndex = itemRegistry().blockOf(stack.item);
+            if (!blockIndex) {
+                plan.kind = DispenseKind::Equip;
+                return plan;
+            }
+            // SkullBlock's rotation is RotationSegment.convertToSegment(facing): the horizontal facings of east, west, north and south
+            // are 12, 4, 8 and 0 (a quarter turn each), and up or down is 0. Falcon's faces are east, west, up, down, south, north.
+            static constexpr int kSkullSegment[6] = {12, 4, 0, 0, 0, 8};
+            plan.kind = DispenseKind::WitherSkull;
+            plan.block = world.registry.with(world.registry.defaultState(*blockIndex), "rotation", std::to_string(kSkullSegment[face]));
+            return plan;
+        }
         case DispenseKind::Brush:
             // BrushArmadilloDispenseBehavior: whether an armadillo is there is the caller's to see; the brush wears by sixteen when one gives a scute.
             plan.kind = DispenseKind::Brush;
@@ -370,6 +386,7 @@ const char* dispenseKindName(DispenseKind kind) {
         case DispenseKind::Equip: return "equipped armour";
         case DispenseKind::Brush: return "brushed an armadillo";
         case DispenseKind::CarvedPumpkin: return "set a carved pumpkin down";
+        case DispenseKind::WitherSkull: return "set a wither skull down";
         case DispenseKind::Rocket: return "launched a firework";
         case DispenseKind::SpawnMob: return "spawned a creature";
         case DispenseKind::Wax: return "waxed copper";

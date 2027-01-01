@@ -88,6 +88,7 @@ void GameSession::dispenseFrom(int x, int y, int z) {
             GolemPattern base;
             return findGolemPattern(renderer_.level(), bx, by, bz, base);
         },
+        [this](int bx, int by, int bz) { return difficulty_ > 0 && by >= kMinY + 2 && witherBaseAt(renderer_.level(), bx, by, bz); },
         [this] { return randomFloat(); },
     };
     ItemStack& held = storage->items.item(slot);
@@ -306,6 +307,22 @@ void GameSession::dispenseFrom(int x, int y, int z) {
                 if (Mob* made = mobSim_->spawn(golem.species, golem.x, golem.y, golem.z, true); made != nullptr) {
                     made->playerCreated = true;
                     advancementEvent("summoned_entity", golem.species);
+                }
+            }
+            held.shrink(1);
+            break;
+        }
+        case DispenseKind::WitherSkull: {
+            // WitherSkullBlock.checkSpawn: the skull just put down may complete a wither, which takes the cells it is made of.
+            setBlock(plan.cell[0], plan.cell[1], plan.cell[2], plan.block);
+            WitherPattern pattern;
+            if (mobSim_ != nullptr && findWitherPattern(renderer_.level(), plan.cell[0], plan.cell[1], plan.cell[2], pattern)) {
+                for (const std::array<int, 3>& cell : pattern.cells) setBlock(cell[0], cell[1], cell[2], Block::Air);
+                if (Mob* wither = mobSim_->spawn("wither", pattern.x, pattern.y, pattern.z, true); wither != nullptr) {
+                    wither->yaw = wither->yawo = pattern.yaw;
+                    wither->stateTicks = 220;  // (WitherBoss.makeInvulnerable)
+                    wither->health = wither->healthValue() / 3.0f;
+                    advancementEvent("summoned_entity", "wither");
                 }
             }
             held.shrink(1);
