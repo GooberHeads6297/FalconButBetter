@@ -1143,6 +1143,13 @@ void Mobs::die(Mob& m) {
             if (n <= 0 || !item) continue;
             host_.dropItem(ItemStack(*item, n), m.x, m.y + 0.3, m.z);
         }
+        // zombie.json's music_disc_lava_chicken: a baby zombie riding a chicken, killed by the player, always drops the disc (its pool's one entry, chance 1).
+        if (byPlayer && std::string_view(m.species->id) == "zombie" && m.baby() && m.vehicle != 0) {
+            const Mob* mount = find(m.vehicle);
+            if (mount != nullptr && std::string_view(mount->species->id) == "chicken") {
+                if (const auto disc = itemRegistry().find("music_disc_lava_chicken")) host_.dropItem(ItemStack(*disc, 1), m.x, m.y + 0.3, m.z);
+            }
+        }
         if (std::string_view(m.species->id) == "witch" && loot) {  // entities/witch: the ingredient pool (sticks twice as likely), then the redstone
             constexpr std::array<const char*, 7> kPool = {"glowstone_dust", "sugar", "spider_eye", "glass_bottle", "gunpowder", "stick", "stick"};
             const auto spill = [&](const char* name, int n) {
