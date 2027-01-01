@@ -1086,6 +1086,8 @@ void CommandRunner::summon() {
         // whatever it meets, as one the breeze shot does.
         if (!s.mobSim_) return fail(tr("commands.summon.failed"));
         s.mobSim_->shoot(Projectile::Kind::WindCharge, at.x, at.y, at.z, 0.0, 0.0, 0.0, 1.0f, 0);
+    } else if (entity == "fishing_bobber") {
+        // FishingHook.tick: a hook with no player to belong to is discarded on its first tick (getPlayerOwner null), so a bare summon leaves nothing.
     } else if (entity == "interaction" || entity == "marker" || entity == "ominous_item_spawner") {
         // Interaction and Marker draw nothing in the game, and an ominous item spawner shows only the item it holds, which a bare summon does not give it:
         // they are put down and not kept, since no selector of Falcon finds an entity of these kinds yet.
