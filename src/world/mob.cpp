@@ -2696,7 +2696,7 @@ struct MobBrain final : MobActs {
             const double vx = px - m.x, vy = py + 1.0 - (m.y - 2.0), vz = pz - m.z;
             const double length = std::sqrt(vx * vx + vy * vy + vz * vz);
             if (length < 1.0e-6) return;
-            mobs.shoot(Projectile::Kind::LargeFireball, m.x, m.y - 2.0, m.z, vx / length, vy / length, vz / length, 6.0f, m.id);
+            mobs.shoot(Projectile::Kind::DragonFireball, m.x, m.y - 2.0, m.z, vx / length, vy / length, vz / length, 6.0f, m.id);
             if (mobs.host_.sound) mobs.host_.sound("entity.ender_dragon.shoot", m.x, m.y, m.z, 5.0f, 1.0f, true);
             m.shootCooldown = 40;
         };
@@ -3797,7 +3797,8 @@ void Mobs::tickShots(const MobTick& in) {
                 float amount = static_cast<float>(std::ceil(speed * static_cast<double>(p.damage)));
                 if (p.crit) amount += static_cast<float>(randomInt(static_cast<int>(amount) / 2 + 2));
                 const bool fireball = p.kind == Projectile::Kind::SmallFireball;
-                if (fireball) amount = p.damage;
+                const bool dragonFire = p.kind == Projectile::Kind::DragonFireball;  // (its blow is the fireball's own damage, and it sets nothing alight)
+                if (fireball || dragonFire) amount = p.damage;
                 // LivingEntity.hurt's own 0.4 knockback, then AbstractArrow.doKnockback's punch once the hit counted: a push along the arrow's horizontal
                 // motion of level * 0.6 * (1 - knockback resistance), and a lift of 0.1. It goes straight into the velocity (Entity.push), not through LivingEntity.knockback.
                 m.killedByFireball = p.kind == Projectile::Kind::LargeFireball && p.ownerId < 0;
@@ -3813,7 +3814,8 @@ void Mobs::tickShots(const MobTick& in) {
                         m.vz += p.vz * scale;
                     }
                 }
-                if (p.flame || fireball) m.burn = std::max(m.burn, 100);  // (flame: four seconds alight, as fire aspect's own)
+                if (p.flame || fireball) m.burn = std::max(m.burn, 100);
+                if (dragonFire && host_.dragonBreath) host_.dragonBreath(p.x, p.y, p.z);  // (flame: four seconds alight, as fire aspect's own)
                 // #creeper_drop_music_discs: a creeper a skeleton shoots dead leaves a disc.
                 if (mobArrow && m.dead() && std::string_view(m.species->id) == "creeper" && host_.dropItem) {
                     if (const Mob* shooter = find(p.ownerId); shooter != nullptr && (shooter->species->traits & kMobArcher) != 0 && std::string_view(shooter->species->id) != "pillager") {
@@ -3846,6 +3848,10 @@ void Mobs::tickShots(const MobTick& in) {
                     p.age = 100000;  // (gone)
                     if (host_.arrowEffects && !blocked && !p.effects.empty()) host_.arrowEffects(p.effects);
                     if (host_.sound) host_.sound("entity.arrow.hit_player", in.player[0], in.player[1], in.player[2], 1.0f, 1.0f, true);
+                } else if (p.kind == Projectile::Kind::DragonFireball) {
+                    if (host_.hurtPlayer) host_.hurtPlayer(scaleForDifficulty(p.damage, in.difficulty), p.x - p.vx, p.z - p.vz, 0.2f);
+                    if (host_.dragonBreath) host_.dragonBreath(p.x, p.y, p.z);
+                    p.age = 100000;
                 } else if (p.kind == Projectile::Kind::SmallFireball) {
                     if (host_.hurtPlayer) host_.hurtPlayer(scaleForDifficulty(p.damage, in.difficulty), p.x - p.vx, p.z - p.vz, 0.2f);
                     if (host_.burnPlayer && !blocked) host_.burnPlayer(100);
@@ -3864,6 +3870,9 @@ void Mobs::tickShots(const MobTick& in) {
                 if (host_.sound) host_.sound("entity.arrow.hit", p.x, p.y, p.z, 1.0f, 1.2f / (random() * 0.2f + 0.9f), true);
             } else if (p.kind == Projectile::Kind::LargeFireball) {
                 if (host_.explode) host_.explode(p.x, p.y, p.z, 1.0f);
+                p.age = 100000;
+            } else if (p.kind == Projectile::Kind::DragonFireball) {
+                if (host_.dragonBreath) host_.dragonBreath(p.x, p.y, p.z);  // (DragonFireball.onHit: no blast, only the cloud)
                 p.age = 100000;
             } else {
                 // SmallFireball.onHitBlock: a fire in the cell it came from (a creature's only where creatures may change the world).

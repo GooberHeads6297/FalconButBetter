@@ -593,10 +593,14 @@ private:
         float radius = 3.0f;
         int age = 0, dimension = 0;
         std::map<int, int> nextAt;  // whom it has given to, and the age it may again (-1 is the player)
+        // How far its radius moves each tick: a potion's cloud shrinks, a dragon's breath grows (AreaEffectCloud.setRadiusPerTick).
+        float radiusPerTick = -3.0f / 600.0f;
     };
     std::vector<PotionCloud> clouds_;
     // /summon area_effect_cloud: an empty cloud at the game's default radius, which lasts as an AreaEffectCloud does.
     void summonAreaEffectCloud(double x, double y, double z);
+    // DragonFireball.onHit: a breath cloud where the fireball went off, or at the living thing it struck (the nearest within four blocks).
+    void dragonFireballBreath(double x, double y, double z);
     void tickPotionClouds();
     void biomeParticle(int x, int y, int z);
     // HugeExplosionSeedParticle: the big bangs still going off.

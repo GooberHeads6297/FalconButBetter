@@ -256,7 +256,7 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
             pose.light = entityLightColor(sky, block, effectiveGamma());
             mobs_->render(viewProj, camPos, "llama_spit", pose, mobFogColor, mobFogRange, envFog);
         } else {  // (the spit's own picture is drawn above)
-            const auto charge = itemRegistry().find(p.kind == Projectile::Kind::WindCharge ? "wind_charge" : p.kind == Projectile::Kind::Snowball ? "snowball" : p.kind == Projectile::Kind::Potion ? "splash_potion" : p.kind == Projectile::Kind::Trident ? "trident" : "fire_charge");
+            const auto charge = itemRegistry().find(p.kind == Projectile::Kind::DragonFireball ? "dragon_breath" : p.kind == Projectile::Kind::WindCharge ? "wind_charge" : p.kind == Projectile::Kind::Snowball ? "snowball" : p.kind == Projectile::Kind::Potion ? "splash_potion" : p.kind == Projectile::Kind::Trident ? "trident" : "fire_charge");
             if (!charge) continue;
             ItemEntity e;
             e.stack = ItemStack(*charge, 1);

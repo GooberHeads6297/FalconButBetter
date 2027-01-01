@@ -681,6 +681,7 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                 const Block fire = physics_->fireStateAt(x, y, z);
                 if (!registry_->isAir(fire)) setBlock(x, y, z, fire);
             };
+            mobHost.dragonBreath = [this](double x, double y, double z) { dragonFireballBreath(x, y, z); };
             mobHost.dropItem = [this](ItemStack stack, double x, double y, double z) {
                 if (!gameRuleOn("mob_drops")) return;
                 itemEntities_.spawn(std::move(stack), x, y, z, static_cast<double>(randomFloat()) * 0.2 - 0.1, 0.2, static_cast<double>(randomFloat()) * 0.2 - 0.1, 10, randomFloat() * 6.2831855f);

@@ -284,6 +284,31 @@ void GameSession::summonAreaEffectCloud(double x, double y, double z) {
     clouds_.push_back({PotionContents{}, x, y, z, 3.0f, 0, dimension_, {}});
 }
 
+// DragonFireball.onHit: the breath cloud is made where the fireball went off, moved to the nearest living thing within four blocks of it (and
+// closer than four). It starts at radius 3 and grows to 7 over its 600 ticks, and hurts what is in it with instant damage of level II.
+// (Its own particle and sound are not drawn yet.)
+void GameSession::dragonFireballBreath(double x, double y, double z) {
+    double cx = x, cy = y, cz = z, nearest = 16.0;
+    const auto consider = [&](double ex, double ey, double ez) {
+        if (std::abs(ex - x) > 4.0 || std::abs(ey - y) > 2.0 || std::abs(ez - z) > 4.0) return;
+        const double d = (ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - z) * (ez - z);
+        if (d >= nearest) return;
+        nearest = d;
+        cx = ex;
+        cy = ey;
+        cz = ez;
+    };
+    if (!dead_) consider(player_.x, player_.y, player_.z);
+    if (mobSim_ != nullptr) {
+        for (const Mob& m : mobSim_->mobs()) {
+            if (!m.dead()) consider(m.x, m.y, m.z);
+        }
+    }
+    PotionContents breath;
+    breath.effects.push_back(MobEffectSpec{"instant_damage", 1, 1});  // (MobEffectInstance(INSTANT_DAMAGE, 1, 1): one tick of it, level II)
+    clouds_.push_back({breath, cx, cy, cz, 3.0f, 0, dimension_, {}, 4.0f / 600.0f});
+}
+
 // AreaEffectCloud.serverTick: it waits half a second, then shrinks over thirty, giving whoever stands in it a quarter of the potion's time
 // (half of an instant effect) once a second, and losing half a block of radius each time it does.
 void GameSession::tickPotionClouds() {
@@ -291,7 +316,7 @@ void GameSession::tickPotionClouds() {
         if (cloud.dimension != dimension_) continue;
         ++cloud.age;
         const bool waiting = cloud.age < 10;
-        cloud.radius -= 3.0f / 600.0f;
+        cloud.radius += cloud.radiusPerTick;
         const std::uint32_t colour = cloud.contents.color;
         const std::array<float, 3> rgb = {static_cast<float>((colour >> 16) & 0xFFu) / 255.0f, static_cast<float>((colour >> 8) & 0xFFu) / 255.0f,
                                           static_cast<float>(colour & 0xFFu) / 255.0f};
