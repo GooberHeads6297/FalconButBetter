@@ -770,7 +770,7 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
     // Player.hurtServer: a damage type with scaling "always" (explosion, bad_respawn_point) is worked out for the difficulty before the armour:
     // peaceful none, easy half and one more point at most, hard half as much again. (The types that scale only when a mob caused them are
     // the mobs' own hits.)
-    if (kind == DamageKind::Explosion && (cause == nullptr || std::string_view(cause) == "explosion" || std::string_view(cause) == "badRespawnPoint")) {
+    if (kind == DamageKind::Explosion && (cause == nullptr || std::string_view(cause) == "explosion" || std::string_view(cause) == "badRespawnPoint" || std::string_view(cause) == "explosion.player")) {
         if (difficulty_ == 0) return false;
         if (difficulty_ == 1) amount = std::min(amount / 2.0f + 1.0f, amount);
         if (difficulty_ == 3) amount = amount * 3.0f / 2.0f;

@@ -2199,7 +2199,11 @@ void GameSession::composeDeathMessage() {
     // DamageSource.getLocalizedDeathMessage: an attacker holding a named item gets the ".item" form, with the item's name as a third argument.
     const bool withItem = recent && !attackerItem_.empty() && services_.language.get(key + ".item") != key + ".item";
     if (withItem) key += ".item";
-    const std::string second = bed ? services_.language.get("death.attack.badRespawnPoint.link") : recent ? attackerName_ : std::string();
+    // (explosion.player: "%1$s was blown up by %2$s", the player being the one who lit the TNT)
+    const std::string second = bed                                  ? services_.language.get("death.attack.badRespawnPoint.link")
+                               : hurtCause_ == "explosion.player" ? services_.playerName
+                               : recent                           ? attackerName_
+                                                                  : std::string();
     deathMessage_ = fill(services_.language.get(key), {teamedName(services_.playerName), second, withItem ? attackerItem_ : std::string()});
     // PlayerTeam.Visibility: a team may keep its deaths to itself; the only reader here is the one who died.
     const auto team = teams_.find(teamOf(services_.playerName));

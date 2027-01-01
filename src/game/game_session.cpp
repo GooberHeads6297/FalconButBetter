@@ -392,7 +392,8 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                 // Each source has its own rule: primed TNT, a block (a bed, a respawn anchor: BLOCK) and a mob (a creeper, a fireball) as ServerLevel.explode picks them.
                 host.explosionDecay = [this](BlockPhysics::ExplosionSource source) {
                     switch (source) {
-                        case BlockPhysics::ExplosionSource::Tnt: return gameRuleOn("tnt_explosion_drop_decay");
+                        case BlockPhysics::ExplosionSource::Tnt:
+                        case BlockPhysics::ExplosionSource::PlayerTnt: return gameRuleOn("tnt_explosion_drop_decay");
                         case BlockPhysics::ExplosionSource::Block: return gameRuleOn("block_explosion_drop_decay");
                         case BlockPhysics::ExplosionSource::Mob: break;
                     }
@@ -419,8 +420,12 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                         for (int i = projectiles::shieldWear(amount); i > 0 && shield.isDamageable(); --i) wearTool(shield, 1);
                         return;
                     }
-                    // DamageTypes.BAD_RESPAWN_POINT for a bed or an anchor (its death message is the bed's own), else DamageTypes.EXPLOSION.
-                    hurt(amount, false, false, DamageKind::Explosion, source == BlockPhysics::ExplosionSource::Block ? "badRespawnPoint" : nullptr);
+                    // DamageTypes.BAD_RESPAWN_POINT for a bed or an anchor (its death message is the bed's own), DamageTypes.PLAYER_EXPLOSION for
+                    // TNT the player lit (the blast's igniter is the player), else DamageTypes.EXPLOSION.
+                    const char* cause = source == BlockPhysics::ExplosionSource::Block        ? "badRespawnPoint"
+                                        : source == BlockPhysics::ExplosionSource::PlayerTnt ? "explosion.player"
+                                                                                             : nullptr;
+                    hurt(amount, false, false, DamageKind::Explosion, cause);
                 };
                 host.light = [this](int lx, int ly, int lz, int& sky, int& blockLight) { renderer_.lightAt(lx, ly, lz, sky, blockLight); };
                 host.rainsAt = [this](int x, int y, int z) { return rainsAt(x, y, z); };  // (the rain waters farmland and puts fire out)

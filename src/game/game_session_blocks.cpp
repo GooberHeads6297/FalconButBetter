@@ -506,7 +506,7 @@ bool GameSession::useFireStarter(const std::string& item, const BlockHit& hit) {
     };
     if (behaviours_->isTnt(index)) {  // the TNT is lit where it stands: it becomes primed TNT
         setBlock(hit.x, hit.y, hit.z, Block::Air);
-        physics_->primeTnt(hit.x, hit.y, hit.z);
+        physics_->primeTnt(hit.x, hit.y, hit.z, 80, true);  // (lit by the player: its blast is explosion.player)
         swingArm();
         spend();
         return true;

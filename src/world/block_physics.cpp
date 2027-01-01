@@ -686,7 +686,7 @@ void BlockPhysics::lavaRandomTick(int x, int y, int z) {
 // ---------------------------------------------------------------------------------------------------------------
 // TNT and explosions
 
-void BlockPhysics::primeTnt(int x, int y, int z, int fuse) { spawnTnt(x + 0.5, y, z + 0.5, fuse); }
+void BlockPhysics::primeTnt(int x, int y, int z, int fuse, bool byPlayer) { spawnTnt(x + 0.5, y, z + 0.5, fuse, byPlayer); }
 
 int BlockPhysics::killTnt(const std::function<bool(const PrimedTnt&)>& which) {
     int n = 0;
@@ -712,9 +712,10 @@ int BlockPhysics::killFalling(const std::function<bool(const FallingBlock&)>& wh
     return n;
 }
 
-void BlockPhysics::spawnTnt(double x, double y, double z, int fuse) {
+void BlockPhysics::spawnTnt(double x, double y, double z, int fuse, bool byPlayer) {
     if (!tntExplodes_) return;
     PrimedTnt e;
+    e.byPlayer = byPlayer;
     const double angle = static_cast<double>(nextFloat()) * std::numbers::pi * 2.0;
     e.x = e.xo = x;
     e.y = e.yo = y;
@@ -753,10 +754,13 @@ void BlockPhysics::tickTnt(PrimedTnt& e) {
     }
     if (--e.fuse <= 0) {
         const double x = e.x, y = e.y + 0.98 * 0.0625, z = e.z;
+        const bool byPlayer = e.byPlayer;  // (copied: the explosion may add TNT to the list, which moves e)
         e.id = -1;
         tntBlast_ = true;
+        tntByPlayer_ = byPlayer;
         explode(x, y, z, 4.0f);
         tntBlast_ = false;
+        tntByPlayer_ = false;
     }
 }
 
@@ -851,7 +855,7 @@ int BlockPhysics::explode(double cx, double cy, double cz, float radius, bool fi
             // (a bed or an anchor blast is the bad_respawn_point damage type, which Falcon tells by its message id; the others are "explosion")
             const ExplosionSource source = sourceOfBlast();
             if (host_.blastPlayer) host_.blastPlayer(damage, cx, cz, source);
-            else if (host_.hurtPlayer) host_.hurtPlayer(damage, source == ExplosionSource::Block ? "badRespawnPoint" : "explosion");
+            else if (host_.hurtPlayer) host_.hurtPlayer(damage, source == ExplosionSource::Block ? "badRespawnPoint" : source == ExplosionSource::PlayerTnt ? "explosion.player" : "explosion");
             if (host_.pushPlayer) host_.pushPlayer(dx * impact, dy * impact, dz * impact);
         }
     }
@@ -900,7 +904,8 @@ int BlockPhysics::explode(double cx, double cy, double cz, float radius, bool fi
         if (registry_.isAir(b)) continue;
         const int index = registry_.state(b).block;
         if (behaviours_->isTnt(index)) {
-            primeTnt(pos[0], pos[1], pos[2], nextInt(20) + 10);  // TntBlock.onExplosionHit: a short fuse (80 / 8 .. 80 / 4 + 80 / 8)
+            // TntBlock.onExplosionHit: a short fuse (80 / 8 .. 80 / 4 + 80 / 8); the TNT it starts has the same igniter as the blast's TNT.
+            primeTnt(pos[0], pos[1], pos[2], nextInt(20) + 10, tntBlast_ && tntByPlayer_);
         } else if (host_.drops) {
             // LootContext's explosion_radius, with the rule on: the tables' survives_explosion and explosion_decay then decide what is left (BlockLoot::drops).
             const bool decay = host_.explosionDecay && host_.explosionDecay(sourceOfBlast());

@@ -43,6 +43,7 @@ struct PrimedTnt {
     int fuse = 80;
     bool onGround = false;
     int id = 0;
+    bool byPlayer = false;  // lit by a player (its igniter): the blast is then explosion.player, and the TNT it starts is too
     [[nodiscard]] Aabb box() const { return {x - 0.49, y, z - 0.49, x + 0.49, y + 0.98, z + 0.49}; }
 };
 
@@ -91,7 +92,7 @@ class BlockPhysics {
 public:
     // What set an explosion off: primed TNT, a block (a bed, a respawn anchor) or a mob (a creeper, a fireball). Each has its own game rule
     // for the drops a blast leaves.
-    enum class ExplosionSource : std::uint8_t { Mob, Tnt, Block };
+    enum class ExplosionSource : std::uint8_t { Mob, Tnt, PlayerTnt, Block };
 
     struct Host {
         std::function<bool(int, int, int, Block)> setBlock;                                       // change a block (neighbours are told, the mesh is redone)
@@ -162,7 +163,7 @@ public:
     [[nodiscard]] bool canBoneMeal(int x, int y, int z) const;
     bool boneMeal(int x, int y, int z);
     // TntBlock.prime: the block at (x, y, z) is replaced by primed TNT (the caller has already taken the block away).
-    void primeTnt(int x, int y, int z, int fuse = 80);
+    void primeTnt(int x, int y, int z, int fuse = 80, bool byPlayer = false);
     // An explosion at a point, as ServerExplosion does it. `radius` is the game's power: a TNT is 4, a creeper 3, a charged creeper 6. `fire` is the
     // game's own fire flag (Level.explode): when it is set, a third of the blocks the bang blew up catch fire. Returns how many blocks it destroyed.
     int explode(double x, double y, double z, float radius, bool fire = false);
@@ -188,7 +189,7 @@ public:
     [[nodiscard]] const std::vector<PrimedTnt>& primedTnt() const { return tnt_; }
     [[nodiscard]] bool isGravityBlock(Block b) const { return behaviours_->isFallable(blockRegistry().state(b).block); }
     void spawnFalling(Block block, double x, double y, double z);  // (also for the /summon command)
-    void spawnTnt(double x, double y, double z, int fuse = 80);    // primed TNT anywhere (the /summon command)
+    void spawnTnt(double x, double y, double z, int fuse = 80, bool byPlayer = false);  // primed TNT anywhere (the /summon command)
     // Removes the entities the test selects (the /kill command); how many.
     int killTnt(const std::function<bool(const PrimedTnt&)>& which);
     int killFalling(const std::function<bool(const FallingBlock&)>& which);
@@ -311,7 +312,11 @@ private:
     Host host_;
     bool tntBlast_ = false;    // the explosion going off is primed TNT's own
     bool blockBlast_ = false;  // ... or a block's (explodeByBlock)
-    [[nodiscard]] ExplosionSource sourceOfBlast() const { return tntBlast_ ? ExplosionSource::Tnt : blockBlast_ ? ExplosionSource::Block : ExplosionSource::Mob; }
+    bool tntByPlayer_ = false;  // ... and that TNT was lit by a player
+    [[nodiscard]] ExplosionSource sourceOfBlast() const {
+        if (tntBlast_) return tntByPlayer_ ? ExplosionSource::PlayerTnt : ExplosionSource::Tnt;
+        return blockBlast_ ? ExplosionSource::Block : ExplosionSource::Mob;
+    }
     std::mt19937 rng_;
     long long time_ = 0;
     std::multimap<long long, std::array<int, 3>> due_;
