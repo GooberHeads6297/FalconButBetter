@@ -194,7 +194,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"bogged", MobKind::Hostile, 16.0f, 0.25f, 2.0f, 16.0f, kMobBurnsInDaylight | kMobArcher, 5, {{{"arrow", 0, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"bone", 0, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"tipped_arrow", 0, 1, 1.0f, true, 0.0f, 1.0f, 0.0f, 0.0f}, {"tipped_arrow", 0, 1, 1.0f, true, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"parched", MobKind::Hostile, 16.0f, 0.25f, 2.0f, 16.0f, kMobBurnsInDaylight | kMobArcher, 5, {{{"arrow", 0, 2, 1.0f}, {"bone", 0, 2, 1.0f}, {"tipped_arrow", 0, 1, 1.0f, true}}}},
         {"wither_skeleton", MobKind::Hostile, 20.0f, 0.25f, 4.0f, 16.0f, kMobFireImmune, 5, {{{"coal", 1, 1, 0.33333334f}, {"bone", 0, 2, 1.0f}, {"wither_skeleton_skull", 1, 1, 0.025f, true}}}},
-        {"creeper", MobKind::Hostile, 20.0f, 0.25f, 0.0f, 16.0f, kMobCreeper, 5, {{{"gunpowder", 0, 2, 1.0f}}}},
+        {"creeper", MobKind::Hostile, 20.0f, 0.25f, 0.0f, 16.0f, kMobCreeper, 5, {{{"gunpowder", 0, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"spider", MobKind::Hostile, 16.0f, 0.3f, 2.0f, 16.0f, kMobNeutralInDaylight | kMobLeaps | kMobClimbs, 5, {{{"string", 0, 2, 1.0f}, {"spider_eye", 1, 1, 0.33f, true}}}},
         {"cave_spider", MobKind::Hostile, 12.0f, 0.3f, 2.0f, 16.0f, kMobLeaps | kMobClimbs, 5, {{{"string", 0, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"spider_eye", 1, 1, 0.33f, true, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"iron_golem", MobKind::Neutral, 100.0f, 0.25f, 7.0f, 16.0f, kMobAngryWhenHurt, 0, {{{"iron_ingot", 3, 5, 1.0f}, {"poppy", 0, 2, 1.0f}}}},
