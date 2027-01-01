@@ -105,6 +105,7 @@ float mobEyeHeight(std::string_view species) {
     if (species == "wither_skeleton") return 2.1f;
     if (species == "spider") return 0.65f;
     if (species == "cave_spider") return 0.45f;
+    if (species == "snow_golem") return 1.7f;
     // (more species here)
     return 0.0f;
 }
