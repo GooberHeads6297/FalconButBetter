@@ -958,7 +958,11 @@ void GameSession::interact(double dt, bool active) {
             const int cartId = localMinecartUnderCrosshair(eye, look, boatReach, &cartDistance);
             if (cartId >= 0 && (boatId < 0 || cartDistance < boatDistance)) {
                 LocalMinecart* clicked = localMinecart(cartId);
-                if (clicked != nullptr && clicked->type == "furnace_minecart") fuelLocalFurnaceCart(cartId, useStack);  // (MinecartFurnace.interact: fuel, never a seat)
+                if (clicked != nullptr && clicked->type == "command_block_minecart") {
+                    // (MinecartCommandBlock.interact opens its editor for an operator and never sits anyone in it; Falcon has no editor yet)
+                } else if (clicked != nullptr && clicked->type == "furnace_minecart") {
+                    fuelLocalFurnaceCart(cartId, useStack);
+                }  // (MinecartFurnace.interact: fuel, never a seat)
                 else if (clicked != nullptr && (clicked->type == "chest_minecart" || clicked->type == "hopper_minecart")) openLocalContainerCart(cartId);
                 else boardLocalMinecart(cartId);  // (MinecartItem/Minecart.interact: a right click on a cart sits in it; a chest cart opens its chest)
                 placeCooldown_ = kPlaceDelay;

@@ -138,6 +138,7 @@ struct SavedMinecart {
     int fuel = 0;                   // a furnace cart's fuel ticks
     double pushX = 0.0, pushZ = 0.0;  // a furnace cart's push
     int fuse = -1;                    // a TNT cart's fuse (-1 when it is not lit)
+    std::string command;              // a command block cart's command
     std::vector<ItemStack> items;  // a chest cart's slots, by slot number (empty ones included; none for the other carts)
 };
 

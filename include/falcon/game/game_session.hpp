@@ -1052,6 +1052,9 @@ private:
         int fuel = 0;
         // MinecartTNT.fuse: ticks left before a lit cart blows up (80 when it is lit, -1 while it is not).
         int fuse = -1;
+        // MinecartCommandBlock: the command it runs when a powered rail activates it (BaseCommandBlock.command), and the game time it last ran it.
+        std::string command;
+        long long lastActivated = -1000;
     };
     bool placeMinecart(ItemStack& stack);  // MinecartItem.use: a cart on the rail the player looks at
     [[nodiscard]] int localMinecartUnderCrosshair(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance = nullptr) const;

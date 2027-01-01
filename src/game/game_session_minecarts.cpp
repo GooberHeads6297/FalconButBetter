@@ -357,6 +357,7 @@ void GameSession::tickLocalMinecarts() {
     const RailSignal power = [this](int x, int y, int z) { return railSignal(x, y, z); };
     static const bool logTicks = std::getenv("FALCON_MINECART_LOG") != nullptr;
     std::vector<std::pair<int, double>> blasts;  // TNT carts that go off at the end of this tick: the id, and the speed squared they had
+    std::vector<std::pair<int, std::string>> commandRuns;  // command block carts that run their command at the end of this tick: the id, and the command
     for (LocalMinecart& cart : localMinecarts_) {
         const ChunkPos pos{chunkOf(static_cast<int>(std::floor(cart.body.x))), chunkOf(static_cast<int>(std::floor(cart.body.z)))};
         if (level.chunk(pos) == nullptr) continue;  // out of range: a cart that is not loaded does not move
@@ -391,6 +392,12 @@ void GameSession::tickLocalMinecarts() {
         }
         if (cart.body.onPoweredRail) cart.hopperEnabled = !cart.body.poweredRailLit;  // (PoweredRailBlock.activateMinecart: the rail's power switches a hopper cart)
         if (cart.type == "hopper_minecart") tryHopperCart(cart);
+        // MinecartCommandBlock.activateMinecart: a powered rail runs the command, and not again for four ticks (command_blocks_work turns it off).
+        if (cart.type == "command_block_minecart" && cart.body.onPoweredRail && cart.body.poweredRailLit && !cart.command.empty() && gameRuleOn("command_blocks_work") &&
+            gameTime() - cart.lastActivated >= 4) {
+            cart.lastActivated = gameTime();
+            commandRuns.emplace_back(cart.id, cart.command);
+        }
         // MinecartTNT.tick and activateMinecart: a lit rail primes a TNT cart; a primed one counts its fuse down, and blows up when it reaches 0 or when it
         // runs into a wall at a speed of 0.1 or more.
         if (cart.type == "tnt_minecart") {
@@ -406,6 +413,12 @@ void GameSession::tickLocalMinecarts() {
                               cart.body.onRails ? "on a rail" : "off its rail", cart.body.poweredRailLit ? ", powered" : "",
                               cart.body.onDetectorRail ? ", detector" : "");
         }
+    }
+    // CommandRunner: a command block cart's command runs from where the cart is, and its @s is nobody the world has (no mob, no player).
+    for (const auto& [id, command] : commandRuns) {
+        const LocalMinecart* cart = localMinecart(id);
+        if (cart == nullptr) continue;
+        runCommandAs(command, false, -1, CommandOrigin{cart->body.x, cart->body.y, cart->body.z, 0.0f, 0.0f}, 0);
     }
     // MinecartTNT.explode: the blast is 4, and grows with the speed the cart had (up to 5 of it); the cart is gone when it goes off. Done after the loop,
     // since a blast removes blocks and carts.
@@ -479,6 +492,7 @@ std::vector<SavedMinecart> GameSession::savedMinecarts() const {
         for (int slot = 0; slot < cart.items.size(); ++slot) c.items.push_back(cart.items.item(slot));
         c.fuel = cart.fuel;
         c.fuse = cart.fuse;
+        c.command = cart.command;
         c.pushX = cart.body.pushX;
         c.pushZ = cart.body.pushZ;
         out.push_back(std::move(c));
@@ -504,6 +518,7 @@ void GameSession::loadMinecarts(const std::vector<SavedMinecart>& minecarts) {
         cart.items = SimpleContainer(cartStorageSize(cart.type));
         cart.fuel = saved.fuel;
         cart.fuse = saved.fuse;
+        cart.command = saved.command;
         cart.body.pushX = saved.pushX;
         cart.body.pushZ = saved.pushZ;
         for (std::size_t slot = 0; slot < saved.items.size() && slot < static_cast<std::size_t>(cart.items.size()); ++slot) cart.items.setItem(static_cast<int>(slot), saved.items[slot]);
