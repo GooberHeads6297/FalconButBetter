@@ -92,6 +92,7 @@ float voicePitch(std::string_view species, bool baby, float jitter) {
 /// EntityType.eyeHeight for the species whose eyes are not at 0.85 of their box (0: the default). Baby scaling is applied by applyAgeSize.
 float mobEyeHeight(std::string_view species) {
     if (species == "cow") return 1.3f;
+    if (species == "sheep") return 1.235f;
     // (more species here)
     return 0.0f;
 }
