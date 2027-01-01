@@ -196,7 +196,11 @@ bool ContainerMenu::bundleClick(Slot& slot, bool primary) {
     if (!slot.mayPickup(player_)) return false;
     if (carriedBundle && primary && slot.hasItem()) {
         ItemStack in = slot.getItem();
-        if (!slot.allowModification(player_) || bundle::insert(carried_, in) == 0) return false;
+        if (!slot.allowModification(player_)) return false;
+        if (bundle::insert(carried_, in) == 0) {  // nothing fits: the click is still taken, with the fail sound (not a swap)
+            player_.bundleSound(BundleSound::InsertFail);
+            return true;
+        }
         player_.bundleSound(BundleSound::Insert);
         const ItemStack taken = slot.getItem();
         slot.setByPlayer(in);
@@ -209,7 +213,11 @@ bool ContainerMenu::bundleClick(Slot& slot, bool primary) {
         if (!left.isEmpty()) (void)bundle::insert(carried_, left);  // (what the slot would not take goes back)
     } else if (slotBundle && primary && !carried_.isEmpty()) {
         ItemStack held = slot.getItem();
-        if (!slot.allowModification(player_) || bundle::insert(held, carried_) == 0) return false;
+        const int moved = slot.allowModification(player_) ? bundle::insert(held, carried_) : 0;
+        if (moved == 0) {  // BundleItem.overrideOtherStackedOnMe: nothing fits, the click is still taken, with the fail sound
+            player_.bundleSound(BundleSound::InsertFail);
+            return true;
+        }
         player_.bundleSound(BundleSound::Insert);
         slot.setByPlayer(std::move(held));
     } else if (slotBundle && !primary && carried_.isEmpty()) {
