@@ -823,6 +823,22 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
             hands->valid = true;
         }
         if (const EntityPart* leftArm = model.find("left_arm")) column(mul(root, partTransform(*leftArm)), hands->left);
+        // FoxHeldItemLayer: the item sits in the mouth, on the head's pivot, turned with the head (yRot is the head's turn against the body and xRot
+        // the look's pitch, which is what the game's render state holds), then tipped a quarter over. A fox's head roll and its sleep are not known
+        // here, so the roll is at rest and the fox is awake.
+        if (type == "fox") {
+            if (const EntityPart* head = model.find("head")) {
+                Xf at = mul(root, translation({head->offset[0] / 16.0, head->offset[1] / 16.0, head->offset[2] / 16.0}));
+                if (pose.baby) at = mul(at, scaling({0.75, 0.75, 0.75}));
+                at = mul(at, rotY(static_cast<double>(pose.headYaw * kDegrees)));
+                at = mul(at, rotX(static_cast<double>(pose.headPitch * kDegrees)));
+                const std::array<double, 3> mouthAt = pose.baby ? std::array<double, 3>{0.06, 0.26, -0.5} : std::array<double, 3>{0.06, 0.27, -0.5};
+                at = mul(at, translation(mouthAt));
+                at = mul(at, rotX(kPi / 2.0));
+                column(at, hands->mouth);
+                hands->mouthValid = true;
+            }
+        }
     }
     const std::array<bool, 7> all = {true, true, true, true, true, true, true};
     std::vector<Vertex> vertices;

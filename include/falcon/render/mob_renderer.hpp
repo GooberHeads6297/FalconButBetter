@@ -85,6 +85,8 @@ struct MobHands {
     std::array<double, 16> left{};
     bool valid = false;
     std::array<double, 16> carried{};  // where an enderman's block goes (CarriedBlockLayer), from the block's own 0..1 space
+    std::array<double, 16> mouth{};    // where a fox's item is held (FoxHeldItemLayer), valid when mouthValid
+    bool mouthValid = false;
 };
 
 // The mobs of a server, drawn from the game's own models (entity-models.json) and pictures (textures/entity): the mob types in the table of mob_renderer.cpp (about fifty of

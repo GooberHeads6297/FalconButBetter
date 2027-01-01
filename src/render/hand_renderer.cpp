@@ -1110,6 +1110,28 @@ void HandRenderer::renderCarriedBlock(WorldRenderer& world, const Matrix4f& view
     world.drawHeld(viewProj * pose.toFloat(), pose.toFloat(), IrisObject::Entities, vertices, fogColor_, fogRange_, envFog_, model.texture, model.sheet);
 }
 
+void HandRenderer::renderItemAt(WorldRenderer& world, const Matrix4f& viewProj, const ItemStack& stack, const std::array<double, 16>& place, int sky, int block) {
+    if (stack.isEmpty()) return;
+    const DisplayModel& model = modelFor(stack, "ground", ItemIcons::stackProperties(stack));
+    if (model.empty) return;
+    gl::Enable(gl::DEPTH_TEST);
+    gl::Enable(gl::CULL_FACE);
+    gl::CullFace(gl::BACK);
+    gl::FrontFace(gl::CCW);
+    gl::Disable(gl::BLEND);
+    M4 at;
+    at.m = place;
+    // The ground display is the one a dropped item uses (ItemStackRenderState for the fox's item), centred on its own 0..1 model.
+    const M4 pose = at * applyTransform(model.transform, false) * translate(-0.5, -0.5, -0.5);
+    std::vector<MeshVertex> vertices = model.vertices;
+    for (MeshVertex& v : vertices) {
+        v.sky = static_cast<std::uint8_t>(sky * 17);
+        v.block = static_cast<std::uint8_t>(block * 17);
+    }
+    world.drawHeld(viewProj * pose.toFloat(), pose.toFloat(), IrisObject::Entities, vertices, fogColor_, fogRange_, envFog_, model.texture, model.sheet);
+    gl::FrontFace(gl::CCW);
+}
+
 void HandRenderer::renderBlockEntities(WorldRenderer& world, const Matrix4f& viewProj, const std::vector<FallingBlock>& falling, const std::vector<PrimedTnt>& tnt,
                                        const std::array<double, 3>& cam, double partialTick) {
     if (falling.empty() && tnt.empty()) return;
