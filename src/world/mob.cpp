@@ -152,6 +152,7 @@ float mobEyeHeight(std::string_view species) {
     if (species == "cod") return 0.195f;
     if (species == "salmon") return 0.26f;
     if (species == "pufferfish") return 0.455f;
+    if (species == "tropical_fish") return 0.26f;
     // (more species here)
     return 0.0f;
 }
