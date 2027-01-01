@@ -58,6 +58,7 @@ constexpr EffectColor kEffectColors[] = {
     {"hero_of_the_village", 0x44FF44},
     {"trial_omen", 0x16A6A6},
     {"raid_omen", 0xDE4058},
+    {"freezing", 0x9EEEEE},
     {"breath_of_the_nautilus", 0x00FFEE},
 };
 
