@@ -732,6 +732,13 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
                 if (leftArm != nullptr) { leftArm->rotation[0] = -kPi / 2.0f; leftArm->rotation[1] = 0.3f; leftArm->rotation[2] = 0.0f; }
             }
         }
+        if (type == "drowned" && pose.aggressive && pose.mainHand == "trident") {  // HumanoidModel.poseRightArm, THROW_TRIDENT (DrownedRenderer): the arm is cocked back from its walk swing, with no turn. animateZombieArms leaves a throwing arm alone, so this comes after the zombie arms above.
+            if (rightArm != nullptr) {
+                const float walkSwing = std::cos(p + kPi) * 2.0f * s * 0.5f;
+                rightArm->rotation[0] = walkSwing * 0.5f - kPi;
+                rightArm->rotation[1] = 0.0f;
+            }
+        }
         if (type == "spider" || type == "cave_spider") {  // SpiderModel.setupAnim: the legs step as the spider walks
             const char* legs[8] = {"leg1", "leg2", "leg3", "leg4", "leg5", "leg6", "leg7", "leg8"};
             for (int i = 0; i < 8; ++i) {
