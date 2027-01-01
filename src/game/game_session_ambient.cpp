@@ -109,6 +109,12 @@ void GameSession::tickAmbientParticles() {
             }
         }
     }
+    // DragonFireball.getTrailParticle: a dragon's fireball trails breath particles as it flies.
+    if (!remote_ && mobSim_ != nullptr) {
+        for (const Projectile& shot : mobSim_->projectiles()) {
+            if (shot.kind == Projectile::Kind::DragonFireball && shot.age < 10000) particles_.spawnNamed("dragon_breath", shot.x, shot.y, shot.z, 0.0, 0.0, 0.0);
+        }
+    }
     tickBlasts();
     if (!remote_ && mobSim_ != nullptr) {
         for (const Mob& m : mobSim_->mobs()) {
