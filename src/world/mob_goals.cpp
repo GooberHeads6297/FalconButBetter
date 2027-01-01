@@ -250,6 +250,25 @@ bool tickGoals(MobActs& a) {
             return true;
         }
     }
+    // IronGolem's OfferFlowerGoal (priority 5, below the attack): on a bright day, one tick in 8000, a villager within six blocks is given a poppy. It is
+    // held out for the goal's 200 ticks (400 reduced by Goal.reducedTickDelay), the golem looks at the villager, and the poppy is put away when it stops.
+    // (Only the villager is a candidate here: the game's other candidate, the copper golem, takes the poppy on its antenna.) The light is the sky
+    // darkening under 4 (Level.isBrightOutside); a fixed-time world (the Nether, the End) is not told apart.
+    if (id == "iron_golem") {
+        if (m.target != 0) m.offerFlowerTick = 0;  // (an attack, a higher goal, stops the offer: OfferFlowerGoal.stop)
+        if (m.offerFlowerTick == 0 && a.in.darkSteps < 4.0f && a.randomInt(8000) == 0) {
+            if (Mob* villager = nearest(a, 6.0, [](const Mob& o) { return std::string_view(o.species->id) == "villager"; })) {
+                m.offerFlowerTick = 200;
+                m.offerFlowerTo = villager->id;
+            }
+        }
+        if (m.offerFlowerTick > 0) {
+            if (const Mob* to = a.mobs.find(m.offerFlowerTo)) a.lookAt(to->x, to->eyeY(), to->z);
+            a.stop();
+            if (--m.offerFlowerTick == 0) m.offerFlowerTo = 0;
+            return true;
+        }
+    }
     // SnowGolem.registerGoals: a snowball a second at any monster within ten blocks (RangedAttackGoal, 1.6 fast and twelve astray).
     if (id == "snow_golem") {
         if (m.shootCooldown > 0) --m.shootCooldown;

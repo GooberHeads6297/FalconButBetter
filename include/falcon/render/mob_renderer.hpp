@@ -77,6 +77,7 @@ struct MobPose {
     int professionLevel = 0;
     bool aggressive = false;  // an illager that is attacking: its arms come apart and what it holds shows
     bool casting = false;     // an evoker or illusioner in the middle of a spell
+    bool flowerOffered = false;  // an iron golem holding a poppy out (IronGolemRenderState.flowerBlock)
 };
 
 // Where a mob's arms are this frame (the same 4x4 column-major form BodyHands carries), so a held item can be put in the hand.
@@ -85,6 +86,8 @@ struct MobHands {
     std::array<double, 16> left{};
     bool valid = false;
     std::array<double, 16> carried{};  // where an enderman's block goes (CarriedBlockLayer), from the block's own 0..1 space
+    std::array<double, 16> flower{};   // where an iron golem's poppy goes (IronGolemFlowerLayer), valid when flowerValid
+    bool flowerValid = false;
     std::array<double, 16> mouth{};    // where a fox's item is held (FoxHeldItemLayer), valid when mouthValid
     bool mouthValid = false;
 };

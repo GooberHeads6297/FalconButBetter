@@ -839,6 +839,19 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
                 hands->mouthValid = true;
             }
         }
+        // IronGolemFlowerLayer: the poppy, a block at half size, in the right arm (IronGolemModel.getFlowerHoldingArm), held out and tipped a quarter over.
+        if (type == "iron_golem" && pose.flowerOffered) {
+            if (const EntityPart* arm = model.find("right_arm")) {
+                Xf at = mul(root, partTransform(*arm));
+                at = mul(at, translation({-1.1875, 1.0625, -0.9375}));
+                at = mul(at, translation({0.5, 0.5, 0.5}));
+                at = mul(at, scaling({0.5, 0.5, 0.5}));
+                at = mul(at, rotX(-kPi / 2.0));
+                at = mul(at, translation({-0.5, -0.5, -0.5}));
+                column(at, hands->flower);
+                hands->flowerValid = true;
+            }
+        }
     }
     const std::array<bool, 7> all = {true, true, true, true, true, true, true};
     std::vector<Vertex> vertices;

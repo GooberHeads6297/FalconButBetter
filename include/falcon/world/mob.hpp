@@ -191,6 +191,8 @@ struct Mob {
     bool jockeyed = false;  // carries a rider that says where to go (a chicken under a baby zombie); found again each tick
     bool leashed = false;   // on a lead (Leashable), held by the player or by a fence
     bool tied = false;      // ... a fence, the one at `post` (the game's LeashFenceKnotEntity)
+    int offerFlowerTick = 0;  // an iron golem's poppy held out while above 0 (IronGolem.offerFlowerTick, OfferFlowerGoal's tick; not saved, as the game does not save it)
+    int offerFlowerTo = 0;    // the villager it is held out to (its id), 0 for none
     std::array<int, 3> post{};
     // Where the other end of the lead is, for a mob that is on one.
     [[nodiscard]] std::array<double, 3> leadHolder(const std::array<double, 3>& player) const {
