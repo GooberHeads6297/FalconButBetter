@@ -117,6 +117,35 @@ void addTemplateLines(std::vector<TooltipLine>& lines, const std::string& kind, 
     lines.push_back({" " + language.get(key + kind + ".ingredients"), kTooltipBlue});
 }
 
+// ArmorTrim.addToTooltip: "Upgrade:" in grey, then the pattern and the material, both in the material's colour. The colours are the
+// data's trim_material files (description.color), which a tooltip has no other place to read from.
+void addTrimLines(std::vector<TooltipLine>& lines, const ItemStack& stack, const Language& language) {
+    const std::string_view trim = componentValue(stack.components, "trim");
+    if (trim.empty()) return;
+    const auto plain = [](std::string_view text) {
+        if (text.size() >= 2 && text.front() == '"') text = text.substr(1, text.size() - 2);
+        if (text.starts_with("minecraft:")) text.remove_prefix(10);
+        return text;
+    };
+    const std::string_view material = plain(compoundField(trim, "material"));
+    const std::string_view pattern = plain(compoundField(trim, "pattern"));
+    struct MaterialColour {
+        std::string_view id;
+        std::uint32_t rgb;
+    };
+    static constexpr MaterialColour kColours[] = {{"amethyst", 0x9A5CC6u}, {"copper", 0xB4684Du},  {"diamond", 0x6EECD2u}, {"emerald", 0x11A036u},
+                                                  {"gold", 0xDEB12Du},     {"iron", 0xECECECu},    {"lapis", 0x416E97u},   {"netherite", 0x625859u},
+                                                  {"quartz", 0xE3D4C4u},   {"redstone", 0x971607u}, {"resin", 0xFC7812u}};
+    const MaterialColour* colour = nullptr;
+    for (const MaterialColour& c : kColours) {
+        if (c.id == material) colour = &c;
+    }
+    if (colour == nullptr || pattern.empty()) return;
+    lines.push_back({language.get("item.minecraft.smithing_template.upgrade"), kTooltipGray});
+    lines.push_back({" " + language.get("trim_pattern.minecraft." + std::string(pattern)), 0xFF000000u | colour->rgb});
+    lines.push_back({" " + language.get("trim_material.minecraft." + std::string(material)), 0xFF000000u | colour->rgb});
+}
+
 // The firework colours of a component's "[I;1,2]" list by the dye they came from ("Red, Custom").
 std::string colorNames(std::string_view list, const Language& language) {
     std::string out;
@@ -185,6 +214,7 @@ void appendComponentTooltip(std::vector<TooltipLine>& lines, const ItemStack& st
     } else if (name.ends_with("_armor_trim_smithing_template")) {
         addTemplateLines(lines, "armor_trim", language);
     }
+    addTrimLines(lines, stack, language);
     // Fireworks.addToTooltip: how long a rocket flies.
     if (name == "firework_rocket") {
         const int flight = projectiles::rocketFlightDuration(stack.components);
