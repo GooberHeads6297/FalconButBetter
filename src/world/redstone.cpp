@@ -1795,7 +1795,9 @@ void Redstone::runScheduled(int x, int y, int z) {
                     toggles.clear();
                     burned_.insert(pos);
                     host_.setBlock(x, y, z, registry_.with(b, "lit", "false"));
-                    snd("random.fizz", 0.5f, 1.5f, x, y, z);
+                    // (level event 1502 on the client: REDSTONE_TORCH_BURNOUT at 0.5, pitch 2.6 plus or minus 0.8 of two randoms)
+                    const float pitch = 2.6f + (static_cast<float>(rng_() % 1000) / 1000.0f - static_cast<float>(rng_() % 1000) / 1000.0f) * 0.8f;
+                    snd("block.redstone_torch.burnout", 0.5f, pitch, x, y, z);
                     schedule(x, y, z, 160);
                     return;
                 }
