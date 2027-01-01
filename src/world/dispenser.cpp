@@ -308,8 +308,7 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
         case DispenseKind::Rocket:
             // ProjectileDispenseBehavior with the rocket's DispenseConfig: half a block a tick, shot at an angle (no climb of its own).
             plan.kind = DispenseKind::Rocket;
-            plan.velocity = shotVelocity(face, world);
-            for (double& d : plan.velocity) d *= 0.5 / kShotSpeed;
+            plan.velocity = shotVelocity(face, world, 0.5, 1.0);
             return plan;
         case DispenseKind::Equip:
             plan.kind = DispenseKind::Equip;  // (who is there is the caller's to see)
