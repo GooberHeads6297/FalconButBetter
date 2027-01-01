@@ -161,7 +161,10 @@ void GameSession::tickFishing() {
         if (const EnchantmentRegistry* registry = enchantments()) lureReduction = enchantmentEffectValue(rod, "fishing_time_reduction", *registry);
     }
     hook.timeReductionTicks = static_cast<int>(std::lround(lureReduction * 20.0f));
-    if (hook.tick(fishingLevel(), rng_)) {  // the bite: the dip and the splash
+    hook.wake.clear();
+    const bool bit = hook.tick(fishingLevel(), rng_);
+    for (const auto& w : hook.wake) particles_.spawnNamed(w.name, w.x, w.y, w.z, w.vx, w.vy, w.vz);  // (the wake of FishingHook.catchingFish)
+    if (bit) {  // the bite: the dip and the splash
         const std::array<double, 3> at = {hook.x, hook.y, hook.z};
         playWorldSound("entity.fishing_bobber.splash", SoundSource::Neutral, 0.25f, 1.0f + (randomFloat() - randomFloat()) * 0.4f, &at);
         falcon::log::line("a fish is biting the bobber at %.2f %.2f %.2f (%s water)\n", hook.x, hook.y, hook.z, hook.openWater ? "open" : "not open");

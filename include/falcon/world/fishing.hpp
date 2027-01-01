@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <functional>
 #include <random>
+#include <vector>
 
 namespace falcon {
 
@@ -100,6 +101,15 @@ struct FishingBobber {
     int groundTicks = 0;          // FishingHook.life
     int dimension = 0;            // the dimension it was cast in (a bobber does not swim through a portal)
     int timeReductionTicks = 0;   // lure: what the rod takes off the wait it rolls (the data's fishing_time_reduction, five seconds a level)
+    double fishAngle = 0.0;       // FishingHook.fishAngle: the degrees the wake points, which wander while a fish is on its way
+    // A particle the wake of this tick puts out (FishingHook.catchingFish's sendParticles). The bobber has no particle system, so the
+    // caller spawns these and clears the list before each tick.
+    struct WakeParticle {
+        const char* name;
+        double x, y, z;
+        double vx, vy, vz;
+    };
+    std::vector<WakeParticle> wake;
 
     [[nodiscard]] bool biting() const { return biteTicks > 0; }  // a right click now catches something
     [[nodiscard]] bool floating() const { return state == State::Floating; }
@@ -167,7 +177,24 @@ struct FishingBobber {
         return bit;
     }
 
-    // The game's clock of the bite (FishingHook.catchingFish): a tick of the wait is a step of one, two when it rains on the bobber (a
+    // FishingHook.catchingFish's wake while a fish is on its way: the angle wanders (a triangle of 9.188 degrees either side), and the
+    // point over the water below that the angle and the wait reach (a tenth of a block a tick of the wait) is where a bubble rises one
+    // time in seven, and two fishing particles leave across the wake.
+    void makeWake(const FishingLevel& level, std::mt19937& random) {
+        fishAngle += (fishing::nextFloat(random) - fishing::nextFloat(random)) * 9.188;
+        const double radians = fishAngle * 0.017453292;
+        const double s = std::sin(radians), c = std::cos(radians);
+        const double reach = static_cast<double>(approachTicks) * 0.1;
+        const double px = x + s * reach, pz = z + c * reach, py = std::floor(y) + 1.0;
+        double top = 0.0;
+        if (!level.water || !level.water(px, py - 1.0, pz, top)) return;
+        if (fishing::nextFloat(random) < 0.15) wake.push_back({"bubble", px, py - 0.1, pz, s, 0.1, c});
+        const double fx = s * 0.04, fz = c * 0.04;
+        wake.push_back({"fishing", px, py, pz, fz, 0.01, -fx});
+        wake.push_back({"fishing", px, py, pz, -fz, 0.01, fx});
+    }
+
+    // The game's clock of the bite (FishingHook.catchingFish). a tick of the wait is a step of one, two when it rains on the bobber (a
     // quarter of them) and none while the sky is out of sight over it (half of them). True on the tick of the bite.
     bool catchingFish(const FishingLevel& level, std::mt19937& random) {
         int step = 1;
@@ -187,7 +214,10 @@ struct FishingBobber {
         }
         if (approachTicks > 0) {
             approachTicks -= step;
-            if (approachTicks > 0) return false;
+            if (approachTicks > 0) {
+                makeWake(level, random);
+                return false;
+            }
             biteTicks = fishing::nextInt(random, fishing::kMinBiteTicks, fishing::kMaxBiteTicks);
             return true;
         }
