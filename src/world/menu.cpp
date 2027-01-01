@@ -420,7 +420,8 @@ void ContainerMenu::doClick(int slotIndex, int button, ClickType type) {
 // ---------------------------------------------------------------------------------------------------------------
 // The survival inventory
 
-void ResultSlot::onTake(const MenuPlayer& player, const ItemStack&) {
+void ResultSlot::onTake(const MenuPlayer& player, const ItemStack& taken) {
+    if (player.craftedHook) player.craftedHook(taken);
     // Uses up one of each ingredient: the crafted part of the grid (the game's CraftingInput.Positioned).
     std::vector<ItemStack> grid;
     for (int i = 0; i < gridWidth_ * gridHeight_; ++i) grid.push_back(craftSlots_.item(i));

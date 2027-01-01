@@ -33,6 +33,8 @@ struct MenuPlayer {
     // Items thrown out of the menu (Q, a click outside, a full inventory). The game spawns an item entity; here the
     // stack only goes to this function, so a test can see what was dropped.
     std::function<void(const ItemStack&)> dropHook;
+    // A crafting result taken out of a menu (ResultSlot.onTake): the game's ItemStack.onCraftedBy, which counts the "crafted" statistic.
+    std::function<void(const ItemStack&)> craftedHook;
     void drop(const ItemStack& stack) const {
         if (!stack.isEmpty() && dropHook) dropHook(stack);
     }

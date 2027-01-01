@@ -337,6 +337,9 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
     menuPlayer.dropHook = [this](const ItemStack& thrown) {
         if (!remote_) dropFromPlayer(thrown);  // (on a server the click is told to it and it throws the item)
     };  // (Player.drop: a click outside the menu throws it)
+    menuPlayer.craftedHook = [this](const ItemStack& made) {  // ItemStack.onCraftedBy: Stats.ITEM_CRAFTED, by the count taken
+        if (!remote_) addStat("crafted/" + made.type().name, made.count);
+    };
     inventoryMenu_ = std::make_unique<InventoryMenu>(menuPlayer);
     waterFogs_ = WaterFogTable::load(dataRoot_);  // the biomes' water fog colours (data/.../worldgen/biome)
     {
