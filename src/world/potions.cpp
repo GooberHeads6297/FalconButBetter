@@ -58,6 +58,7 @@ constexpr EffectColor kEffectColors[] = {
     {"hero_of_the_village", 0x44FF44},
     {"trial_omen", 0x16A6A6},
     {"raid_omen", 0xDE4058},
+    {"breath_of_the_nautilus", 0x00FFEE},
 };
 
 constexpr int kWindChargedColor = 0xBDC9FF;  // (not in the array above: its colour is not one this table knew from before)
