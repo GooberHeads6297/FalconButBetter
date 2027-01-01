@@ -59,7 +59,8 @@ int ambientSoundInterval(std::string_view species) {
 }
 
 // LivingEntity.getSoundVolume: the volume of a mob's hurt, death and ambient sounds (1.0 unless the class says otherwise).
-float soundVolume(std::string_view species) {
+float soundVolume(std::string_view species, int size) {
+    if (species == "slime") return 0.4f * static_cast<float>(size);  // AbstractCubeMob.getSoundVolume: 0.4 times the size
     if (species == "bat") return 0.1f;  // Bat.getSoundVolume
     if (species == "cow") return 0.4f;  // AbstractCow.getSoundVolume
     if (species == "mooshroom") return 0.4f;  // AbstractCow.getSoundVolume
@@ -903,7 +904,7 @@ bool Mobs::hurt(int id, float amount, double fromX, double fromZ, float knockbac
     if (knockback > 0.0f && !dragon) push(id, knockback, fromX - m->x, fromZ - m->z);  // (pushed away from where the blow came from; the dragon keeps its course)
     const bool hostile = m->species->kind != MobKind::Passive;
     const std::string base = std::string("entity.") + m->species->id + ".";
-    if (host_.sound && !m->dead()) host_.sound(base + "hurt", m->x, m->y + 0.5, m->z, soundVolume(m->species->id), voicePitch(m->species->id, m->baby(), random() - random()), hostile);
+    if (host_.sound && !m->dead()) host_.sound(base + "hurt", m->x, m->y + 0.5, m->z, soundVolume(m->species->id, m->size), voicePitch(m->species->id, m->baby(), random() - random()), hostile);
     m->ambientTimer = -ambientSoundInterval(m->species->id);  // (LivingEntity.playHurtSound: resetAmbientSoundTime, so the ambient sound waits again after a hurt)
     if (dragon) {
         // EnderDragon.hurt / handleKillingBlow: a sitting dragon that has taken more than a quarter of its health in a perch gets up; a killing blow while sitting ends
@@ -970,7 +971,7 @@ void Mobs::die(Mob& m) {
     }
     const bool byPlayer = m.lastHurt < 0.0f;
     const bool hostile = m.species->kind != MobKind::Passive;
-    if (host_.sound) host_.sound(std::string("entity.") + m.species->id + ".death", m.x, m.y + 0.5, m.z, soundVolume(m.species->id), voicePitch(m.species->id, m.baby(), random() - random()), hostile);
+    if (host_.sound) host_.sound(std::string("entity.") + m.species->id + ".death", m.x, m.y + 0.5, m.z, soundVolume(m.species->id, m.size), voicePitch(m.species->id, m.baby(), random() - random()), hostile);
     if (m.mount.saddled && host_.dropItem) {  // (a saddle is the player's own: it is always given back)
         if (const auto saddle = itemRegistry().find("saddle")) host_.dropItem(ItemStack(*saddle, 1), m.x, m.y + 0.3, m.z);
     }
@@ -3152,7 +3153,7 @@ void Mobs::tickMob(Mob& m, const MobTick& in) {
         // Ambient sounds: LivingEntity ambient timer (one in a thousand a tick, once the counter is up).
         if (randomInt(1000) < m.ambientTimer++) {
             m.ambientTimer = -ambientSoundInterval(sp.id);
-            if (host_.sound) host_.sound(std::string("entity.") + sp.id + ".ambient", m.x, m.y + 0.5, m.z, soundVolume(sp.id), voicePitch(sp.id, m.baby(), random() - random()), sp.kind != MobKind::Passive);
+            if (host_.sound) host_.sound(std::string("entity.") + sp.id + ".ambient", m.x, m.y + 0.5, m.z, soundVolume(sp.id, m.size), voicePitch(sp.id, m.baby(), random() - random()), sp.kind != MobKind::Passive);
         }
     }
 
