@@ -134,6 +134,35 @@ bool useOnBlockOnly(const std::filesystem::path& base, const nlohmann::json& loc
     return !c.blocks.empty() && !c.items.empty();
 }
 
+// A location trigger's player predicate, when it is only a minecraft:location with biomes, a dimension and a y range (the other keys are not known here).
+bool locationOnly(const std::filesystem::path& base, const nlohmann::json& player, AdvancementDef::Criterion& c) {
+    if (!player.is_object() || !player.contains("predicate") || !player["predicate"].is_object()) return false;
+    const nlohmann::json& predicate = player["predicate"];
+    if (predicate.size() != 1 || !predicate.contains("minecraft:location") || !predicate["minecraft:location"].is_object()) return false;
+    const nlohmann::json& location = predicate["minecraft:location"];
+    for (const auto& [key, value] : location.items()) {
+        if (key == "biomes") {
+            if (!plainNames(value, c.biomes)) return false;  // (a #tag of biomes is not known here)
+        } else if (key == "dimension") {
+            if (!value.is_string()) return false;
+            c.dimension = withoutNamespace(value.get<std::string>());
+        } else if (key == "position") {
+            if (!value.is_object() || value.size() != 1 || !value.contains("y") || !value["y"].is_object()) return false;
+            const nlohmann::json& y = value["y"];
+            for (const auto& [bound, number] : y.items()) {
+                if (!number.is_number()) return false;
+                if (bound == "min") c.yMin = number.get<double>();
+                else if (bound == "max") c.yMax = number.get<double>();
+                else return false;
+            }
+            c.hasY = true;
+        } else {
+            return false;
+        }
+    }
+    return !c.biomes.empty() || !c.dimension.empty() || c.hasY;
+}
+
 // What an event must be about, from a criterion's conditions.
 void readEventConditions(const std::filesystem::path& base, const nlohmann::json& conditions, AdvancementDef::Criterion& c) {
     for (const auto& [key, value] : conditions.items()) {
@@ -144,6 +173,8 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
         } else if (key == "location") {  // (placed_block: the block placed is the one named; item_used_on_block: the block clicked and the item held)
             const bool known = c.trigger == "minecraft:item_used_on_block" ? useOnBlockOnly(base, value, c) : matchBlockOnly(base, value, c.blocks);
             if (!known) c.unchecked = true;
+        } else if (key == "player" && c.trigger == "minecraft:location") {  // LocationTrigger: the player is where the predicate says
+            if (!locationOnly(base, value, c)) c.unchecked = true;
         } else if (key == "loot_tables") {  // ContainerLootTrigger: the loot tables named
             if (!plainNames(value, c.lootTables)) c.unchecked = true;
         } else if (key == "recipes") {  // RecipeCraftedTrigger: the recipe ids named in "recipes"
@@ -161,6 +192,12 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
 
 bool met(const AdvancementDef::Criterion& c, const AdvancementContext& context) {
     if (c.trigger == "minecraft:tick") return true;
+    if (c.trigger == "minecraft:location") {  // (an unchecked one asks for something Falcon cannot see, so it is never met)
+        if (c.unchecked || (c.biomes.empty() && c.dimension.empty() && !c.hasY)) return false;
+        if (!c.biomes.empty() && c.biomes.count(context.biome) == 0) return false;
+        if (!c.dimension.empty() && c.dimension != context.dimension) return false;
+        return !c.hasY || (context.y >= c.yMin && context.y <= c.yMax);
+    }
     if (c.trigger == "minecraft:changed_dimension") return !c.dimension.empty() && c.dimension == context.dimension;
     if (c.trigger == "minecraft:inventory_changed") {
         if (c.itemSets.empty()) return false;

@@ -33,7 +33,10 @@ struct AdvancementDef {
         std::set<std::string> entities, items, blocks;  // what an event must be about (empty: anything)
     std::set<std::string> potions;                  // brewed_potion: the potions it is about (empty: any)
         std::set<std::string> recipes;
-        std::set<std::string> lootTables;  // player_generates_container_loot: the loot tables it is about  // recipe_crafted: the recipe ids it is about (a smithing trim's is its file's name; empty: any)
+        std::set<std::string> lootTables;  // player_generates_container_loot: the loot tables it is about
+        std::set<std::string> biomes;      // location: the biomes the player is in (empty: any); the dimension is `dimension` as for changed_dimension
+        bool hasY = false;                 // location: position.y is bounded by yMin and yMax
+        double yMin = 0.0, yMax = 0.0;  // recipe_crafted: the recipe ids it is about (a smithing trim's is its file's name; empty: any)
         bool unchecked = false;                         // it asks for something Falcon cannot tell, so no event meets it
     };
     std::map<std::string, Criterion> criteria;
@@ -49,6 +52,8 @@ struct AdvancementDef {
 struct AdvancementContext {
     std::set<std::string> items;  // the names of the items in the inventory ("cobblestone")
     std::string dimension = "overworld";
+    std::string biome;  // the biome at the player's feet, without its namespace ("plains")
+    double y = 0.0;     // the player's feet
 };
 
 class AdvancementTree {

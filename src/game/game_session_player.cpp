@@ -17,6 +17,7 @@
 #include "falcon/world/powder_snow.hpp"
 #include "falcon/world/projectile_rules.hpp"
 #include "falcon/world/water_fog.hpp"
+#include "falcon/worldgen/overworld_generator.hpp"
 #include "falcon/worldgen/underground.hpp"
 
 #include <algorithm>
@@ -933,6 +934,11 @@ void GameSession::checkAdvancements() {
         if (!stack.isEmpty()) context.items.insert(stack.type().name);
     }
     context.dimension = dimension_ == 1 ? "the_nether" : dimension_ == 2 ? "the_end" : "overworld";
+    context.y = player_.y;
+    if (const worldgen::OverworldGenerator* generator = activeGenerator(); generator != nullptr) {  // (Level.getBiome at the feet)
+        const std::string_view biome = generator->biomeNameAt(static_cast<int>(std::floor(player_.x)), static_cast<int>(std::floor(player_.y)), static_cast<int>(std::floor(player_.z)));
+        context.biome = biome.starts_with("minecraft:") ? std::string(biome.substr(10)) : std::string(biome);
+    }
     advancementTree_->evaluate(advancements_, context, [this](const AdvancementDef& d) {
         advancements_.erase(d.id);  // (grantAdvancement adds it again and tells the chat)
         grantAdvancement(d.id);
