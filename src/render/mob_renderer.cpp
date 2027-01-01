@@ -193,6 +193,7 @@ std::string variantPicture(const std::string& type, int variant, const char* usu
     if (type == "wither" && variant == 1) return "wither/wither_invulnerable";
     if (type == "vex" && variant == 1) return "illager/vex_charging";
     if (type == "frog") return variant == 1 ? "frog/frog_warm" : variant == 2 ? "frog/frog_cold" : usual;
+    if (type == "mooshroom") return variant == 1 ? "cow/mooshroom_brown" : usual;  // (MushroomCow: red is the usual, brown is the other variant)
     return usual;
 }
 
