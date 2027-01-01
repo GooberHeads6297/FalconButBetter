@@ -996,7 +996,7 @@ void GameSession::die() {
     if (mobSim_ && !remote_) {
         std::vector<std::string> ids;
         for (const ActiveEffect& e : effects_) ids.push_back(e.id);
-        mobSim_->bodyDied(player_.x, player_.y, player_.z, ids);
+        mobSim_->bodyDied(player_.x, player_.y, player_.z, ids, gameRuleOn("mob_griefing"));
     }
     // LivingEntity.die: the killer's kind is counted as killed_by when the last mob to hit the player is still its credit (100 ticks).
     if (!remote_ && !attackerSpecies_.empty() && gameTime_ - attackerTick_ < 100) addStat("killed_by/" + attackerSpecies_);

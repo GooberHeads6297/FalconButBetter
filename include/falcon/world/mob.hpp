@@ -490,7 +490,7 @@ public:
     // A body that is hurt with the infested effect brings silverfish out (InfestedMobEffect.onMobHurt); the spawns are queued for the next tick.
     void bodyHurt(double x, double y, double z, const std::vector<std::string>& effects);
     // A killed body with the oozing effect leaves slimes behind (OozingMobEffect.onMobRemoved); the slimes are queued for the next tick.
-    void bodyDied(double x, double y, double z, const std::vector<std::string>& effects);
+    void bodyDied(double x, double y, double z, const std::vector<std::string>& effects, bool mobGriefing);
     // ServerLevel.sendBlockUpdated: when a block's collision shape changed, a mob whose active path runs near that
     // block re-plans towards its target (PathNavigation.shouldRecomputePath + recomputePath).
     void blockUpdated(int x, int y, int z, Block before, Block after);
@@ -638,6 +638,7 @@ private:
     std::array<double, 2> playerAt_{};  // where the player stood at the last tick (a blow from there is one struck by hand)
     int ownerFoe_ = 0;  // the creature the player last struck: tamed wolves go for it (OwnerHurtTargetGoal)
     bool chargedBlast_ = false;  // a charged creeper's explosion is running: the next creature it kills leaves its head
+    bool mobGriefing_ = true;  // the game rule of the last tick (a weaving body's cobwebs need it)
     std::vector<std::function<void()>> queued_;  // the spawns and blocks an effect queued (bodyHurt, bodyDied), run at the start of the next tick
     const Level* level_ = nullptr;      // the level of the last tick (ServerLevel of the navigating mobs, for block updates between ticks)
     long long gameTime_ = 0;            // Level.getGameTime of the last tick

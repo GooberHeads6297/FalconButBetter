@@ -743,7 +743,31 @@ bool hasEffectId(const std::vector<std::string>& effects, std::string_view id) {
 
 // OozingMobEffect.onMobRemoved: a killed body with the effect leaves two slimes of size 2, fewer when the slimes already within two blocks would
 // crowd the spot past the cramming limit of 24. They are queued, as the silverfish are.
-void Mobs::bodyDied(double x, double y, double z, const std::vector<std::string>& effects) {
+void Mobs::bodyDied(double x, double y, double z, const std::vector<std::string>& effects, bool mobGriefing) {
+    if (mobGriefing && hasEffectId(effects, "weaving")) {
+        queued_.push_back([this, x, y, z] {
+            // WeavingMobEffect.spawnCobwebsRandomlyAround: two or three cobwebs (randomBetweenInclusive 2 to 3), each on air that rests on a solid
+            // block, one of fifteen tries a cell round the body, and never on the cell under another one placed here.
+            if (level_ == nullptr) return;
+            const BlockRegistry& registry = blockRegistry();
+            const auto cobweb = registry.find("cobweb");
+            if (!cobweb) return;
+            const int want = 2 + randomInt(2);
+            const int bx = static_cast<int>(std::floor(x)), by = static_cast<int>(std::floor(y)), bz = static_cast<int>(std::floor(z));
+            std::vector<std::array<int, 3>> chosen;
+            for (int tries = 0; tries < 15 && static_cast<int>(chosen.size()) < want; ++tries) {
+                const std::array<int, 3> c{bx + randomInt(3) - 1, by + randomInt(3) - 1, bz + randomInt(3) - 1};
+                const std::array<int, 3> below{c[0], c[1] - 1, c[2]};
+                if (std::find(chosen.begin(), chosen.end(), below) != chosen.end()) continue;
+                if (!registry.isAir(level_->block(c[0], c[1], c[2]))) continue;
+                if (!registry.state(level_->block(c[0], c[1] - 1, c[2])).has(kStateOpaqueCube)) continue;
+                chosen.push_back(c);
+            }
+            for (const auto& c : chosen) {
+                if (host_.setBlock) host_.setBlock(c[0], c[1], c[2], *cobweb);
+            }
+        });
+    }
     if (!hasEffectId(effects, "oozing")) return;
     queued_.push_back([this, x, y, z] {
         int near = 0;
@@ -1285,7 +1309,7 @@ void Mobs::die(Mob& m) {
             spill("redstone", bonus(4 + randomInt(5)));
         }
     }
-    bodyDied(m.x, m.y, m.z, effectIdsOf(m.effects));
+    bodyDied(m.x, m.y, m.z, effectIdsOf(m.effects), mobGriefing_);
     // The experience a kill pays is dropped where the mob fell, as orbs that have to be walked into (LivingEntity.die and
     // ExperienceOrb.award); it is not added to the bar from here.
     const int points = (m.species->traits & kMobCube) != 0 ? m.size : m.species->xp > 1 ? (m.baby() ? m.species->xp * 5 / 2 : m.species->xp) : m.species->xp == 0 ? 0 : 1 + randomInt(3);  // (0 pays nothing: a bat, an allay, a creaking has no experience in the game)
@@ -3961,6 +3985,7 @@ void Mobs::tick(const MobTick& in) {
     if (in.level == nullptr) return;
     level_ = in.level;
     gameTime_ = in.gameTime;
+    mobGriefing_ = in.mobGriefing;
     // The spawns and blocks the effects queued (bodyHurt, bodyDied) run here, where no loop over the mobs is in progress.
     if (!queued_.empty()) {
         std::vector<std::function<void()>> work;
