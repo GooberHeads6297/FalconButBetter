@@ -1225,7 +1225,7 @@ void GameSession::tickFreezing() {
     }
     const bool canFreeze = !leather && info_.gameType != 3;  // (a spectator is not in a body that freezes)
     player_.freezeTime = powdersnow::freezeStep(player_.freezeTime, inPowderSnow, canFreeze);
-    if (powdersnow::freezeHurts(player_.freezeTime, gameTime_) && gameRuleOn("freeze_damage") && survivalBars()) hurt(1.0f, false, false, DamageKind::Generic, "freeze");
+    if (powdersnow::freezeHurts(player_.freezeTime, gameTime_) && gameRuleOn("freeze_damage") && survivalBars()) hurt(1.0f, false, true, DamageKind::Generic, "freeze");  // (freeze bypasses armor)
 }
 
 std::optional<std::array<double, 3>> GameSession::pickupTarget(int id) const {
