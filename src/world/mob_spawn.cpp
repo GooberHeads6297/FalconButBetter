@@ -157,7 +157,8 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
             if (id == "ghast" && randomInt(20) != 0) continue;  // (Ghast.checkGhastSpawnRules: a try in twenty, else no spawn)
             // Endermite and Silverfish (checkAnyLightMonsterSpawnRules): no light test, but no player within 5 blocks.
             if ((id == "endermite" || id == "silverfish") && dx * dx + dy * dy + dz * dz <= 25.0) continue;
-            if (in.dimension == 0 && id != "endermite" && id != "silverfish") {  // Monster.isDarkEnoughToSpawnMonsters: no block light at all, and the sky's under what the night leaves
+            // (Guardian.checkGuardianSpawnRules: water under and at the spot, and no light test.)
+            if (in.dimension == 0 && id != "endermite" && id != "silverfish" && id != "guardian") {  // Monster.isDarkEnoughToSpawnMonsters: no block light at all, and the sky's under what the night leaves
                 const int effective = std::max(0, sky - static_cast<int>(std::lround(in.darkSteps)));
                 // Monster.checkSurfaceMonstersSpawnRules: a husk or a parched needs the sky to see the spot (canSeeSky, taken as full sky light).
                 if ((id == "husk" || id == "parched") && sky < 15) continue;
