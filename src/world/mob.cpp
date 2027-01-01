@@ -1096,9 +1096,11 @@ bool Mobs::hurt(int id, float amount, double fromX, double fromZ, float knockbac
     } else if (!m->tamed && !m->playerCreated && (byPlayer || m->species->kind == MobKind::Hostile)) {
         m->target = 1;
         if ((m->species->traits & (kMobAngryWhenHurt | kMobAngryWhenLookedAt | kMobNeutralInDaylight)) != 0 && byPlayer && !m->playerCreated) m->angry = 600 + randomInt(400);
-        if ((m->species->traits & kMobAngryWhenHurt) != 0 && byPlayer) {  // the others near it join in
+        // the others near it join in; with universal_anger every neutral mob of its kind does (ResetUniversalAngerTargetGoal), within its follow range
+        if (byPlayer && ((m->species->traits & kMobAngryWhenHurt) != 0 || (universalAnger_ && m->species->kind == MobKind::Neutral))) {
+            const double reach = universalAnger_ ? static_cast<double>(m->species->follow) : 16.0;
             for (Mob& other : mobs_) {
-                if (&other != m && !other.tamed && other.species == m->species && std::abs(other.x - m->x) < 16.0 && std::abs(other.z - m->z) < 16.0 && std::abs(other.y - m->y) < 10.0) {
+                if (&other != m && !other.tamed && other.species == m->species && std::abs(other.x - m->x) < reach && std::abs(other.z - m->z) < reach && std::abs(other.y - m->y) < 10.0) {
                     other.angry = 600 + randomInt(400);
                     other.target = 1;
                 }
@@ -3898,6 +3900,7 @@ void Mobs::tickShots(const MobTick& in) {
 // ---------------------------------------------------------------------------------------------------------------
 
 void Mobs::tick(const MobTick& in) {
+    universalAnger_ = in.universalAnger;
     if (in.level == nullptr) return;
     level_ = in.level;
     gameTime_ = in.gameTime;

@@ -439,6 +439,7 @@ void GameSession::tickMobs() {
     in.spawnMonsters = gameRuleOn("spawn_monsters");
     in.mobGriefing = gameRuleOn("mob_griefing");
     in.maxEntityCramming = std::atoi(gameRuleValue("max_entity_cramming").c_str());
+    in.universalAnger = gameRuleOn("universal_anger");
     in.renderDistance = renderDistance();
     in.simulationDistance = std::clamp(services_.options.simulationDistance, kMinRenderDistance, kMaxRenderDistance);  // (the server keeps mobs alive far out, but only ticks the ones in simulation distance)
     in.trades = tradeData_.get();
