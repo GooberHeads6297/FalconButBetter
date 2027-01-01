@@ -63,6 +63,7 @@ float soundVolume(std::string_view species) {
     if (species == "bat") return 0.1f;  // Bat.getSoundVolume
     if (species == "cow") return 0.4f;  // AbstractCow.getSoundVolume
     if (species == "mooshroom") return 0.4f;  // AbstractCow.getSoundVolume
+    if (species == "wolf") return 0.4f;  // Wolf.getSoundVolume
     return 1.0f;
 }
 
