@@ -668,9 +668,11 @@ void GameSession::playWorldSound(const std::string& event, SoundSource source, f
 }
 
 void GameSession::playBlockSound(Block block, const char* kind, SoundMix mix, SoundSource source, const std::array<double, 3>* at) {
-    const std::string& set = registry_->type(block).sound;
-    if (set.empty()) return;
-    playWorldSound(blockSoundEvent(set, kind), source, mix.volume, mix.pitch, at);
+    const BlockType& type = registry_->type(block);
+    if (type.sound.empty()) return;
+    const std::string event = blockKindEvent(type.name, type.sound, kind);  // (the game's own event for this kind, where it is not the set's)
+    if (event.empty()) return;  // (a block whose SoundType plays nothing for this kind)
+    playWorldSound(event, source, mix.volume, mix.pitch, at);
 }
 
 // Entity.applyMovementEmissionAndPlaySound for the player. Nothing sounds while flying or while sneaking on the ground (Player.getMovementEmission);

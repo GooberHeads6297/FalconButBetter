@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 
 namespace falcon {
 
@@ -24,6 +25,39 @@ private:
 
 // The name of a block's sound: "block.<sound set>.<kind>" with kind break, place, step, hit or fall (sounds.json).
 [[nodiscard]] inline std::string blockSoundEvent(const std::string& soundSet, const char* kind) { return "block." + soundSet + "." + kind; }
+
+// A block's event for one kind where its SoundType names another event than "block.<set>.<kind>". Checked against the game's own block
+// sounds (gameplay-facts.json, per state); an empty event is silence. Rows are added for each block the game does differently.
+struct BlockKindEvent {
+    std::string_view block;
+    std::string_view kind;
+    std::string_view event;
+};
+inline constexpr BlockKindEvent kBlockKindEvents[] = {
+    // Crops: a crop breaks with the crop sound and is planted with the item's.
+    {"wheat", "break", "block.crop.break"},
+    {"wheat", "place", "item.crop.plant"},
+    {"carrots", "break", "block.crop.break"},
+    {"carrots", "place", "item.crop.plant"},
+    {"potatoes", "break", "block.crop.break"},
+    {"potatoes", "place", "item.crop.plant"},
+    {"beetroots", "break", "block.crop.break"},
+    {"beetroots", "place", "item.crop.plant"},
+    {"torchflower_crop", "break", "block.crop.break"},
+    {"torchflower_crop", "place", "item.crop.plant"},
+    {"pitcher_crop", "break", "block.crop.break"},
+    {"pitcher_crop", "place", "item.crop.plant"},
+    {"pitcher_plant", "break", "block.crop.break"},
+    {"pitcher_plant", "place", "item.crop.plant"},
+};
+
+// The event a block's kind plays: its own row, else "block.<set>.<kind>" from its sound set. An empty result plays nothing.
+[[nodiscard]] inline std::string blockKindEvent(std::string_view block, std::string_view soundSet, std::string_view kind) {
+    for (const BlockKindEvent& row : kBlockKindEvents) {
+        if (row.block == block && row.kind == kind) return std::string(row.event);
+    }
+    return "block." + std::string(soundSet) + "." + std::string(kind);
+}
 
 // The volume and pitch a sound is played with, from the block's SoundType (its own volume and pitch) and what the sound is for.
 struct SoundMix {
