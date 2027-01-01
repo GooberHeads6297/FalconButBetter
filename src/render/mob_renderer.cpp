@@ -722,6 +722,15 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
             }
         }
     }
+    if (type == "wolf") {  // WolfModel.setupAnim: the tail swings with the walk (not while angry), and Wolf.getTailAngle sets how it is held
+        float tailAngle = 0.62831855f;  // a wild wolf's tail
+        if (pose.angry) tailAngle = 1.5393804f;
+        else if (pose.tamed) tailAngle = (0.55f - (1.0f - pose.healthFraction) * 0.4f) * kPi;  // a tamed wolf's tail lifts as it loses health
+        if (EntityPart* tail = model.find("tail")) {
+            tail->rotation[1] = pose.angry ? 0.0f : std::cos(p) * 1.4f * s;
+            tail->rotation[0] = tailAngle;
+        }
+    }
     const float swingA = std::cos(p) * 1.4f * s, swingB = std::cos(p + kPi) * 1.4f * s;
     if (loaded.kind == 'q') {  // QuadrupedModel.setupAnim: the legs on a diagonal go together
         if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = swingA;
