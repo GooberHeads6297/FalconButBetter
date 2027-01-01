@@ -417,6 +417,8 @@ struct MobsHost {
     std::function<void(int ticks)> burnPlayer;
     std::function<void(double x, double y, double z)> barter;  // a piglin pays for its gold: one roll of the game's bartering table
     std::function<void(double x, double y, double z)> catGift;  // a tamed cat that lay on its owner's bed: one roll of gameplay/cat_morning_gift
+    // A baby is born of two animals (BreedGoal.breed): the species of the child, and the ids of its parents.
+    std::function<void(const std::string& child, int parentA, int parentB)> bred;
     std::function<void(const std::string& table, double x, double y, double z)> heroGift;  // a villager's hero gift: one roll of that table
     std::function<void(const std::vector<MobEffectSpec>& effects)> arrowEffects;  // a tipped or spectral arrow met the player
     // A status effect a creature gives the player (a shulker's levitation, a dolphin's grace).

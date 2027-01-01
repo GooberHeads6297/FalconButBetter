@@ -1485,6 +1485,7 @@ void Mobs::finishBirths() {
         baby->baseSpeed = speed;
         baby->baseHealth = healthMax;
         baby->health = baby->healthValue();
+        if (host_.bred) host_.bred(type, idA, idB);
         if (isHorseKind(type)) {  // (find again: spawning may have moved the parents)
             const Mob* first = find(idA);
             const Mob* second = find(idB);

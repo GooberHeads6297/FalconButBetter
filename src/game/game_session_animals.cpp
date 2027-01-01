@@ -325,6 +325,7 @@ bool GameSession::interactAnimal(int mobId, bool offhand) {
         if (healed) mob->health = std::min(mob->healthValue(), mob->health + 2.0f);
         if (fed == Mobs::Fed::Nothing && !healed) return false;
         if (fed != Mobs::Fed::Nothing) advancementEvent("player_interacted_with_entity", std::string(species), itemName);
+        if (fed == Mobs::Fed::InLove) loveCause_.insert(mobId);  // (Animal.setInLove(player): the player's love, for bred_animals)
         useOne();
         return true;
     }
