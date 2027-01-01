@@ -35,6 +35,7 @@ const std::vector<AnimalRule>& animalRules() {
         {"turtle", "turtle_food", nullptr, false, 0, false},
         {"strider", "strider_food", nullptr, false, 0, false},
         {"hoglin", "hoglin_food", nullptr, false, 0, false},
+        {"axolotl", "axolotl_food", nullptr, false, 0, false},
         {"armadillo", "armadillo_food", nullptr, false, 0, false},
         {"camel_husk", "camel_husk_food", nullptr, false, 0, false},
         {"camel", "camel_food", nullptr, false, 0, false},
@@ -132,6 +133,7 @@ AnimalFoods AnimalFoods::builtIn(const ItemRegistry& items) {
     give("turtle_food", {"seagrass"});
     give("strider_food", {"warped_fungus"});
     give("hoglin_food", {"crimson_fungus"});
+    give("axolotl_food", {"tropical_fish_bucket"});
     give("armadillo_food", {"spider_eye"});
     give("camel_husk_food", {"rabbit_foot"});
     give("camel_food", {"cactus"});
