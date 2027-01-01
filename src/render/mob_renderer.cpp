@@ -813,6 +813,17 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         if (EntityPart* leg = model.find("left_hind_leg")) leg->rotation[0] = swingB;
         if (EntityPart* leg = model.find("right_front_leg")) leg->rotation[0] = swingB;
         if (EntityPart* leg = model.find("left_front_leg")) leg->rotation[0] = swingA;
+        if (type == "hoglin") {  // HoglinModel.setupAnim's walk, on the raw walk position: the ears flap with the stride, and the legs step in pairs at 1.2 times
+            // the stride (each hind leg copies the front leg across from it). The headbutt is not drawn: it needs an attack timer Falcon does not keep.
+            const float pos = pose.walkPosition, speed = pose.walkSpeed;
+            if (EntityPart* ear = model.find("right_ear")) ear->rotation[2] = -0.6981317f - speed * std::sin(pos);
+            if (EntityPart* ear = model.find("left_ear")) ear->rotation[2] = 0.6981317f + speed * std::sin(pos);
+            const float rightFront = std::cos(pos) * 1.2f * speed, leftFront = std::cos(pos + kPi) * 1.2f * speed;
+            if (EntityPart* leg = model.find("right_front_leg")) leg->rotation[0] = rightFront;
+            if (EntityPart* leg = model.find("left_front_leg")) leg->rotation[0] = leftFront;
+            if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = leftFront;
+            if (EntityPart* leg = model.find("left_hind_leg")) leg->rotation[0] = rightFront;
+        }
         if (type == "wolf" && pose.sitting) {  // WolfModel.setSittingPose (the walk does not run while it sits): the body tips up on its hind legs, which fold under,
             // and the front legs stand straight. The game's ageScale is 1 here: a lamb is drawn as the grown model at half size (see the scale).
             if (EntityPart* part = model.find("body")) { part->offset[1] += 4.0f; part->offset[2] -= 2.0f; part->rotation[0] = 0.7853982f; }
