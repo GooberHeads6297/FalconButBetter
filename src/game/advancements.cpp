@@ -173,7 +173,7 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
         } else if (key == "location") {  // (placed_block: the block placed is the one named; item_used_on_block: the block clicked and the item held)
             const bool known = c.trigger == "minecraft:item_used_on_block" ? useOnBlockOnly(base, value, c) : matchBlockOnly(base, value, c.blocks);
             if (!known) c.unchecked = true;
-        } else if (key == "player" && c.trigger == "minecraft:location") {  // LocationTrigger: the player is where the predicate says
+        } else if (key == "player" && (c.trigger == "minecraft:location" || c.trigger == "minecraft:fall_from_height")) {  // LocationTrigger, and the player where a fall ends
             if (!locationOnly(base, value, c)) c.unchecked = true;
         } else if (key == "projectile") {  // TargetBlockTrigger: the projectile's distance from its origin, and nothing else
             const nlohmann::json& predicate = value.is_object() && value.contains("predicate") ? value["predicate"] : nlohmann::json();
@@ -188,7 +188,7 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
                     c.horizontalMin = distance["horizontal"]["min"].get<double>();
                 }
             }
-        } else if (key == "distance" && c.trigger == "minecraft:levitation") {  // LevitationTrigger: the height gained, and nothing else
+        } else if (key == "distance" && (c.trigger == "minecraft:levitation" || c.trigger == "minecraft:fall_from_height")) {  // LevitationTrigger, FallFromHeightTrigger: the height gained or fallen, and nothing else
             if (!value.is_object() || value.size() != 1 || !value.contains("y") || !value["y"].is_object() || value["y"].size() != 1 || !value["y"].contains("min")) {
                 c.unchecked = true;
             } else {
@@ -203,6 +203,14 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
                     c.effects.insert(withoutNamespace(name));
                 }
                 c.hasEffects = !c.effects.empty();
+            }
+        } else if (key == "start_position" && c.trigger == "minecraft:fall_from_height") {  // the fall began high: position.y min, and nothing else
+            const nlohmann::json& position = value.is_object() && value.contains("position") ? value["position"] : nlohmann::json();
+            if (!position.is_object() || value.size() != 1 || position.size() != 1 || !position.contains("y") || position["y"].size() != 1 || !position["y"].contains("min")) {
+                c.unchecked = true;
+            } else {
+                c.startYMin = position["y"]["min"].get<double>();
+                c.hasStartY = true;
             }
         } else if (key == "signal_strength" && value.is_number_integer()) {
             c.levelMin = c.levelMax = value.get<int>();
@@ -415,6 +423,21 @@ void AdvancementTree::complete(std::set<std::string>& progress, const Advancemen
     if (done) {
         progress.insert(d.id);
         if (onDone) onDone(d);
+    }
+}
+
+void AdvancementTree::fell(std::set<std::string>& progress, double startY, double endY, double distance, const std::function<void(const AdvancementDef&)>& onDone) const {
+    for (const AdvancementDef& d : defs_) {
+        if (progress.count(d.id) != 0) continue;
+        bool changed = false;
+        for (const auto& [name, c] : d.criteria) {
+            if (c.trigger != "minecraft:fall_from_height" || c.unchecked) continue;
+            if (c.verticalMin > 0.0 && distance < c.verticalMin) continue;
+            if (c.hasStartY && startY < c.startYMin) continue;
+            if (c.hasY && (endY < c.yMin || endY > c.yMax)) continue;
+            changed = progress.insert(d.id + "#" + name).second || changed;
+        }
+        if (changed) complete(progress, d, onDone);
     }
 }
 

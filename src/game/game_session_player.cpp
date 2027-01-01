@@ -276,6 +276,20 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                 const double fallBefore = player_.fallDistance;
                 player_.tick(input, renderer_.level());
                 // HoneyBlock.maybeDoSlideAchievement: a player who slides down honey is told every twenty ticks.
+                // ServerPlayer.trackStartFallingPosition and resetFallDistance: a fall begins where the fall distance first counts, and when it is
+                // forgotten (a landing, or water) with the health still above 0, FallFromHeightTrigger hears where it began and ended.
+                if (player_.fallDistance > 0.0 && !fallStarted_) {
+                    fallStarted_ = true;
+                    fallStartY_ = player_.y;
+                } else if (player_.fallDistance <= 0.0 && fallStarted_) {
+                    fallStarted_ = false;
+                    if (advancementTree_ && vitals_.health > 0.0f) {
+                        advancementTree_->fell(advancements_, fallStartY_, player_.y, std::fabs(player_.y - fallStartY_), [this](const AdvancementDef& d) {
+                            advancements_.erase(d.id);
+                            grantAdvancement(d.id);
+                        });
+                    }
+                }
                 // LevitationTrigger: a player who rises (or falls) fifty blocks from where the levitation began is told once.
                 if (hasEffect("levitation")) {
                     if (!levitating_) {

@@ -1774,6 +1774,8 @@ private:
     mutable std::map<std::string, std::vector<std::string>> registryNames_;  // the ids of a registry, for the argument checks and the suggestions
     std::map<std::string, std::string> gameRules_;                           // game rules set by /gamerule (the others have their defaults)
     std::map<std::string, std::int64_t> stats_;                              // the statistics (see addStat), saved with the world
+    bool fallStarted_ = false;       // a fall has begun (ServerPlayer.startingToFallPosition is set)
+    double fallStartY_ = 0.0;
     bool levitating_ = false;        // the levitation effect is on (LevitationTrigger's start is where it began)
     bool levitationTold_ = false;    // levitated has been told for this levitation
     double levitationStartY_ = 0.0;
