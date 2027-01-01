@@ -197,6 +197,7 @@ bool ContainerMenu::bundleClick(Slot& slot, bool primary) {
     if (carriedBundle && primary && slot.hasItem()) {
         ItemStack in = slot.getItem();
         if (!slot.allowModification(player_) || bundle::insert(carried_, in) == 0) return false;
+        player_.bundleSound(BundleSound::Insert);
         const ItemStack taken = slot.getItem();
         slot.setByPlayer(in);
         if (in.isEmpty()) slot.onTake(player_, taken);
@@ -209,6 +210,7 @@ bool ContainerMenu::bundleClick(Slot& slot, bool primary) {
     } else if (slotBundle && primary && !carried_.isEmpty()) {
         ItemStack held = slot.getItem();
         if (!slot.allowModification(player_) || bundle::insert(held, carried_) == 0) return false;
+        player_.bundleSound(BundleSound::Insert);
         slot.setByPlayer(std::move(held));
     } else if (slotBundle && !primary && carried_.isEmpty()) {
         ItemStack held = slot.getItem();

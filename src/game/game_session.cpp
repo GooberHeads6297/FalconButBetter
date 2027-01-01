@@ -340,6 +340,13 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
     menuPlayer.craftedHook = [this](const ItemStack& made) {  // ItemStack.onCraftedBy: Stats.ITEM_CRAFTED, by the count taken
         if (!remote_) addStat("crafted/" + made.type().name, made.count);
     };
+    menuPlayer.bundleSoundHook = [this](BundleSound sound) {  // BundleItem.playInsertSound (0.8, pitch 0.8..1.2), and the fail and remove sounds
+        switch (sound) {
+            case BundleSound::Insert: playWorldSound("item.bundle.insert", SoundSource::Players, 0.8f, 0.8f + randomFloat() * 0.4f); break;
+            case BundleSound::InsertFail: playWorldSound("item.bundle.insert_fail", SoundSource::Players, 1.0f, 1.0f); break;
+            case BundleSound::RemoveOne: playWorldSound("item.bundle.remove_one", SoundSource::Players, 0.8f, 0.8f + randomFloat() * 0.4f); break;
+        }
+    };
     inventoryMenu_ = std::make_unique<InventoryMenu>(menuPlayer);
     waterFogs_ = WaterFogTable::load(dataRoot_);  // the biomes' water fog colours (data/.../worldgen/biome)
     {
