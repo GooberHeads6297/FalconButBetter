@@ -708,7 +708,11 @@ void GameSession::interact(double dt, bool active) {
         }
     }
     bool hitEntity = false;  // this click hit a mob, not the block behind it
+    // A fresh press places at once, even if the hold timer from the last use is still running. Holding
+    // keeps that timer, so a held button still repeats at 5 a second.
+    const bool freshUse = use && !useHeld_;
     useHeld_ = use;
+    if (freshUse) placeCooldown_ = 0.0;
     const bool pressed = attack;
     const bool freshPress = pressed && !digHeld_;
     // Spears reach four blocks (the game's item attribute): the entity pick, not the block ray,
@@ -1006,8 +1010,7 @@ void GameSession::interact(double dt, bool active) {
         breakCooldown_ = 0.0;
         stopDigging();
     }
-    // (the game's right-click delay is not cleared by letting go: clicking again at once must not place a second block, and it put gravity
-    // blocks inside the one that had only just started to fall when it was)
+    // Holding keeps the 4-tick use delay. Letting go and pressing again is a new click, and that click is not delayed.
     //
     // The order is Minecraft.startUseItem's: a block under the crosshair takes the click first (MultiPlayerGameMode.useItemOn, sent below),
     // and the item's use (ServerboundUseItemPacket) is what the click falls back to when no block took it. This block used to send the item's

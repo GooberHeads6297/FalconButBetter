@@ -984,7 +984,9 @@ end with where the change would go.
   and everything that goes to a server needs one to be seen: see the list below.
 * **A use repeats every 4 ticks, and a swing at nothing locks attacking for 10 ticks**:
   `Minecraft.startUseItem`'s `rightClickDelay` is 4 (`kPlaceDelay`), and `Minecraft.missTime` is
-  10 (`kMissTime`). A click at nothing swings, resets the attack strength and stops `continueAttack`
+  10 (`kMissTime`). Holding the use button places at that rate, 5 blocks a second. A new press is
+  a queued click and is not held back by the timer still running from the last use, as
+  `Minecraft.handleKeybinds` does. A click at nothing swings, resets the attack strength and stops `continueAttack`
   and survival digging from starting until the ten ticks run out; letting the attack button go
   clears the lock at once (`GameSession::interact`, `game_session_blocks.cpp`).
 * **What still differs, and where the change goes** (not done in this pass):

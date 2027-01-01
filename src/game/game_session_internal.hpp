@@ -17,9 +17,9 @@ namespace falcon {
 namespace session {
 
 inline constexpr double kReach = 5.0;
-inline constexpr double kRepeatDelay = 0.25;  // holding break or place repeats this often
-// Minecraft.startUseItem sets rightClickDelay to 4 ticks, so a use repeats every 4 ticks and not every 5: it is this, kRepeatDelay is the
-// break's (MultiPlayerGameMode.continueDestroyBlock's destroyDelay of 5). Every `placeCooldown_` that follows a use takes this one.
+inline constexpr double kRepeatDelay = 0.25;  // holding break repeats every 5 ticks (MultiPlayerGameMode.destroyDelay)
+// Minecraft.startUseItem sets rightClickDelay to 4 ticks, so holding use repeats every 4 ticks (5 a second).
+// A new press is not held back by that timer: handleKeybinds calls startUseItem for every queued click.
 inline constexpr double kPlaceDelay = 0.2;   // 4 ticks
 inline constexpr int kLoadRadius = 4;         // chunks around the spawn that must be ready before play starts
 inline constexpr double kLoadTimeoutSeconds = 30.0;  // the game's client wait timeout (LevelLoadTracker.CLIENT_WAIT_TIMEOUT_MS)
