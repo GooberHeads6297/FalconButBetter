@@ -1216,6 +1216,10 @@ void Mobs::die(Mob& m) {
         if (m.killedByFrog && loot && std::string_view(m.species->id) == "slime") {
             if (const auto ball = itemRegistry().find("slime_ball")) host_.dropItem(ItemStack(*ball, 1), m.x, m.y + 0.3, m.z);
         }
+        // ghast.json's music_disc_tears: a ghast a player's reflected large fireball kills (the fireball is the direct entity, the player the killer).
+        if (byPlayer && m.killedByFireball && std::string_view(m.species->id) == "ghast") {
+            if (const auto disc = itemRegistry().find("music_disc_tears")) host_.dropItem(ItemStack(*disc, 1), m.x, m.y + 0.3, m.z);
+        }
         if (std::string_view(m.species->id) == "witch" && loot) {  // entities/witch: the ingredient pool (sticks twice as likely), then the redstone
             constexpr std::array<const char*, 7> kPool = {"glowstone_dust", "sugar", "spider_eye", "glass_bottle", "gunpowder", "stick", "stick"};
             // Each entry's count takes the killer's looting too: enchanted_count_increase, uniform 0 to 1 a level, rounded.
@@ -3785,7 +3789,10 @@ void Mobs::tickShots(const MobTick& in) {
                 if (fireball) amount = p.damage;
                 // LivingEntity.hurt's own 0.4 knockback, then AbstractArrow.doKnockback's punch once the hit counted: a push along the arrow's horizontal
                 // motion of level * 0.6 * (1 - knockback resistance), and a lift of 0.1. It goes straight into the velocity (Entity.push), not through LivingEntity.knockback.
-                if (hurt(m.id, amount, p.x - p.vx, p.z - p.vz, 0.4f, /*byPlayer=*/p.ownerId < 0) && p.knockback > 0.0f) {
+                m.killedByFireball = p.kind == Projectile::Kind::LargeFireball && p.ownerId < 0;
+                const bool landed = hurt(m.id, amount, p.x - p.vx, p.z - p.vz, 0.4f, /*byPlayer=*/p.ownerId < 0);
+                m.killedByFireball = false;
+                if (landed && p.knockback > 0.0f) {
                     const double horizontal = std::sqrt(p.vx * p.vx + p.vz * p.vz);
                     const double resist = 1.0 - static_cast<double>(meleeKnockbackResistance(m.species->id));
                     if (horizontal > 0.0 && resist > 0.0) {
