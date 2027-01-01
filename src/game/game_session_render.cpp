@@ -186,11 +186,13 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
         pose.skyLight = sky;
         pose.blockLight = block;
         const ItemStack& held = m.equipment[kMobHand];
-        pose.mainHand = held.isEmpty() ? std::string() : held.type().name;
+        // A fox holds its item in its mouth (FoxHeldItemLayer), not in a hand: it is not swung or drawn in a hand, and the mouth is not drawn yet.
+        const bool mouth = std::string_view(m.species->id) == "fox";
+        pose.mainHand = held.isEmpty() || mouth ? std::string() : held.type().name;
         MobHands mobHands;
         mobs_->render(viewProj, camPos, m.species->id, pose, mobFogColor, mobFogRange, envFog, &mobHands);
         if (m.carried != Block::Air) hand_.renderCarriedBlock(renderer_, viewProj, m.carried, mobHands.carried, sky, block);
-        if (mobHands.valid && !held.isEmpty()) hand_.renderItemInHand(renderer_, viewProj, held, mobHands.right, false, sky, block);  // (ItemInHandLayer)
+        if (mobHands.valid && !held.isEmpty() && !mouth) hand_.renderItemInHand(renderer_, viewProj, held, mobHands.right, false, sky, block);  // (ItemInHandLayer)
         // A mob that is on fire wears the game's flames (EntityRenderDispatcher draws them for every entity that is burning, whatever set it alight: the sun, lava or a blow).
         if (m.burn > 0 && !m.dead()) {
             mobs_->renderFlame(viewProj, camPos, pose.position, m.width, m.height, static_cast<long long>(playerAgeTicks_ + partialTick_), mobFogColor, mobFogRange, envFog);

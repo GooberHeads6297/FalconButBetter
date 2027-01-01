@@ -591,6 +591,7 @@ const KitRule kKits[] = {
     {"pillager", "crossbow", nullptr, 1.0f, 0.085f, false, 0},
     {"vindicator", "iron_axe", nullptr, 1.0f, 0.085f, false, 0},
     {"vex", "iron_sword", nullptr, 1.0f, 0.0f, false, 0},
+    {"fox", nullptr, nullptr, 1.0f, 1.0f, false, 0},  // Fox.dropAllDeathLoot: what it holds always drops, so its drop chance is 1, not the 8.5 % of a hand
 };
 
 const KitRule* kitRuleOf(const std::string& type) {
@@ -677,6 +678,11 @@ MobKit rollMobKit(const std::string& type, int difficulty, const std::function<f
         }
     } else if (type == "zombified_piglin") {
         kit.hand = roll(20) == 0 ? "golden_spear" : "golden_sword";
+    } else if (type == "fox") {  // Fox.populateDefaultEquipmentSlots: one time in five it holds one thing in its mouth, from seven, the rarest an emerald
+        if (random() < 0.2f) {
+            const float f = random();
+            kit.hand = f < 0.05f ? "emerald" : f < 0.2f ? "egg" : f < 0.4f ? (random() < 0.5f ? "rabbit_foot" : "rabbit_hide") : f < 0.6f ? "wheat" : f < 0.8f ? "leather" : "feather";
+        }
     } else if (rule->hand != nullptr) {
         kit.hand = rule->hand;
     }
