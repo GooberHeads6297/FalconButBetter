@@ -351,8 +351,35 @@ void GameSession::pressDetectorRail(int x, int y, int z, bool on) {
 
 // Every cart in a loaded chunk ticks, as the game ticks the entities it has in them. A cart takes no keys: it follows its rails. What it does
 // to the rails under it (a detector rail pressed, a powered rail shown lit) is done here, where the world can be changed.
+// AbstractArrow.onHitEntity on a minecart: the arrow is used up. A burning one lights a TNT cart, which blows up from the arrow's speed
+// (MinecartTNT.hurtServer: the explosion is at once); any other takes the arrow's damage as a hit does (VehicleEntity.hurtServer), and breaks at more than 40.
+void GameSession::arrowsHitCarts() {
+    if (remote_ || mobSim_ == nullptr) return;
+    for (Projectile& shot : mobSim_->projectiles()) {
+        if (shot.kind != Projectile::Kind::Arrow || shot.stuck != 0 || shot.age >= 10000) continue;
+        for (LocalMinecart& cart : localMinecarts_) {
+            const Aabb box = cart.body.boundingBox();
+            if (shot.x < box.minX || shot.x > box.maxX || shot.y < box.minY || shot.y > box.maxY || shot.z < box.minZ || shot.z > box.maxZ) continue;
+            const double speed = std::sqrt(shot.vx * shot.vx + shot.vy * shot.vy + shot.vz * shot.vz);
+            const int id = cart.id;
+            shot.age = 100000;
+            if (cart.type == "tnt_minecart" && shot.flame && physics_ != nullptr && physics_->tntExplodes()) {
+                const float power = static_cast<float>(4.0 + 1.0 * static_cast<double>(randomFloat()) * 1.5 * std::min(speed, 5.0));
+                const double x = cart.body.x, y = cart.body.y, z = cart.body.z;
+                destroyLocalMinecart(id, false);
+                physics_->explode(x, y, z, power, false);
+            } else {
+                cart.body.hurt(static_cast<float>(std::ceil(speed * static_cast<double>(shot.damage))));
+                if (cart.body.damage > 40.0f) destroyLocalMinecart(id, true);
+            }
+            break;  // (the cart list may have changed: the arrow is used up)
+        }
+    }
+}
+
 void GameSession::tickLocalMinecarts() {
     if (localMinecarts_.empty()) return;
+    arrowsHitCarts();
     const Level& level = renderer_.level();
     const RailSignal power = [this](int x, int y, int z) { return railSignal(x, y, z); };
     static const bool logTicks = std::getenv("FALCON_MINECART_LOG") != nullptr;
