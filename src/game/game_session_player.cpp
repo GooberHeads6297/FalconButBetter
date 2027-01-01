@@ -136,6 +136,7 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                 // SleepStatus: more than 100 % of the players can never be in bed, so the night is not skipped.
                 if (std::atoi(gameRuleValue("players_sleeping_percentage").c_str()) <= 100) setDayTime((dayTime() / 24000 + 1) * 24000);
                 sleeping_ = false;
+                wokeAfterLongSleep_ = true;
                 player_.setSleeping(false);
             }
         }
@@ -413,6 +414,10 @@ void GameSession::tickMobs() {
     in.playerYaw = player_.yaw;
     in.playerPitch = player_.pitch;
     in.playerTargetable = !dead_ && (info_.gameType == 0 || info_.gameType == 2);
+    in.playerSleeping = sleeping_;
+    in.playerBed = sleepBed_;
+    in.playerWokeLongSleep = wokeAfterLongSleep_;
+    wokeAfterLongSleep_ = false;
     for (const int slot : {Inventory::kFeet, Inventory::kLegs, Inventory::kChest, Inventory::kHead}) {
         const ItemStack& piece = inventory_.item(slot);
         in.playerWearsGold = in.playerWearsGold || (!piece.isEmpty() && piece.type().name.starts_with("golden_"));

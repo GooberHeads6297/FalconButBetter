@@ -209,6 +209,28 @@ bool tickGoals(MobActs& a) {
             return true;
         }
     }
+    // Cat.CatRelaxOnOwnerGoal: a tamed cat near its owner, while the owner sleeps, walks to the bed and lies on it. When the owner gets up after a full
+    // night's sleep, the cat that lay there may give a morning gift (Cat.giveMorningGift), at the chance of the overworld's timeline: the
+    // gameplay/cat_waking_up_gift_chance track is 0.7 from tick 23667 to the next dawn and 0 before it.
+    if (id == "cat" && m.tamed && !m.sitting && !m.baby() && a.in.dimension == 0) {
+        const double pdx = m.x - a.in.player[0], pdz = m.z - a.in.player[2];
+        if (a.in.playerSleeping && pdx * pdx + pdz * pdz <= 100.0) {
+            const double bdx = m.x - a.in.playerBed[0], bdz = m.z - a.in.playerBed[2];
+            if (bdx * bdx + bdz * bdz < 1.21) {
+                m.relaxing = true;
+                a.stop();
+            } else {
+                a.walkToEntity(a.in.playerBed[0], a.in.playerBed[1], a.in.playerBed[2], 1.1f);
+            }
+            return true;
+        }
+        if (m.relaxing) {  // the owner has got up: the cat that lay on the bed may give its gift
+            m.relaxing = false;
+            const long long clock = a.in.dayTime % 24000;
+            const float chance = clock >= 23667 || clock < 362 ? 0.7f : 0.0f;
+            if (a.in.playerWokeLongSleep && a.random() < chance) a.catGift();
+        }
+    }
     // Creeper.registerGoals: AvoidEntityGoal for ocelots and cats, at six blocks.
     if (id == "creeper") {
         if (const Mob* cat = nearest(a, 6.0, [](const Mob& o) { const std::string_view s = o.species->id; return s == "cat" || s == "ocelot"; })) {

@@ -687,6 +687,10 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                 if (!loot_) return;
                 for (ItemStack& stack : loot_->roll("gameplay/piglin_bartering", rng_)) itemEntities_.spawn(std::move(stack), x, y, z, static_cast<double>(randomFloat()) * 0.2 - 0.1, 0.2, static_cast<double>(randomFloat()) * 0.2 - 0.1, 10, randomFloat() * 6.2831855f);
             };
+            mobHost.catGift = [this](double x, double y, double z) {  // (data/minecraft/loot_table/gameplay/cat_morning_gift)
+                if (!loot_) return;
+                for (ItemStack& stack : loot_->roll("gameplay/cat_morning_gift", rng_)) itemEntities_.spawn(std::move(stack), x, y, z, static_cast<double>(randomFloat()) * 0.2 - 0.1, 0.2, static_cast<double>(randomFloat()) * 0.2 - 0.1, 10, randomFloat() * 6.2831855f);
+            };
             mobHost.effectPlayer = [this](const char* effect, int ticks, int amplifier) { addEffect(effect, ticks, amplifier); };
             mobHost.surfaceY = [this](int x, int z) { return renderer_.surfaceHeight(x, z); };
             mobHost.light = [this](int x, int y, int z, int& sky, int& block) { renderer_.lightAt(x, y, z, sky, block); };

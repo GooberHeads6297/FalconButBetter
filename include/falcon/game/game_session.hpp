@@ -1712,6 +1712,7 @@ private:
     // player stands up (ServerPlayer.startSleepInBed, without the multiplayer wake rules).
     bool sleeping_ = false;
     int sleepTicks_ = 0;
+    bool wokeAfterLongSleep_ = false;  // set on the tick the player gets up after a full night's sleep; the mobs see it once
     bool sleepSpawnSet_ = false;
     std::array<double, 3> sleepBed_{};
     void beginSleep(int x, int y, int z);

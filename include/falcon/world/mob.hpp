@@ -226,6 +226,7 @@ struct Mob {
     int killLooting = 0;  // the looting level of the player's blow that killed it (its drops roll with it)
     bool killedByFireball = false;  // set only while a large fireball's hit lands on it: a player's reflected one is the ghast's tears disc's killer
     bool killedByLightning = false;  // set only while a lightning bolt's hit lands on it: a turtle it kills leaves a bowl
+    bool relaxing = false;  // a tamed cat lying on its owner's bed while the owner sleeps (Cat.CatRelaxOnOwnerGoal)
     bool killedByFrog = false;  // its killer was a frog's tongue: the drop rows that say "not killed by a frog" give nothing then
     float limbSpeed = 0.0f, limbPos = 0.0f, limbSpeedO = 0.0f, limbPosO = 0.0f;  // The walk animation
     bool persistent = false;  // never despawns (a /summoned mob, a mob that was named)
@@ -414,6 +415,7 @@ struct MobsHost {
     std::function<void(double x, double y, double z)> entityDied;
     std::function<void(int ticks)> burnPlayer;
     std::function<void(double x, double y, double z)> barter;  // a piglin pays for its gold: one roll of the game's bartering table
+    std::function<void(double x, double y, double z)> catGift;  // a tamed cat that lay on its owner's bed: one roll of gameplay/cat_morning_gift
     std::function<void(const std::vector<MobEffectSpec>& effects)> arrowEffects;  // a tipped or spectral arrow met the player
     // A status effect a creature gives the player (a shulker's levitation, a dolphin's grace).
     std::function<void(const char* effect, int ticks, int amplifier)> effectPlayer;
@@ -436,6 +438,9 @@ struct MobTick {
     float playerWidth = 0.6f, playerHeight = 1.8f;
     bool playerTargetable = false;   // alive, in survival or adventure
     bool playerWearsGold = false;    // any piece of gold armour: a piglin lets them be
+    bool playerSleeping = false;     // the player is lying in a bed
+    bool playerWokeLongSleep = false;  // the player got up this tick after a full night's sleep (Player.isSleepingLongEnough)
+    std::array<double, 3> playerBed{};  // the top of the bed the player lies in
     std::array<Item, 2> playerHolds{Item::Air, Item::Air};  // what is in the player's two hands: an animal comes after its food
     int difficulty = 2;              // 0 peaceful .. 3 hard
     long long dayTime = 0;

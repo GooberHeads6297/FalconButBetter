@@ -1519,6 +1519,9 @@ struct MobBrain final : MobActs {
     void barter() override {
         if (mobs.host_.barter) mobs.host_.barter(m.x, m.y + static_cast<double>(m.height) * 0.7, m.z);
     }
+    void catGift() override {
+        if (mobs.host_.catGift) mobs.host_.catGift(m.x, m.y + static_cast<double>(m.height) * 0.5, m.z);
+    }
     void explode(float power) override {
         if (mobs.host_.explode && in.mobGriefing) mobs.host_.explode(m.x, m.y + static_cast<double>(m.height) * 0.5, m.z, power);
     }
