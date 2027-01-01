@@ -43,6 +43,7 @@ constexpr DispenseBehaviour kDispenseBehaviours[] = {
     {"splash_potion", DispenseKind::Potion},
     {"lingering_potion", DispenseKind::Potion},
     {"snowball", DispenseKind::Throw},
+    {"ice_ball", DispenseKind::Throw},  // (minecraft:default_projectile: shoot_projectile, as a snowball)
     {"egg", DispenseKind::Throw},
     {"brown_egg", DispenseKind::Throw},
     {"blue_egg", DispenseKind::Throw},
