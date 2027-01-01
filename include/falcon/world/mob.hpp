@@ -224,6 +224,7 @@ struct Mob {
     std::vector<Effect> effects;  // status effects from a potion (not saved)
     float lastHurt = 0.0f;
     int killLooting = 0;  // the looting level of the player's blow that killed it (its drops roll with it)
+    bool killedByFrog = false;  // its killer was a frog's tongue: the drop rows that say "not killed by a frog" give nothing then
     float limbSpeed = 0.0f, limbPos = 0.0f, limbSpeedO = 0.0f, limbPosO = 0.0f;  // The walk animation
     bool persistent = false;  // never despawns (a /summoned mob, a mob that was named)
     bool playerCreated = false;  // a golem the player built (IronGolem.isPlayerCreated): it never turns on them

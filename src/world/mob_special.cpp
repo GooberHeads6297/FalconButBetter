@@ -215,6 +215,7 @@ void frog(MobActs& a) {
             a.sound("entity.frog.tongue", 1.0f, 1.0f);
             const bool magma = std::string_view(prey->species->id) == "magma_cube";
             const int colour = m.variant;
+            prey->killedByFrog = true;
             a.mobs.hurt(prey->id, 100.0f, m.x, m.z, 0.0f, false, true);
             a.sound("entity.frog.eat", 1.0f, 1.0f);
             if (magma) a.drop(colour == 1 ? "pearlescent_froglight" : colour == 2 ? "verdant_froglight" : "ochre_froglight", 1);

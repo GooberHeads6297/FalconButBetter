@@ -1130,6 +1130,7 @@ void Mobs::die(Mob& m) {
         }
         for (const MobDrop& drop : m.species->drops) {
             if (drop.item == nullptr || !loot) break;
+            if (m.killedByFrog) break;  // (the tables' inverted frog conditions: a frog's tongue kill has no rows, only what the frog's own entry gives)
             std::string_view name = drop.item;
             // killed_by_player in the tables: a blaze's rod, a spider's eye and the undead's rare iron only come of the player's own kill.
             if (!byPlayer && (drop.playerOnly || name == "blaze_rod" || name == "spider_eye")) continue;
@@ -1163,6 +1164,10 @@ void Mobs::die(Mob& m) {
             if (mount != nullptr && std::string_view(mount->species->id) == "chicken") {
                 if (const auto disc = itemRegistry().find("music_disc_lava_chicken")) host_.dropItem(ItemStack(*disc, 1), m.x, m.y + 0.3, m.z);
             }
+        }
+        // slime.json's second entry: a frog's tongue kill of a small slime leaves one slime ball (the first entry is for every other kill).
+        if (m.killedByFrog && loot && std::string_view(m.species->id) == "slime") {
+            if (const auto ball = itemRegistry().find("slime_ball")) host_.dropItem(ItemStack(*ball, 1), m.x, m.y + 0.3, m.z);
         }
         if (std::string_view(m.species->id) == "witch" && loot) {  // entities/witch: the ingredient pool (sticks twice as likely), then the redstone
             constexpr std::array<const char*, 7> kPool = {"glowstone_dust", "sugar", "spider_eye", "glass_bottle", "gunpowder", "stick", "stick"};
