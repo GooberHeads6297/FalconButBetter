@@ -1326,7 +1326,7 @@ void GameSession::reloadResources() {
     frameIcons_.clear();
     signMeshes_.clear();  // (they point into the font's pages)
     modEntityTextures_.clear();
-    beaconBeamTried_ = crystalBeamTried_ = lecternBookTried_ = false;
+    beaconBeamTried_ = crystalBeamTried_ = lecternBookTried_ = gatewayBeamTried_ = false;
 }
 
 void GameSession::ensurePlayerBody() {

@@ -810,6 +810,7 @@ private:
     void tickBeacons();
     // The beams of the beacons of this world, drawn with the world: a column of light from the top of each powered beacon to the sky.
     void renderBeaconBeams(const std::array<double, 3>& camPos);
+    void renderGatewayBeams(const std::array<double, 3>& camPos);  // (game_session_stations.cpp: the beams of the End's gateways)
 
 public:
     // ---- the maps (world/maps.hpp): the cartography table, and the picture filling in as the player explores ----
@@ -1869,6 +1870,8 @@ private:
     int beaconTickTimer_ = 0;                       // ticks to the next time every beacon hands its powers out (80, as the game's)
     Texture2D beaconBeamTexture_;                   // textures/entity/beacon/beacon_beam.png, tiled to 16 blocks' length
     bool beaconBeamTried_ = false;
+    Texture2D gatewayBeamTexture_;                  // textures/entity/end_portal/end_gateway_beam.png, tiled like the beacon's
+    bool gatewayBeamTried_ = false;
     Texture2D crystalBeamTexture_;                  // textures/entity/end_crystal/end_crystal_beam.png: the healing beam of the end crystals
     bool crystalBeamTried_ = false;
     Texture2D lecternBookTexture_;                  // textures/entity/enchantment/enchanting_table_book.png: the book lying on a lectern

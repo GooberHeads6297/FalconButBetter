@@ -431,6 +431,7 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
         renderModEntities(camPos);  // the entities a mod summoned, which the world moves: a block, an item or the mod's own boxes
         // (a pack can turn the beams off in shaders.properties: "beacon=off")
         if (renderer_.iris() == nullptr || renderer_.iris()->packSwitch("beacon")) renderBeaconBeams(camPos);  // the columns of light of the beacons of this world, under the terrain drawn after them
+        renderGatewayBeams(camPos);  // the beams of the End's gateways while they spawn or are dark
         if (physics_) hand_.renderBlockEntities(renderer_, renderer_.viewProjection(), physics_->fallingBlocks(), physics_->primedTnt(), camPos, partialTick_);
         hand_.renderWorldBlockEntities(renderer_, renderer_.viewProjection(), camPos, partialTick_, openStoragePos_ ? &*openStoragePos_ : nullptr, cam.look.yaw, cam.look.pitch);
         if (perspective_ != 0 && body_ && info_.gameType != 3) {  // F5: the player seen from outside

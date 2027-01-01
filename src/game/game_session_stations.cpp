@@ -533,26 +533,28 @@ void GameSession::tickBeacons() {
     }
 }
 
+// The game's beam pictures are one block of streak to each sixteen rows and are sampled with clamp-to-edge, so a run of sixteen blocks is the
+// picture stacked sixteen times.
+static Image tiledBeamImage(const Image& image) {
+    Image tiled;
+    tiled.width = image.width;
+    tiled.height = image.height * 16;
+    tiled.rgba.assign(static_cast<std::size_t>(tiled.width) * static_cast<std::size_t>(tiled.height) * 4, 0);
+    for (int i = 0; i < 16; ++i) {
+        const std::size_t row = static_cast<std::size_t>(image.width) * 4;
+        std::copy_n(image.rgba.begin(), static_cast<std::ptrdiff_t>(row * static_cast<std::size_t>(image.height)),
+                    tiled.rgba.begin() + static_cast<std::ptrdiff_t>(row * static_cast<std::size_t>(image.height) * static_cast<std::size_t>(i)));
+    }
+    return tiled;
+}
+
 // The beams: a column of the game's beam picture from the top of each beacon with a whole pyramid, coloured by its primary power (white with none),
 // up to the sky. Two crossed faces are drawn for every sixteen blocks of their length (the picture is one block of streak to each sixteen rows).
 void GameSession::renderBeaconBeams(const std::array<double, 3>& camPos) {
     if (remote_ || storages_.size() == 0) return;
     if (!beaconBeamTried_) {
         beaconBeamTried_ = true;
-        if (const auto image = TextureManager::decode(resources_, "entity/beacon/beacon_beam.png")) {
-            // The picture is 16 x 16, sampled with clamp-to-edge: tiled sixteen times it is a run of sixteen blocks, which is one face of a
-            // beam's segment.
-            Image tiled;
-            tiled.width = image->width;
-            tiled.height = image->height * 16;
-            tiled.rgba.assign(static_cast<std::size_t>(tiled.width) * static_cast<std::size_t>(tiled.height) * 4, 0);
-            for (int i = 0; i < 16; ++i) {
-                const std::size_t row = static_cast<std::size_t>(image->width) * 4;
-                std::copy_n(image->rgba.begin(), static_cast<std::ptrdiff_t>(row * static_cast<std::size_t>(image->height)),
-                            tiled.rgba.begin() + static_cast<std::ptrdiff_t>(row * static_cast<std::size_t>(image->height) * static_cast<std::size_t>(i)));
-            }
-            beaconBeamTexture_ = Texture2D(tiled, FilterMode::Linear);
-        }
+        if (const auto image = TextureManager::decode(resources_, "entity/beacon/beacon_beam.png")) beaconBeamTexture_ = Texture2D(tiledBeamImage(*image), FilterMode::Linear);
     }
     if (beaconBeamTexture_.id() == 0) return;
     // Every beam goes into the sprite batch of one frame: they share the picture, the camera and the fog, so all of them are drawn in
@@ -586,6 +588,59 @@ void GameSession::renderBeaconBeams(const std::array<double, 3>& camPos) {
             sprites.quad({static_cast<float>(bx), static_cast<float>(y), static_cast<float>(bz - kHalf)}, {static_cast<float>(bx), static_cast<float>(y), static_cast<float>(bz + kHalf)},
                          {static_cast<float>(bx), static_cast<float>(y1), static_cast<float>(bz + kHalf)}, {static_cast<float>(bx), static_cast<float>(y1), static_cast<float>(bz - kHalf)},
                          0.0f, 0.0f, 1.0f, 1.0f, {r, g, b}, 0.35f);
+        }
+    }
+    if (begun) sprites.end(false, SpriteBlend::Additive);
+}
+
+// TheEndGatewayRenderer.extractRenderState and submit: while a gateway is spawning (its first 200 ticks, magenta) or dark after carrying someone
+// (its cooldown, purple), a beam goes up and down from it as tall as the sine of how far it has got: floor(sin(p * PI) * 50) once cooling, the height
+// of the world while spawning. The game draws two shells, 0.15 and 0.175 of a block across, with its picture scrolling; here each shell is two crossed
+// faces of the picture, and it does not scroll.
+void GameSession::renderGatewayBeams(const std::array<double, 3>& camPos) {
+    if (remote_ || storages_.size() == 0 || dimension_ != 2) return;
+    if (!gatewayBeamTried_) {
+        gatewayBeamTried_ = true;
+        if (const auto image = TextureManager::decode(resources_, "entity/end_portal/end_gateway_beam.png")) gatewayBeamTexture_ = Texture2D(tiledBeamImage(*image), FilterMode::Linear);
+    }
+    if (gatewayBeamTexture_.id() == 0) return;
+    const Matrix4f viewProj = renderer_.viewProjection();
+    const std::array<float, 3> fogColor = renderer_.fogColor();
+    const std::array<float, 2> fogRange = renderer_.fogRange(static_cast<float>(renderDistance()) * 16.0f);
+    SpriteRenderer& sprites = renderer_.sprites();
+    bool begun = false;
+    for (const auto& [pos, storage] : storages_.all()) {
+        if (storage->kind != StorageKind::EndGateway) continue;
+        const bool spawning = storage->gatewayAge < 200;
+        if (!spawning && storage->gatewayCooldown <= 0) continue;
+        if (!renderer_.isChunkVisible(chunkOf(pos[0]), chunkOf(pos[2]))) continue;
+        // getSpawnPercent / getCooldownPercent at the frame's partial tick, clamped to 0..1.
+        const double partial = partialTick_;
+        const double spawnPercent = std::clamp((static_cast<double>(storage->gatewayAge) + partial) / 200.0, 0.0, 1.0);
+        const double cooldownPercent = 1.0 - std::clamp((static_cast<double>(storage->gatewayCooldown) - partial) / 40.0, 0.0, 1.0);
+        const double scale = std::sin((spawning ? spawnPercent : cooldownPercent) * 3.1415927);
+        const int height = static_cast<int>(std::floor(scale * (spawning ? static_cast<double>(kMaxY) : 50.0)));
+        if (height <= 0) continue;
+        const std::uint32_t colour = spawning ? 0xC74EBDu : 0x8932B8u;
+        const float r = static_cast<float>((colour >> 16) & 0xFF) / 255.0f, g = static_cast<float>((colour >> 8) & 0xFF) / 255.0f,
+                    b = static_cast<float>(colour & 0xFF) / 255.0f;
+        const double bx = pos[0] + 0.5 - camPos[0], bz = pos[2] + 0.5 - camPos[2];
+        const double y0 = pos[1] - height - camPos[1];
+        const double top = pos[1] + height - camPos[1];
+        if (!begun) {
+            sprites.begin(viewProj, fogColor, fogRange, gatewayBeamTexture_, nullptr, renderer_.lightmapTexture(), /*fullbright=*/true);
+            begun = true;
+        }
+        for (const double half : {0.175, 0.15}) {
+            for (double y = y0; y < top; y += 16.0) {
+                const double y1 = std::min(y + 16.0, top);
+                sprites.quad({static_cast<float>(bx - half), static_cast<float>(y), static_cast<float>(bz)}, {static_cast<float>(bx + half), static_cast<float>(y), static_cast<float>(bz)},
+                             {static_cast<float>(bx + half), static_cast<float>(y1), static_cast<float>(bz)}, {static_cast<float>(bx - half), static_cast<float>(y1), static_cast<float>(bz)},
+                             0.0f, 0.0f, 1.0f, 1.0f, {r, g, b}, 0.35f);
+                sprites.quad({static_cast<float>(bx), static_cast<float>(y), static_cast<float>(bz - half)}, {static_cast<float>(bx), static_cast<float>(y), static_cast<float>(bz + half)},
+                             {static_cast<float>(bx), static_cast<float>(y1), static_cast<float>(bz + half)}, {static_cast<float>(bx), static_cast<float>(y1), static_cast<float>(bz - half)},
+                             0.0f, 0.0f, 1.0f, 1.0f, {r, g, b}, 0.35f);
+            }
         }
     }
     if (begun) sprites.end(false, SpriteBlend::Additive);
