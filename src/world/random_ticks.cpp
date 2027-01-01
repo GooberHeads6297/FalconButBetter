@@ -78,7 +78,10 @@ void BlockPhysics::growthRandomTick(int x, int y, int z, Block b) {
             if (registry_.type(static_cast<int>(registry_.state(target).block)).name != "dirt") continue;
             const Block over = block(bx, by + 1, bz);
             if (opaque(over) || registry_.state(over).has(kStateWater) || sky(bx, by + 1, bz) < 4) continue;
-            put(bx, by, bz, registry_.defaultState(static_cast<int>(st.block)));
+            // SpreadingSnowyBlock.randomTick: the new block is snowy when the block above the target is in the snow tag (isSnowySetting).
+            const std::string& snowOver = registry_.type(static_cast<int>(registry_.state(over).block)).name;
+            const bool snowy = snowOver == "snow" || snowOver == "snow_block" || snowOver == "powder_snow";
+            put(bx, by, bz, registry_.with(registry_.defaultState(static_cast<int>(st.block)), "snowy", snowy ? "true" : "false"));
         }
         return;
     }
