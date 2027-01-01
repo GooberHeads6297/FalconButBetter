@@ -595,6 +595,8 @@ private:
         std::map<int, int> nextAt;  // whom it has given to, and the age it may again (-1 is the player)
         // How far its radius moves each tick: a potion's cloud shrinks, a dragon's breath grows (AreaEffectCloud.setRadiusPerTick).
         float radiusPerTick = -3.0f / 600.0f;
+        // A dragon's breath cloud draws the game's dragon breath particle, not a tinted potion cloud (AreaEffectCloud.setCustomParticle).
+        bool dragonBreath = false;
     };
     std::vector<PotionCloud> clouds_;
     // /summon area_effect_cloud: an empty cloud at the game's default radius, which lasts as an AreaEffectCloud does.

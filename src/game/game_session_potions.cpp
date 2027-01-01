@@ -306,7 +306,13 @@ void GameSession::dragonFireballBreath(double x, double y, double z) {
     }
     PotionContents breath;
     breath.effects.push_back(MobEffectSpec{"instant_damage", 1, 1});  // (MobEffectInstance(INSTANT_DAMAGE, 1, 1): one tick of it, level II)
-    clouds_.push_back({breath, cx, cy, cz, 3.0f, 0, dimension_, {}, 4.0f / 600.0f});
+    clouds_.push_back({breath, cx, cy, cz, 3.0f, 0, dimension_, {}, 4.0f / 600.0f, true});
+    // LevelEvent.PARTICLES_DRAGON_FIREBALL_SPLASH (2006): a burst of breath particles where it went off (the game plays no sound for it).
+    // The speeds are an approximation of the game's own.
+    for (int i = 0; i < 200; ++i) {
+        const double angle = static_cast<double>(randomFloat()) * 6.2831853, speed = static_cast<double>(randomFloat()) * 0.2;
+        particles_.spawnNamed("dragon_breath", x, y, z, std::cos(angle) * speed, (static_cast<double>(randomFloat()) - 0.5) * 0.2, std::sin(angle) * speed);
+    }
 }
 
 // AreaEffectCloud.serverTick: it waits half a second, then shrinks over thirty, giving whoever stands in it a quarter of the potion's time
@@ -323,6 +329,10 @@ void GameSession::tickPotionClouds() {
         const int count = waiting ? 2 : static_cast<int>(std::ceil(3.14159265f * cloud.radius * cloud.radius));
         for (int i = 0; i < count; ++i) {
             const float angle = randomFloat() * 6.2831855f, out = std::sqrt(randomFloat()) * (waiting ? 0.2f : cloud.radius);
+            if (cloud.dragonBreath) {
+                particles_.spawnNamed("dragon_breath", cloud.x + std::cos(angle) * out, cloud.y, cloud.z + std::sin(angle) * out, 0.0, 0.01, 0.0);
+                continue;
+            }
             particles_.spawnTinted("entity_effect", cloud.x + std::cos(angle) * out, cloud.y, cloud.z + std::sin(angle) * out, (0.5 - randomFloat()) * 0.15, 0.01,
                                    (0.5 - randomFloat()) * 0.15, rgb);
         }
