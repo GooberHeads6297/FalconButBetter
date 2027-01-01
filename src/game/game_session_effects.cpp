@@ -22,7 +22,12 @@ namespace falcon {
 // LivingEntity.addEffect and the effect classes: the effects whose whole work happens when they are given rather than while they run.
 namespace {
 
-constexpr int kMaxAmplifier = 4;  // (the intervals halve with the level, so anything past IV makes the game's own arithmetic useless)
+// MobEffect.shouldApplyEffectTickThisTick: a tick comes when the effect's remaining duration divides by its interval, and the interval halves with each
+// level (from level VI it is 0, and the tick comes every time).
+bool effectTickDue(int remaining, int interval, int amplifier) {
+    const int every = amplifier >= 31 ? 0 : (interval >> amplifier);
+    return every <= 0 || remaining % every == 0;
+}
 
 bool isInstant(const std::string& id) {
     return id == "instant_health" || id == "instant_damage" || id == "saturation";
@@ -134,7 +139,6 @@ float GameSession::lootLuck() const {
 // without ever finishing the player off, wither a point every 40 (which can), and hunger adds a little exhaustion every tick.
 void GameSession::tickEffects() {
     if (effects_.empty()) return;
-    ++effectTicks_;
     if (!dead_) {
         const ActiveEffect& shown = effects_[static_cast<std::size_t>(randomInt(static_cast<int>(effects_.size())))];
         effectSwirl(player_.x, player_.y, player_.z, 0.6, 1.8, static_cast<std::uint32_t>(mobEffectColor(shown.id)), hasEffect("invisibility"), shown.ambient);
@@ -142,14 +146,14 @@ void GameSession::tickEffects() {
     bool changed = false;
     for (auto it = effects_.begin(); it != effects_.end();) {
         const std::string id = it->id;
-        const int amplifier = std::min(it->amplifier, kMaxAmplifier);
+        const int amplifier = it->amplifier;
         if (!remote_ && !dead_) {
             if (id == "regeneration") {
-                if (effectTicks_ % (50 >> amplifier) == 0 && vitals_.health < vitals_.maxHealth) vitals_.health = std::min(vitals_.maxHealth, vitals_.health + 1.0f);
+                if (effectTickDue(it->duration, 50, amplifier) && vitals_.health < vitals_.maxHealth) vitals_.health = std::min(vitals_.maxHealth, vitals_.health + 1.0f);
             } else if (id == "poison") {
-                if (effectTicks_ % (25 >> amplifier) == 0 && vitals_.health > 1.0f) hurt(1.0f, false, true, DamageKind::Generic, "magic");  // (poison: magic, no cooldown bypass)
+                if (effectTickDue(it->duration, 25, amplifier) && vitals_.health > 1.0f) hurt(1.0f, false, true, DamageKind::Generic, "magic");  // (poison: magic, no cooldown bypass)
             } else if (id == "wither") {
-                if (effectTicks_ % (40 >> amplifier) == 0) hurt(1.0f, false, true, DamageKind::Generic, "wither");
+                if (effectTickDue(it->duration, 40, amplifier)) hurt(1.0f, false, true, DamageKind::Generic, "wither");
             } else if (id == "hunger") {
                 causeExhaustion(0.005f * static_cast<float>(amplifier + 1));
             }

@@ -1516,7 +1516,6 @@ private:
     std::vector<ActiveEffect> effects_;
     LodestoneTracker lastDeath_;  // where the player last died (present once they have)
     float absorption_ = 0.0f;
-    long long effectTicks_ = 0;
     double baseMovementSpeed_ = 0.10000000149011612;
     double baseJumpStrength_ = 0.41999998688697815;
     std::shared_ptr<WorldEdits> edits_ = std::make_shared<WorldEdits>();
