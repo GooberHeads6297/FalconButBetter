@@ -493,6 +493,8 @@ public:
     // `bypassArmor` is what the game's damage type tags say (`#minecraft:bypasses_armor`: fire, lava, falling, the void): those blows go through
     // a kit untouched, as they go through the player's armour.
     bool hurt(int id, float amount, double fromX, double fromZ, float knockback, bool byPlayer, bool bypassArmor = false, int looting = 0);
+    // NeutralMob.playerDied (forgive_dead_players): the neutral mobs angry at the player who just died stop being angry and forget them.
+    void forgiveDeadPlayers();
     // LivingEntity.knockback on its own: a push of this strength away from the direction (towardX, towardZ) (the blow of a sprinting player pushes a second time, along where they look).
     void push(int id, float strength, double towardX, double towardZ);
     [[nodiscard]] Mob* find(int id);

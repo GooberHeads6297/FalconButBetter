@@ -3899,6 +3899,16 @@ void Mobs::tickShots(const MobTick& in) {
 
 // ---------------------------------------------------------------------------------------------------------------
 
+// NeutralMob.stopBeingAngry for every neutral mob that is angry: the player they were angry at is dead and forgiven.
+void Mobs::forgiveDeadPlayers() {
+    for (Mob& m : mobs_) {
+        if (m.species->kind == MobKind::Neutral && m.angry > 0) {
+            m.angry = 0;
+            m.target = 0;
+        }
+    }
+}
+
 void Mobs::tick(const MobTick& in) {
     universalAnger_ = in.universalAnger;
     if (in.level == nullptr) return;

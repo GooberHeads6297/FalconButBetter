@@ -988,6 +988,9 @@ void GameSession::die() {
     stats_["custom/time_since_death"] = 0;
     dead_ = true;
     deathRequested_ = true;
+    // NeutralMob.playerDied: with forgive_dead_players the neutral mobs angry at this player forgive it. Under universal_anger they have no one
+    // in particular (persistentAngerTarget is null), so nothing is forgiven then.
+    if (mobSim_ != nullptr && gameRuleOn("forgive_dead_players") && !gameRuleOn("universal_anger")) mobSim_->forgiveDeadPlayers();
     composeDeathMessage();
     // ServerPlayer.die: the pearls still in the air go with their thrower.
     if (gameRuleOn("ender_pearls_vanish_on_death")) std::erase_if(potions_, [](const LocalPotion& shot) { return shot.throwable == "ender_pearl"; });
