@@ -113,6 +113,9 @@ struct InstrumentTable {
             "smooth_stone spawner stone stone_bricks stone_pressure_plate stonecutter sulfur sulfur_spike terracotta "
             "trial_spawner tube_coral_block tuff vault warped_nylium ");
         add("bass",
+            "oak_log spruce_log birch_log jungle_log acacia_log cherry_log dark_oak_log pale_oak_log mangrove_log poplar_log bamboo_block "
+            "stripped_oak_log stripped_spruce_log stripped_birch_log stripped_jungle_log stripped_acacia_log stripped_cherry_log "
+            "stripped_dark_oak_log stripped_pale_oak_log stripped_mangrove_log stripped_poplar_log stripped_bamboo_block stripped_mangrove_wood "
             "acacia_door acacia_fence acacia_fence_gate acacia_hanging_sign acacia_planks acacia_pressure_plate "
             "acacia_shelf acacia_sign acacia_trapdoor acacia_wall_hanging_sign acacia_wall_sign acacia_wood "
             "bamboo_door bamboo_fence bamboo_fence_gate bamboo_hanging_sign bamboo_mosaic bamboo_planks "
