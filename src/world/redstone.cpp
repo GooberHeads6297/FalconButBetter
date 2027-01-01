@@ -154,7 +154,7 @@ struct InstrumentTable {
         add("bit",
             "emerald_block ");
         add("chime",
-            "packed_ice ");
+            "packed_ice packed_ice_bricks ice_crystal icicle");
         add("cow_bell",
             "soul_sand ");
         add("creeper",
