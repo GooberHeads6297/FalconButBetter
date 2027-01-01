@@ -254,7 +254,10 @@ std::shared_ptr<const BlockSupport> BlockSupport::loadFromGameData(const fs::pat
 
 bool BlockSupport::isDoubleHalf(Block block) const {
     const int b = registry_->state(block).block;
-    return halfProperty_[static_cast<std::size_t>(b)] != 0;
+    const std::size_t i = static_cast<std::size_t>(b);
+    // Doors and tall plants use half=; beds use part=head/foot. Either way the other half is placed in the same action,
+    // so the half that lands first must not pop itself before its partner is written.
+    return halfProperty_[i] != 0 || (i < partProperty_.size() && partProperty_[i] != 0);
 }
 
 bool BlockSupport::isLowerHalf(Block block) const { return isDoubleHalf(block) && registry_->get(block, "half") == "lower"; }

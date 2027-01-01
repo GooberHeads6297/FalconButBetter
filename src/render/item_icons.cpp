@@ -81,6 +81,11 @@ void resolveNode(const json& node, const BlockModels* colors, ResolvedItemModel&
         IconPart part;
         part.model = stripNamespace(node.value("model", std::string()));
         part.tints = readTints(node, colors, part.fromStack);
+        if (const auto xf = node.find("transformation"); xf != node.end() && xf->is_object()) {
+            if (const auto t = xf->find("translation"); t != xf->end() && t->is_array() && t->size() >= 3) {
+                part.translation = {t->at(0).get<float>(), t->at(1).get<float>(), t->at(2).get<float>()};
+            }
+        }
         if (!part.model.empty()) out.parts.push_back(std::move(part));
     } else if (type == "condition") {
         // A condition takes on_true or on_false by what one property says of the stack and the player holding it
@@ -1099,6 +1104,29 @@ Image ItemIcons::renderModelWith(const std::string& itemModel, int size, int sta
         IconPart part;
         part.model = "builtin/missing";
         return renderPart(part, size).image;
+    }
+    // A composite (a bed's head and foot) is one picture: each piece keeps its translation, and the whole is fitted as one model.
+    bool joined = model.parts.size() > 1;
+    for (const IconPart& part : model.parts) {
+        joined = joined || part.translation[0] != 0.0f || part.translation[1] != 0.0f || part.translation[2] != 0.0f;
+    }
+    if (joined) {
+        std::vector<ModelQuad> quads;
+        DisplayTransform display = defaultGui();
+        for (const IconPart& part : model.parts) {
+            const auto info = models_.itemModelInfo(part.model);
+            if (!info || !info->quads || info->quads->empty()) continue;
+            if (info->display.count("gui") != 0) display = info->display.at("gui");
+            for (ModelQuad quad : *info->quads) {
+                for (auto& p : quad.pos) {
+                    p[0] += part.translation[0];
+                    p[1] += part.translation[1];
+                    p[2] += part.translation[2];
+                }
+                quads.push_back(quad);
+            }
+        }
+        if (!quads.empty()) return rasterize(models_, quads, display, true, {}, size);
     }
     for (const IconPart& part : model.parts) drawOver(out, renderPart(part, size, stackColor).image);
     return out;
