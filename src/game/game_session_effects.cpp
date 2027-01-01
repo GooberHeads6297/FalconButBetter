@@ -132,9 +132,9 @@ float GameSession::effectLightScale() const {
     return scale;
 }
 
-// The luck the loot tables roll with (LootPoolEntryContainer.getWeight): 1 a level of Luck, 0 without it.
+// The luck the loot tables roll with (LootPoolEntryContainer.getWeight): 1 a level of Luck, less a level of Unluck (LUCK -1 a level), 0 without either.
 float GameSession::lootLuck() const {
-    return effectLuck(effectAmplifier("luck"));
+    return effectLuck(effectAmplifier("luck")) - effectLuck(effectAmplifier("unluck"));
 }
 
 // The effects' own tick, once a game tick. The intervals are the game's: regeneration heals a point every 50 ticks (halved a level), poison hurts a point every 25
