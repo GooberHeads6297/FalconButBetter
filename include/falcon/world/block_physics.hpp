@@ -250,6 +250,12 @@ private:
     // (createTopperWithSideChance), which is true when one can stand there and is put in out.
     [[nodiscard]] Block carpetSides(Block state, int x, int y, int z, bool flag) const;
     [[nodiscard]] bool carpetTopper(int x, int y, int z, Block& out) const;
+    // MultifaceSpreader (the lichen's default config): the cell and face a spread from `face` toward `dir` reaches, in the order
+    // SAME_POSITION, SAME_PLANE, WRAP_AROUND, as {x, y, z, face} (false when none of them can take it); the walk bone meal makes over
+    // the faces of the lichen (spreadFromRandomFaceTowardRandomDirection).
+    [[nodiscard]] bool lichenTarget(int x, int y, int z, int face, int dir, std::array<int, 4>& out) const;
+    [[nodiscard]] bool lichenCanSpread(int x, int y, int z) const;
+    bool lichenSpread(int x, int y, int z);
     void boneMealGrass(int x, int y, int z);
     void boneMealMoss(int x, int y, int z);
     void growHugeMushroom(int x, int y, int z);

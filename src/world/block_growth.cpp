@@ -346,6 +346,83 @@ bool BlockPhysics::carpetTopper(int x, int y, int z, Block& out) const {
     return true;
 }
 
+namespace {
+// Falcon's faces in the order of the world's six directions (east, west, up, down, south, north), with the offset and the
+// opposite of each.
+constexpr const char* kLichenFace[6] = {"east", "west", "up", "down", "south", "north"};
+constexpr int kLichenDx[6] = {1, -1, 0, 0, 0, 0};
+constexpr int kLichenDy[6] = {0, 0, 1, -1, 0, 0};
+constexpr int kLichenDz[6] = {0, 0, 0, 0, 1, -1};
+constexpr int kLichenOpposite[6] = {1, 0, 3, 2, 5, 4};
+}  // namespace
+
+bool BlockPhysics::lichenTarget(int x, int y, int z, int face, int dir, std::array<int, 4>& out) const {
+    if (face / 2 == dir / 2) return false;  // getSpreadFromFaceTowardDirection: a direction along the face's own axis is no spread
+    const Block here = block(x, y, z);
+    const auto hasFace = [&](Block b, int f) { return registry_.type(b).name == "glow_lichen" && registry_.get(b, kLichenFace[f]) == "true"; };
+    if (!hasFace(here, face) || hasFace(here, dir)) return false;
+    // MultifaceSpreader.canSpreadInto with MultifaceBlock.isValidStateForPlacement: a cell that is air, lichen or a water source, that
+    // has no face of the lichen yet, and that a full block stands against on that face.
+    const auto canSpreadInto = [&](int cx, int cy, int cz, int cf) {
+        const Block target = block(cx, cy, cz);
+        const bool lichen = registry_.type(target).name == "glow_lichen";
+        const bool water = registry_.type(target).name == "water" && registry_.state(target).fluidLevel == 0;
+        if (!registry_.isAir(target) && !lichen && !water) return false;
+        if (hasFace(target, cf)) return false;
+        return registry_.state(block(cx + kLichenDx[cf], cy + kLichenDy[cf], cz + kLichenDz[cf])).has(kStateFullCollision);
+    };
+    // SpreadType.getSpreadPos: the same position on the face; the same plane (the cell the face looks at, toward the direction);
+    // and round the corner (two cells on, the opposite face).
+    const std::array<std::array<int, 4>, 3> candidates = {{
+        {x, y, z, face},
+        {x + kLichenDx[face], y + kLichenDy[face], z + kLichenDz[face], dir},
+        {x + kLichenDx[face] + kLichenDx[dir], y + kLichenDy[face] + kLichenDy[dir], z + kLichenDz[face] + kLichenDz[dir], kLichenOpposite[face]},
+    }};
+    for (const std::array<int, 4>& c : candidates) {
+        if (canSpreadInto(c[0], c[1], c[2], c[3])) {
+            out = c;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool BlockPhysics::lichenCanSpread(int x, int y, int z) const {
+    for (int face = 0; face < 6; ++face) {
+        for (int dir = 0; dir < 6; ++dir) {
+            std::array<int, 4> target{};
+            if (lichenTarget(x, y, z, face, dir, target)) return true;
+        }
+    }
+    return false;
+}
+
+bool BlockPhysics::lichenSpread(int x, int y, int z) {
+    // spreadFromRandomFaceTowardRandomDirection: the faces and then the directions, each in a random order; the first that can spread
+    // places its lichen (placeBlock: the lichen there, or a new one in water, with the face set).
+    int faces[6] = {0, 1, 2, 3, 4, 5};
+    const auto shuffle = [this](int* order) {
+        for (int i = 5; i > 0; --i) std::swap(order[i], order[nextInt(i + 1)]);
+    };
+    shuffle(faces);
+    for (const int face : faces) {
+        int dirs[6] = {0, 1, 2, 3, 4, 5};
+        shuffle(dirs);
+        for (const int dir : dirs) {
+            std::array<int, 4> t{};
+            if (!lichenTarget(x, y, z, face, dir, t)) continue;
+            const Block target = block(t[0], t[1], t[2]);
+            const auto lichen = registry_.find("glow_lichen");
+            if (!lichen || !host_.setBlock) return false;
+            Block placed = registry_.type(target).name == "glow_lichen" ? target : *lichen;
+            if (registry_.type(target).name == "water") placed = registry_.with(placed, "waterlogged", "true");
+            host_.setBlock(t[0], t[1], t[2], registry_.with(placed, kLichenFace[t[3]], "true"));
+            return true;
+        }
+    }
+    return false;
+}
+
 bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
     const Block b = block(x, y, z);
     const std::string& name = registry_.type(b).name;
@@ -383,6 +460,7 @@ bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
         const std::string& under = registry_.type(block(x, y - 1, z)).name;
         return registry_.get(b, "waterlogged") == "true" && std::find(std::begin(kCoral), std::end(kCoral), under) != std::end(kCoral);
     }
+    if (name == "glow_lichen") return lichenCanSpread(x, y, z);  // GlowLichenBlock.isValidBonemealTarget: some face can spread
     if (name == "pale_moss_carpet") {  // MossyCarpetBlock.isValidBonemealTarget: a base carpet with a topper that can stand
         Block topper = Block::Air;
         return registry_.get(b, "base") == "true" && carpetTopper(x, y, z, topper);
@@ -526,6 +604,10 @@ bool BlockPhysics::boneMealOther(int x, int y, int z) {
             ++phase;
         }
         host_.setBlock(x, y, z, registry_.with(b, "pickles", "4"));
+        return true;
+    }
+    if (name == "glow_lichen") {  // GlowLichenBlock.performBonemeal: one spread, placed at once
+        lichenSpread(x, y, z);
         return true;
     }
     if (name == "pale_moss_carpet") {  // MossyCarpetBlock.performBonemeal: the topper goes on the carpet above
