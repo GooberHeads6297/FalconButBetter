@@ -710,6 +710,7 @@ NbtTag saveToNbt(const WorldSave& save) {
                 items.push_back(std::move(item));
             }
             t.put("items", NbtTag::ofList(std::move(items)));
+            t.put("fuel", integer(c.fuel)).put("pushX", dbl(c.pushX)).put("pushZ", dbl(c.pushZ));
             minecarts.push_back(std::move(t));
         }
         root.put("minecarts", NbtTag::ofList(std::move(minecarts)));
@@ -990,6 +991,9 @@ void loadSaveNbt(const NbtTag& root, WorldSave& loaded) {
             c.vx = t.getDouble("vx");
             c.vy = t.getDouble("vy");
             c.vz = t.getDouble("vz");
+            c.fuel = static_cast<int>(t.getInt("fuel", 0));
+            c.pushX = t.getDouble("pushX");
+            c.pushZ = t.getDouble("pushZ");
             if (const NbtTag* items = t.get("items"); items != nullptr && items->type == NbtTag::Type::List) {
                 for (const NbtTag& item : items->items) {
                     const std::int64_t slot = item.getInt("slot", -1);

@@ -1048,6 +1048,8 @@ private:
         SimpleContainer items{0};
         // MinecartHopper.setEnabled: a hopper cart on a lit powered rail takes nothing in. It is on until a powered rail says otherwise.
         bool hopperEnabled = true;
+        // MinecartFurnace.fuel: ticks of fuel left (3600 for each coal or charcoal, 32000 at most).
+        int fuel = 0;
     };
     bool placeMinecart(ItemStack& stack);  // MinecartItem.use: a cart on the rail the player looks at
     [[nodiscard]] int localMinecartUnderCrosshair(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance = nullptr) const;
@@ -1057,6 +1059,8 @@ private:
     void openLocalContainerCart(int id);
     // MinecartHopper.tryConsumeItems: a hopper cart takes one item from the container above it, or else the items lying in its box.
     void tryHopperCart(LocalMinecart& cart);
+    // MinecartFurnace.addFuel: coal or charcoal in the hand fuels a furnace cart, which is pushed away from the player. True when the item went in.
+    bool fuelLocalFurnaceCart(int id, ItemStack& stack);
     void dismountLocalMinecart();
     // Player.attack on a cart (VehicleEntity.hurtServer): the blow lands; at more than 40 damage the cart breaks into its item.
     void attackLocalMinecart(int id);

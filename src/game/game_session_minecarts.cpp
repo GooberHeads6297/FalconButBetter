@@ -294,6 +294,21 @@ void GameSession::tryHopperCart(LocalMinecart& cart) {
     }
 }
 
+// MinecartFurnace.addFuel: coal or charcoal adds 3600 ticks of fuel while there is room for them (32000 at most), and the cart is pushed along the
+// horizontal from the player through the cart. The item is used up unless the player is in creative.
+bool GameSession::fuelLocalFurnaceCart(int id, ItemStack& stack) {
+    LocalMinecart* cart = localMinecart(id);
+    if (cart == nullptr || remote_ || cart->type != "furnace_minecart") return false;
+    const std::string& name = stack.type().name;
+    if (name != "coal" && name != "charcoal") return false;
+    if (cart->fuel + 3600 > 32000) return false;
+    cart->fuel += 3600;
+    cart->body.pushX = cart->body.x - player_.x;
+    cart->body.pushZ = cart->body.z - player_.z;
+    if (!creative()) stack.shrink(1);
+    return true;
+}
+
 void GameSession::destroyLocalMinecart(int id, bool dropItem) {
     for (auto it = localMinecarts_.begin(); it != localMinecarts_.end(); ++it) {
         if (it->id != id) continue;
@@ -343,7 +358,13 @@ void GameSession::tickLocalMinecarts() {
         cart.zo = cart.body.z;
         cart.yawo = cart.body.yaw;
         cart.tilto = cart.body.tilt;
+        cart.body.furnace = cart.type == "furnace_minecart";
         cart.body.tick(level, power, cart.id == ridingMinecartId_);
+        // MinecartFurnace.tick: the fuel burns a tick at a time, and with none left the push is gone.
+        if (cart.body.furnace) {
+            if (cart.fuel > 0) --cart.fuel;
+            if (cart.fuel <= 0) cart.body.pushX = cart.body.pushZ = 0.0;
+        }
         // DetectorRailBlock: the rail under a cart is pressed while it is there, and let go when it leaves (or breaks).
         const std::array<int, 3> over = cart.body.onDetectorRail ? cart.body.railCell : std::array<int, 3>{-1, -1, -1};
         if (over != cart.detector) {
@@ -429,6 +450,9 @@ std::vector<SavedMinecart> GameSession::savedMinecarts() const {
         c.vy = cart.body.vy;
         c.vz = cart.body.vz;
         for (int slot = 0; slot < cart.items.size(); ++slot) c.items.push_back(cart.items.item(slot));
+        c.fuel = cart.fuel;
+        c.pushX = cart.body.pushX;
+        c.pushZ = cart.body.pushZ;
         out.push_back(std::move(c));
     }
     return out;
@@ -450,6 +474,9 @@ void GameSession::loadMinecarts(const std::vector<SavedMinecart>& minecarts) {
         cart.body.vz = saved.vz;
         cart.type = saved.type;
         cart.items = SimpleContainer(cartStorageSize(cart.type));
+        cart.fuel = saved.fuel;
+        cart.body.pushX = saved.pushX;
+        cart.body.pushZ = saved.pushZ;
         for (std::size_t slot = 0; slot < saved.items.size() && slot < static_cast<std::size_t>(cart.items.size()); ++slot) cart.items.setItem(static_cast<int>(slot), saved.items[slot]);
         cart.id = nextMinecartId_++;
         cart.xo = cart.body.x;

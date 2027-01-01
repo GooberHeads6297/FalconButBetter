@@ -82,6 +82,9 @@ public:
     bool onPoweredRail = false;
     bool poweredRailLit = false;
     bool onDetectorRail = false;
+    // MinecartFurnace: a furnace cart is pushed along the way it was fuelled (its push is kept and turned to its movement); the session sets furnace.
+    bool furnace = false;
+    double pushX = 0.0, pushZ = 0.0;
 
     // VehicleEntity's damage: a blow adds ten times its damage; at more than 40 the cart breaks into its item. It heals a point a tick;
     // hurtTime is the ten ticks of the blow's shake.
@@ -107,6 +110,8 @@ private:
     void move(const Level& level);
     // Off a rail: gravity and the drag of the air or the ground.
     void fall(const Level& level);
+    // MinecartFurnace.applyNaturalSlowdown: returns true when the push took the place of the drag (a furnace with a push).
+    bool applyFurnacePush();
 };
 
 }  // namespace falcon
