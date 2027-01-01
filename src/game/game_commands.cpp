@@ -2169,11 +2169,15 @@ void GameSession::composeDeathMessage() {
     if (byMob && !recent) key = "death.attack.generic";
     else if (!byMob && recent && services_.language.get(key + ".player") != key + ".player") key += ".player";
     if (services_.language.get(key) == key) key = "death.attack.generic";
-    deathMessage_ = fill(services_.language.get(key), {teamedName(services_.playerName), recent ? attackerName_ : std::string()});
+    // DamageSource.getLocalizedDeathMessage: an attacker holding a named item gets the ".item" form, with the item's name as a third argument.
+    const bool withItem = recent && !attackerItem_.empty() && services_.language.get(key + ".item") != key + ".item";
+    if (withItem) key += ".item";
+    deathMessage_ = fill(services_.language.get(key), {teamedName(services_.playerName), recent ? attackerName_ : std::string(), withItem ? attackerItem_ : std::string()});
     // PlayerTeam.Visibility: a team may keep its deaths to itself; the only reader here is the one who died.
     const auto team = teams_.find(teamOf(services_.playerName));
     const bool hidden = team != teams_.end() && (team->second.deathMessageVisibility == "never" || team->second.deathMessageVisibility == "hideForOwnTeam");
     attackerName_.clear();
+    attackerItem_.clear();
     if (gameRuleOn("show_death_messages") && !hidden) addChatMessage(deathMessage_);
 }
 

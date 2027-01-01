@@ -520,6 +520,8 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
     if (source != nullptr) {
         attackerName_ = services_.language.get("entity.minecraft." + std::string(source->species->id));
         attackerSpecies_ = source->species->id;
+        // DamageSource.getLocalizedDeathMessage: only a named item in the main hand is told.
+        attackerItem_ = source->equipment[kMobHand].customName.empty() ? std::string() : itemDisplayName(source->equipment[kMobHand], services_.language);
         attackerTick_ = gameTime_;
     }
     if (!hurt(amount, false, false, kind, source != nullptr ? cause : "generic")) return;
