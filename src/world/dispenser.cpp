@@ -173,7 +173,7 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
         case DispenseKind::Throw:
         case DispenseKind::Fireball:
             plan.kind = kind;
-            plan.velocity = kind == DispenseKind::Fireball ? shotVelocity(face, world, 1.0, 6.6666665) : shotVelocity(face, world);
+            plan.velocity = name == "wind_charge" || kind == DispenseKind::Fireball ? shotVelocity(face, world, 1.0, 6.6666665) : shotVelocity(face, world);
             if (name == "experience_bottle") {
                 for (double& d : plan.velocity) d *= 1.25;
             }
