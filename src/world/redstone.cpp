@@ -1343,7 +1343,7 @@ void Redstone::press(int x, int y, int z, Block b, bool on) {
         vibrate(x, y, z, on ? vibration::blockActivate : vibration::blockDeactivate);
         if (on) schedule(x, y, z, k == kStoneButton ? 20 : 30);
     } else {
-        snd(std::string("block.") + (k == kStonePlate ? "stone" : "wooden") + "_pressure_plate.click_" + (on ? "on" : "off"), 0.3f, on ? 0.6f : 0.5f, x, y, z);
+        snd(std::string("block.") + (k == kStonePlate ? "stone" : woodSoundFamily(name)) + "_pressure_plate.click_" + (on ? "on" : "off"), 0.3f, on ? 0.6f : 0.5f, x, y, z);
     }
 }
 
