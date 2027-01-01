@@ -241,6 +241,19 @@ void BlockLoot::applyModifiers(const json& modifiers, Context& c, ItemStack& sta
                 if (limit->contains("min")) stack.count = std::max(stack.count, sampleCount((*limit)["min"], c));
                 if (limit->contains("max")) stack.count = std::min(stack.count, sampleCount((*limit)["max"], c));
             }
+        } else if (type == "set_enchantments") {  // EnchantWithLevelsFunction's list: each enchantment listed at its level (a book becomes an enchanted book)
+            const auto listed = m.find("enchantments");
+            if (listed == m.end() || !listed->is_object()) continue;
+            std::vector<AppliedEnchantment> picked;
+            for (const auto& [id, level] : listed->items()) {
+                const int n = sampleCount(level, c);
+                if (n > 0) picked.push_back({id, n});
+            }
+            if (picked.empty()) continue;
+            if (stack.type().name == "book") {
+                if (const auto enchanted = itemRegistry().find("enchanted_book")) stack = ItemStack(*enchanted, stack.count);
+            }
+            stack.enchantments = std::move(picked);
         } else if (type == "explosion_decay") {  // ApplyExplosionDecay: each item of the stack survives one time in the radius of the explosion
             if (c.explosionRadius > 0.0f) {
                 int kept = 0;
