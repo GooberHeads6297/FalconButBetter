@@ -657,7 +657,7 @@ private:
     void tickStatistics(bool jumped);     // the time, the distances and, every second, the advancements (game_session_player.cpp)
     void checkAdvancements();
     // A criterion trigger of the game's happened (see AdvancementTree::happened).
-    void advancementEvent(const char* trigger, const std::string& entity = {}, const std::string& item = {}, const std::string& block = {}, const std::string& potion = {}, const std::string& recipe = {});
+    void advancementEvent(const char* trigger, const std::string& entity = {}, const std::string& item = {}, const std::string& block = {}, const std::string& potion = {}, const std::string& recipe = {}, const std::string& lootTable = {});
     // ---- the blocks of a world played here that hold items or open a window (game_session_containers.cpp) ----
     bool useBlockContainer(int x, int y, int z);  // the right click on a crafting table, chest, furnace ...: opens its window (true if the block was one)
     void openLocalMenu(RemoteMenuKind kind, int rows, Container* storage, bool local, const std::string& title, StorageKind storageKind, const std::array<int, 3>* at);

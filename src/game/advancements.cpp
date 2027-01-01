@@ -144,6 +144,8 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
         } else if (key == "location") {  // (placed_block: the block placed is the one named; item_used_on_block: the block clicked and the item held)
             const bool known = c.trigger == "minecraft:item_used_on_block" ? useOnBlockOnly(base, value, c) : matchBlockOnly(base, value, c.blocks);
             if (!known) c.unchecked = true;
+        } else if (key == "loot_tables") {  // ContainerLootTrigger: the loot tables named
+            if (!plainNames(value, c.lootTables)) c.unchecked = true;
         } else if (key == "recipes") {  // RecipeCraftedTrigger: the recipe ids named in "recipes"
             if (!plainNames(value, c.recipes)) c.unchecked = true;
         } else if (key == "blocks") {
@@ -328,7 +330,7 @@ void AdvancementTree::complete(std::set<std::string>& progress, const Advancemen
 }
 
 void AdvancementTree::happened(std::set<std::string>& progress, const std::string& trigger, const std::string& entity, const std::string& item, const std::string& block,
-                               const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion, const std::string& recipe) const {
+                               const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion, const std::string& recipe, const std::string& lootTable) const {
     const std::string full = "minecraft:" + trigger;
     for (const AdvancementDef& d : defs_) {
         if (progress.count(d.id) != 0) continue;
@@ -340,6 +342,7 @@ void AdvancementTree::happened(std::set<std::string>& progress, const std::strin
             if (!c.blocks.empty() && c.blocks.count(block) == 0) continue;
             if (!c.potions.empty() && c.potions.count(potion) == 0) continue;
             if (!c.recipes.empty() && c.recipes.count(recipe) == 0) continue;
+            if (!c.lootTables.empty() && c.lootTables.count(withoutNamespace(lootTable)) == 0) continue;
             changed = progress.insert(d.id + "#" + name).second || changed;
         }
         if (changed) complete(progress, d, onDone);

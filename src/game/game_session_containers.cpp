@@ -423,6 +423,10 @@ void GameSession::closeOpenMenuForWorldChange() {
 // The right click on a block that opens a window: true if it was one (the click is used up, nothing is put down).
 bool GameSession::useBlockContainer(int x, int y, int z) {
     if (remote_) return false;
+    // RandomizableContainerBlockEntity.unpackLootTable with the player: a structure's chest rolls its table as the player opens it (the trigger's moment).
+    if (const BlockStorage* pending = storages_.find({x, y, z}); pending != nullptr && !pending->lootRolled && !pending->lootTable.empty()) {
+        advancementEvent("player_generates_container_loot", {}, {}, {}, {}, {}, pending->lootTable);
+    }
     const Block block = renderer_.level().block(x, y, z);
     const std::string& name = registry_->type(block).name;
     const auto text = [this](const std::string& key) { return services_.language.get(key); };
