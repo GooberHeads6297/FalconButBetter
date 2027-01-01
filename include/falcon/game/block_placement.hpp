@@ -17,6 +17,7 @@ struct PlacementContext {
     float pitch = 0.0f;
     bool sneaking = false;
     std::array<double, 3> cursor{0.5, 0.5, 0.5};  // where in the block the aim hit it, 0..1 on each axis (slabs and trapdoors go top or bottom by it)
+    Block above = Block::Air;  // the block over the cell it goes into (a grass, podzol or mycelium block put under snow is snowy at once)
 };
 
 // The one place that decides which STATE of a block is placed (BlockItem.getPlacementState): stairs facing the player and upside down from the upper

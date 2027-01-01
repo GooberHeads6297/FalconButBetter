@@ -1483,7 +1483,8 @@ void GameSession::interact(double dt, bool active) {
             const int heldBlock = placing.isEmpty() ? -1 : placing.type().blockIndex;
             if (heldBlock < 0 || !inWorld || !registry_->state(there).has(kStateReplaceable) || (insidePlayer && !scaffolding)) return false;
             const std::array<double, 3> cursor = {eye[0] + look[0] * target_->distance - target_->x, eye[1] + look[1] * target_->distance - target_->y, eye[2] + look[2] * target_->distance - target_->z};
-            Block placed = blockStateForPlacement({*registry_, heldBlock, *target_, player_.yaw, player_.pitch, player_.sneaking, cursor});
+            Block placed = blockStateForPlacement({*registry_, heldBlock, *target_, player_.yaw, player_.pitch, player_.sneaking, cursor,
+                                                   renderer_.level().block(place[0], place[1] + 1, place[2])});
             // SimpleWaterloggedBlock.getStateForPlacement: put into a water source, the block holds the water (a slab, stairs, a fence, a chest ...).
             const bool intoSource = registry_->type(there).name == "water" && registry_->state(there).fluidLevel == 0;
             if (!registry_->get(placed, "waterlogged").empty()) {
