@@ -167,7 +167,7 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
                 continue;
             }
         } else if (category == SpawnCategory::Creature) {
-            if (sky < 9 || (!flies && !spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name))) continue;  // (Animal.isBrightEnoughToSpawn)
+            if (std::max(sky, block) < 9 || (!flies && !spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name))) continue;  // (Animal.isBrightEnoughToSpawn)
         } else if (category == SpawnCategory::Ambient) {
             if (gy >= 63 || block > 4) continue;  // (Bat.checkBatSpawnRules)
         } else if (category == SpawnCategory::UndergroundWater) {
