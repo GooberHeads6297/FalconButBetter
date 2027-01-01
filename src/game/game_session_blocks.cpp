@@ -1545,6 +1545,29 @@ void GameSession::interact(double dt, bool active) {
                     storages_.ensure({place[0], place[1], place[2]}, StorageKind::DecoratedPot).sherds = std::string(sherds);
                 }
             }
+            // (the block_state an item was given when its block was broken, copy_state: its properties are put back on the block, as BlockItem does)
+            if (!remote_) {
+                if (const std::string_view states = componentValue(placing.components, "block_state"); !states.empty()) {
+                    std::string body(states);
+                    if (body.size() >= 2 && body.front() == '{') body = body.substr(1, body.size() - 2);
+                    Block shaped = placed;
+                    std::size_t start = 0;
+                    while (start < body.size()) {
+                        std::size_t comma = body.find(',', start);
+                        if (comma == std::string::npos) comma = body.size();
+                        const std::string token = body.substr(start, comma - start);
+                        const std::size_t colon = token.find(':');
+                        if (colon != std::string::npos) {
+                            std::string value = token.substr(colon + 1);
+                            if (value.size() >= 2 && value.front() == '"') value = value.substr(1, value.size() - 2);
+                            const std::string key = token.substr(0, colon);
+                            if (!registry_->get(shaped, key).empty()) shaped = registry_->with(shaped, key, value);
+                        }
+                        start = comma + 1;
+                    }
+                    if (shaped != placed) setBlock(place[0], place[1], place[2], shaped);
+                }
+            }
             if (!creative() && !remote_) {
                 placing.shrink(1);
                 if (placing.isEmpty()) placing = ItemStack();
