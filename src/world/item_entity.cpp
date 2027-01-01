@@ -232,12 +232,17 @@ void ItemEntities::tick(const Level& level, const std::function<bool(int chunkX,
             e.vy *= 0.98;
             e.vz *= static_cast<double>(friction);
             if (webbed) e.vx = e.vy = e.vz = 0.0;
-            // Block.getSpeedFactor: soul sand and honey drag at what moves over them.
-            const std::string& under = registry.type(level.block(blockFloor(e.x), blockFloor(e.y - 0.500001), blockFloor(e.z))).name;
-            if (e.onGround && (under == "soul_sand" || under == "honey_block")) {
-                e.vx *= 0.4;
-                e.vz *= 0.4;
+            // Entity.getBlockSpeedFactor, applied by Entity.move to the x and z motion whether or not the item is on the ground: the block at
+            // the feet counts when it is water, a bubble column or has its own factor (soul sand and honey do not, so they are read below);
+            // otherwise the block below that affects movement gives the factor.
+            const auto feet = level.block(blockFloor(e.x), blockFloor(e.y), blockFloor(e.z));
+            const std::string& feetName = registry.type(feet).name;
+            float speed = registry.state(feet).speedFactor;
+            if (feetName != "water" && feetName != "bubble_column" && speed == 1.0f) {
+                speed = registry.state(level.block(blockFloor(e.x), blockFloor(e.y - 0.500001), blockFloor(e.z))).speedFactor;
             }
+            e.vx *= static_cast<double>(speed);
+            e.vz *= static_cast<double>(speed);
         }
         const bool moved = blockFloor(e.xo) != blockFloor(e.x) || blockFloor(e.yo) != blockFloor(e.y) || blockFloor(e.zo) != blockFloor(e.z);
         if ((tickCount_ + e.id) % (moved ? 2 : 40) == 0) mergeWithNeighbours(e);
