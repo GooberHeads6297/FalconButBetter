@@ -765,6 +765,11 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
     }
     if (isIllager(type)) poseIllager(type, model, pose);
     animateMobModel(type, model, pose);
+    if (type == "enderman") {  // EndermanModel.setupAnim, after HumanoidModel's walk: each limb's swing is halved, and kept within 0.4 radians either way
+        for (const char* name : {"right_arm", "left_arm", "right_leg", "left_leg"}) {
+            if (EntityPart* limb = model.find(name)) limb->rotation[0] = std::clamp(limb->rotation[0] * 0.5f, -0.4f, 0.4f);
+        }
+    }
     if (type == "enderman" && pose.carrying) {  // EndermanModel.setupAnim: both arms forward under the block
         if (EntityPart* arm = model.find("right_arm")) arm->rotation = {-0.5f, arm->rotation[1], 0.05f};
         if (EntityPart* arm = model.find("left_arm")) arm->rotation = {-0.5f, arm->rotation[1], -0.05f};
