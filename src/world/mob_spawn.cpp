@@ -211,7 +211,11 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
         } else if (category == SpawnCategory::Water || category == SpawnCategory::WaterAmbient) {
             // (WaterAnimal.checkSurfaceWaterAnimalSpawnRules: sea level - 13 up to sea level, which is 63 here. AbstractNautilus.checkNautilusSpawnRules: sea level - 25
             // up to sea level - 5, which is 38 to 58 here.)
-            if (id == "nautilus" ? (gy < 38 || gy > 58) : (gy < 50 || gy > 63)) continue;
+            if (id == "nautilus") {
+                if (gy < 38 || gy > 58) continue;
+            } else if (!(id == "tropical_fish" && biome.ends_with("lush_caves")) && (gy < 50 || gy > 63)) {  // (a tropical fish is at any height in lush caves: BiomeTags.ALLOWS_TROPICAL_FISH_SPAWNS_AT_ANY_HEIGHT)
+                continue;
+            }
         }
         if (Mob* made = spawn(id, gx + 0.5, gy, gz + 0.5); made != nullptr) {
             ++placed;
