@@ -322,7 +322,7 @@ void test_wind_burst_physics_real(const std::filesystem::path& dataDir, const Bl
         return true;
     };
     host.sound = [&](const std::string&, float, float, double, double, double) {};
-    host.drops = [&](Block) {
+    host.drops = [&](Block, float) {
         ++drops;
         return std::vector<ItemStack>{};
     };
