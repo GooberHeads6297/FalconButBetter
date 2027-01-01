@@ -114,7 +114,7 @@ struct MobSpecies {
     float follow;  // how far it notices a player, in blocks
     std::uint32_t traits;
     int xp;
-    std::array<MobDrop, 4> drops;
+    std::array<MobDrop, 6> drops;
     // PathNavigation.setRequiredPathLength: the floor under getMaxPathLength() = max(FOLLOW_RANGE, requiredPathLength).
     float requiredPathLength = 16.0f;
     MobSpeciesPath path{};
