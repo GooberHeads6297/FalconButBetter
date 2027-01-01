@@ -462,6 +462,7 @@ struct MobTick {
     bool playerAlive = true;         // the player is not dead (a dead player is off the server's list, so no phantoms for them)
     bool playerSpectating = false;   // a spectator is skipped by PhantomSpawner
     int playerTimeSinceRest = 0;     // the custom/time_since_rest statistic: ticks since the player last slept
+    bool spawnWanderingTraders = true;  // the spawn_wandering_traders rule (WanderingTraderSpawner)
     int renderDistance = 12;
     int simulationDistance = 0;      // chunks the entities tick in (0: renderDistance); beyond it they stand still, as Entity.tickInChunk does in the game
     std::array<double, 3> dragonPerch{0.5, 68.0, 0.5};  // where the dragon comes down to perch (the heightmap position of the exit podium's middle)
@@ -588,6 +589,7 @@ private:
     void tickShots(const MobTick& in);
     void naturalSpawning(const MobTick& in);
     void phantomSpawning(const MobTick& in);  // PhantomSpawner.tick: the night's phantoms for a player who has not slept in three days
+    void wanderingTraderSpawning(const MobTick& in);  // WanderingTraderSpawner.tick: a trader and two llamas every so often, chance rising until one comes
     void populateChunks(const MobTick& in);
     void despawn(const MobTick& in);
     // The chunks in the 17x17 round the player that are loaded and drawn: what the mob caps are counted against.
@@ -606,6 +608,9 @@ private:
     std::vector<Mob> mobs_;
     bool universalAnger_ = false;  // the universal_anger rule as the last tick read it (hurt() has no MobTick of its own)
     int phantomNextTick_ = 0;      // PhantomSpawner.nextTick: ticks until the next try (one try every 1200 to 2400 ticks)
+    int traderTickDelay_ = 1200;   // WanderingTraderSpawner.tickDelay: counts down to the next look at the spawn delay
+    int traderSpawnDelay_ = 24000; // WanderingTraderData.spawnDelay (not saved with the world: a fresh load starts it again)
+    int traderSpawnChance_ = 25;   // WanderingTraderData.spawnChance, a per cent (not saved either)
     std::vector<Projectile> shots_;
     std::vector<std::array<int, 2>> births_;  // the ids of the pairs whose baby is still to be made this tick
     std::vector<PendingSpawn> pending_;

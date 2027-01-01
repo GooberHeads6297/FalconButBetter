@@ -376,8 +376,65 @@ void Mobs::phantomSpawning(const MobTick& in) {
     for (int i = 0; i < count; ++i) spawn("phantom", gx, gy, gz);
 }
 
+// WanderingTraderSpawner.tick: every 1200 ticks the spawn delay (24000 at first) counts down; when it runs out the chance of a trader (25 per cent at
+// first, up 25 each time none comes, to 75, and back to 25 once one does) is rolled. A trader comes to a spot within 48 blocks of the player, with two
+// llamas within four of it. Not ported: the meeting point (the player stands in for it), the trader's home and the llamas' leads, and the biome that
+// keeps traders out.
+void Mobs::wanderingTraderSpawning(const MobTick& in) {
+    if (!in.spawnWanderingTraders || in.level == nullptr) return;
+    const Level& level = *in.level;
+    // WanderingTraderSpawner.findSpawnPositionNear: ten tries at a random spot within `radius` of the point, on the ground found there.
+    const auto findSpot = [&](int cx, int cz, int radius, int& x, int& y, int& z) {
+        for (int tries = 0; tries < 10; ++tries) {
+            const int tx = cx + randomInt(2 * radius) - radius;
+            const int tz = cz + randomInt(2 * radius) - radius;
+            int ty = (host_.surfaceY ? host_.surfaceY(tx, tz) : 80) + 1;
+            if (!findFloor(level, tx, ty, tz, 2)) continue;
+            x = tx;
+            y = ty;
+            z = tz;
+            return true;
+        }
+        return false;
+    };
+    // WanderingTraderSpawner.hasEnoughSpace: a cell two wide and three high, none of it solid.
+    const auto roomFor = [&](int x, int y, int z) {
+        for (int dx = 0; dx <= 1; ++dx) {
+            for (int dy = 0; dy <= 2; ++dy) {
+                for (int dz = 0; dz <= 1; ++dz) {
+                    if (mobBlocks(level.block(x + dx, y + dy, z + dz))) return false;
+                }
+            }
+        }
+        return true;
+    };
+    if (--traderTickDelay_ > 0) return;
+    traderTickDelay_ = 1200;
+    traderSpawnDelay_ -= 1200;
+    if (traderSpawnDelay_ > 0) return;
+    traderSpawnDelay_ = 24000;
+    const int chance = traderSpawnChance_;
+    traderSpawnChance_ = std::clamp(chance + 25, 25, 75);
+    if (randomInt(100) > chance) return;
+    // WanderingTraderSpawner.spawn: one time in ten it gives up; otherwise the trader comes where the search finds room.
+    bool came = false;
+    if (randomInt(10) == 0) {
+        const int bx = fl(in.player[0]), bz = fl(in.player[2]);
+        int gx = 0, gy = 0, gz = 0;
+        if (findSpot(bx, bz, 48, gx, gy, gz) && roomFor(gx, gy, gz) && spawn("wandering_trader", gx + 0.5, gy, gz + 0.5) != nullptr) {
+            for (int i = 0; i < 2; ++i) {  // (tryToSpawnLlamaFor, twice, within four blocks of the trader)
+                int lx = 0, ly = 0, lz = 0;
+                if (findSpot(gx, gz, 4, lx, ly, lz)) spawn("trader_llama", lx + 0.5, ly, lz + 0.5);
+            }
+            came = true;
+        }
+    }
+    if (came) traderSpawnChance_ = 25;
+}
+
 void Mobs::naturalSpawning(const MobTick& in) {
     phantomSpawning(in);
+    wanderingTraderSpawning(in);
     if (!in.spawnMobs) return;
     const Level& level = *in.level;
     const int spawnable = spawnableChunks(in);
