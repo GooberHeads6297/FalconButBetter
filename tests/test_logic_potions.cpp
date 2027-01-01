@@ -53,18 +53,18 @@ void testBrewingPotions() {
     LCHECK(swiftness->effects[0].id == "speed");
     LCHECK(swiftness->effects[0].duration == 3600);
     LCHECK(swiftness->effects[0].amplifier == 0);
-    LCHECK(swiftness->color == 0x7CAFC6);
+    LCHECK(swiftness->color == 0x33EBFF);
     // ... its long and strong versions: the same effect, eight minutes, and half an hour's worth at level II.
     LCHECK(potionType("long_swiftness")->effects[0].duration == 9600);
     LCHECK(potionType("strong_swiftness")->effects[0].duration == 1800);
     LCHECK(potionType("strong_swiftness")->effects[0].amplifier == 1);
-    LCHECK(potionType("strong_swiftness")->color == 0x7CAFC6);
+    LCHECK(potionType("strong_swiftness")->color == 0x33EBFF);
 
     // The potion of the turtle master is two effects, and its colour is their average (Potion.getColor).
     const PotionType* turtle = potionType("turtle_master");
     LCHECK(turtle != nullptr);
     LCHECK(turtle->effects.size() == 2);
-    LCHECK(turtle->color == ((((0x5A + 0x99) / 2) << 16) | (((0x6C + 0x45) / 2) << 8) | ((0x81 + 0x3A) / 2)));
+    LCHECK(turtle->color == ((((0x8B + 0x91) / 2) << 16) | (((0xAF + 0x46) / 2) << 8) | ((0xE0 + 0xF0) / 2)));
 
     // Long and strong are named as the plain potion (Potion.getName), and a bottle is named for what it holds.
     LCHECK(potionBaseType("long_swiftness") == "swiftness");
