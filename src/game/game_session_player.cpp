@@ -280,6 +280,12 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                     fellFrom_ = fellFromClimbable(registry_->type(player_.inBlockState()).name);
                 }
                 tickGroundParticles(fallBefore, wasOnGround);
+                // PowderSnowBlock.entityInside: an entity that moves sideways through powder snow has a half chance a tick of a snowflake
+                // from the block's top, scattered by a twelfth of a block in each horizontal direction and rising a twentieth a tick.
+                if (player_.insidePowderSnow && !remote_ && (player_.vx != 0.0 || player_.vz != 0.0) && randomInt(2) == 1) {
+                    const double scatterX = (randomFloat() * 2.0 - 1.0) / 12.0, scatterZ = (randomFloat() * 2.0 - 1.0) / 12.0;
+                    particles_.spawnNamed("snowflake", player_.x, std::floor(player_.y) + 1.0, player_.z, scatterX, 0.05, scatterZ);
+                }
                 if (physics_ && !remote_ && player_.onGround && !player_.spectator) {
                     // (A block that rose under the feet: Block.pushEntitiesUp.)
                     if (physics_->playerStands(player_.x, player_.y, player_.z, wasOnGround ? 0.0 : fallBefore)) player_.y = std::ceil(player_.y);

@@ -80,6 +80,7 @@ public:
     bool flying = false;     // creative flight (abilities.flying)
     bool canFly = false;     // abilities.mayfly: creative and spectator
     bool spectator = false;  // no collision, always flying
+    bool insidePowderSnow = false;  // this tick the body is in powder snow (PowderSnowBlock.entityInside: the session puts snowflakes out)
     bool inWater = false;    // the body touches water
     bool sneaking = false;   // the pose is crouching
     bool sprinting = false;

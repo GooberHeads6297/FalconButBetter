@@ -428,6 +428,7 @@ void Player::restituteMovementAfterCollisions(Block landedOn, bool xCol, bool zC
 
 // Cobweb, sweet berry bushes and powder snow squeeze whoever is inside them (not while flying).
 void Player::applyEffectsFromBlocks() {
+    insidePowderSnow = false;
     if (flying || spectator) return;
     const BlockRegistry& registry = blockRegistry();
     const Aabb box = boundingBox();
@@ -451,6 +452,7 @@ void Player::applyEffectsFromBlocks() {
                     resetFallDistance();
                     stuck_ = {0.8999999761581421, 1.5, 0.8999999761581421};
                     tryResetCurrentImpulseContext();
+                    insidePowderSnow = true;
                 }
                 if ((t & kBubbleColumn) != 0) {
                     // Entity.onInsideBubbleColumn / onAboveBubbleColumn: soul sand pushes up, magma (drag) pulls down, harder at the surface.
