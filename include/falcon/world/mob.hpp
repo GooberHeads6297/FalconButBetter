@@ -228,6 +228,8 @@ struct Mob {
     bool killedByLightning = false;  // set only while a lightning bolt's hit lands on it: a turtle it kills leaves a bowl
     int giftCountdown = 0;  // GiveGiftToHero's timeUntilNextGift: the ticks a villager waits, with a hero in sight, before its next gift
     bool relaxing = false;  // a tamed cat lying on its owner's bed while the owner sleeps (Cat.CatRelaxOnOwnerGoal)
+    float lieDown = 0.0f, lieDownO = 0.0f, lieDownTail = 0.0f, lieDownTailO = 0.0f;  // a cat's lying down, and its tail's (Cat.updateLieDownAmount), this tick and the last
+    float relaxOne = 0.0f, relaxOneO = 0.0f;  // a cat's relaxed head (Cat.updateRelaxStateOneAmount), this tick and the last
     bool killedByFrog = false;  // its killer was a frog's tongue: the drop rows that say "not killed by a frog" give nothing then
     float limbSpeed = 0.0f, limbPos = 0.0f, limbSpeedO = 0.0f, limbPosO = 0.0f;  // The walk animation
     bool persistent = false;  // never despawns (a /summoned mob, a mob that was named)

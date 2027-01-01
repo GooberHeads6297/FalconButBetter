@@ -209,6 +209,22 @@ bool tickGoals(MobActs& a) {
             return true;
         }
     }
+    // Cat.updateLieDownAmount and updateRelaxStateOneAmount, every tick: a cat lying down (here, on its bed: the relax goal sets both its lying and its
+    // relaxed state) comes down by 0.15 a tick and its tail by 0.08; when it gets up, 0.22 and 0.13. The relaxed head moves by 0.1 and back by 0.13.
+    if (id == "cat") {
+        m.lieDownO = m.lieDown;
+        m.lieDownTailO = m.lieDownTail;
+        m.relaxOneO = m.relaxOne;
+        if (m.relaxing) {
+            m.lieDown = std::min(1.0f, m.lieDown + 0.15f);
+            m.lieDownTail = std::min(1.0f, m.lieDownTail + 0.08f);
+            m.relaxOne = std::min(1.0f, m.relaxOne + 0.1f);
+        } else {
+            m.lieDown = std::max(0.0f, m.lieDown - 0.22f);
+            m.lieDownTail = std::max(0.0f, m.lieDownTail - 0.13f);
+            m.relaxOne = std::max(0.0f, m.relaxOne - 0.13f);
+        }
+    }
     // Cat.CatRelaxOnOwnerGoal: a tamed cat near its owner, while the owner sleeps, walks to the bed and lies on it. When the owner gets up after a full
     // night's sleep, the cat that lay there may give a morning gift (Cat.giveMorningGift), at the chance of the overworld's timeline: the
     // gameplay/cat_waking_up_gift_chance track is 0.7 from tick 23667 to the next dawn and 0 before it.
