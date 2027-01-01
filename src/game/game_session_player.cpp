@@ -844,7 +844,8 @@ void GameSession::tickStatistics(bool jumped) {
             } else if (player_.inWater) {
                 add("custom/swim_one_cm", flat * 100.0);
                 causeExhaustion(0.01f * static_cast<float>(flat));
-            } else if (player_.flying) add("custom/fly_one_cm", flat * 100.0);
+            } else if (player_.isFallFlying()) add("custom/aviate_one_cm", std::hypot(flat, dy) * 100.0);
+            else if (player_.flying) add("custom/fly_one_cm", flat * 100.0);
             else if (player_.onGround) {
                 if (player_.sprinting) {
                     add("custom/sprint_one_cm", flat * 100.0);
