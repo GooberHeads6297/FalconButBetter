@@ -788,6 +788,10 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
     } else if (loaded.kind == 'a' || loaded.kind == 'b') {  // HumanoidModel.setupAnim
         if (EntityPart* leg = model.find("right_leg")) leg->rotation[0] = swingA;
         if (EntityPart* leg = model.find("left_leg")) leg->rotation[0] = swingB;
+        if (type == "villager") {  // VillagerModel.setupAnim: the legs swing at half the humanoid stride, and their pivots are set to y = 0 each frame
+            if (EntityPart* leg = model.find("right_leg")) { leg->rotation[0] *= 0.5f; leg->offset[1] = 0.0f; }
+            if (EntityPart* leg = model.find("left_leg")) { leg->rotation[0] *= 0.5f; leg->offset[1] = 0.0f; }
+        }
         EntityPart* rightArm = model.find("right_arm");
         EntityPart* leftArm = model.find("left_arm");
         const float age = static_cast<float>(pose.ageTicks);
