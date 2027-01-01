@@ -183,7 +183,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
     std::vector<MobSpecies> table = {
         {"pig", MobKind::Passive, 10.0f, 0.25f, 0.0f, 16.0f, 0, 1, {{{"porkchop", 1, 3, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"cow", MobKind::Passive, 10.0f, 0.2f, 0.0f, 16.0f, 0, 1, {{{"beef", 1, 3, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"leather", 0, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}},
-        {"sheep", MobKind::Passive, 8.0f, 0.23f, 0.0f, 16.0f, 0, 1, {{{"mutton", 1, 2, 1.0f}, {"white_wool", 1, 1, 1.0f}}}},
+        {"sheep", MobKind::Passive, 8.0f, 0.23f, 0.0f, 16.0f, 0, 1, {{{"mutton", 1, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"white_wool", 1, 1, 1.0f}}}},
         {"chicken", MobKind::Passive, 4.0f, 0.25f, 0.0f, 16.0f, kMobNoFallDamage | kMobLaysEggs | kMobSlowFall, 1, {{{"chicken", 1, 1, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"feather", 0, 2, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"copper_golem", MobKind::Passive, 12.0f, 0.2f, 0.0f, 16.0f, 0, 0, {{{"copper_ingot", 1, 3, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}, 48.0f},
         {"zombie", MobKind::Hostile, 20.0f, 0.23f, 3.0f, 35.0f, kMobBurnsInDaylight, 5, {{{"rotten_flesh", 0, 2, 1.0f}, {"iron_ingot", 1, 1, 0.0083333f, true}, {"carrot", 1, 1, 0.0083333f, true}, {"potato", 1, 1, 0.0083333f, true}}}},
