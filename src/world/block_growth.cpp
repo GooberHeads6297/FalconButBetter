@@ -268,7 +268,7 @@ struct PlantBody {
     int dy;          // the way it grows: +1 up, -1 down
     bool underWater; // kelp grows only into water
 };
-constexpr PlantBody kPlantBodies[] = {{"kelp_plant", "kelp", 1, true}};
+constexpr PlantBody kPlantBodies[] = {{"kelp_plant", "kelp", 1, true}, {"weeping_vines_plant", "weeping_vines", -1, false}};
 
 const PlantBody* plantBodyOf(std::string_view name) {
     for (const PlantBody& plant : kPlantBodies) {
