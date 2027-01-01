@@ -39,6 +39,7 @@ enum class DispenseKind : std::uint8_t {
     SpawnMob,     // a spawn egg or an armour stand: what it holds appears in the cell in front (SpawnEggItemBehavior)
     Rocket,       // firework_rocket: set off along the facing
     Equip,        // armour put on the player or a mob in front (EquipmentDispenseItemBehavior); thrown out with nobody there
+    Brush,        // brush: a grown armadillo in front gives up a scute, and the brush wears by sixteen (BrushArmadilloDispenseBehavior)
 };
 
 // The behaviour an item has in a dispenser, looked up by its name without the namespace ("arrow", "bone_meal" ...), which

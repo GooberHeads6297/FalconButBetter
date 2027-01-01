@@ -289,6 +289,32 @@ void GameSession::dispenseFrom(int x, int y, int z) {
                 playWorldSound("block.dispenser.fail", SoundSource::Blocks, 1.0f, 1.0f, &at);
             }
             break;
+        case DispenseKind::Brush: {
+            // Armadillo.brushOffScute: a grown armadillo in front gives up a scute and the brush wears by sixteen; with none there the dispenser only clicks.
+            bool brushed = false;
+            if (mobSim_ != nullptr) {
+                const Aabb space{static_cast<double>(plan.cell[0]), static_cast<double>(plan.cell[1]), static_cast<double>(plan.cell[2]), plan.cell[0] + 1.0, plan.cell[1] + 1.0, plan.cell[2] + 1.0};
+                for (const Mob& m : mobSim_->mobs()) {
+                    if (m.dead() || !space.intersects(m.box()) || std::string_view(m.species->id) != "armadillo" || m.baby()) continue;
+                    const std::array<double, 3> body = {m.x, m.y + 0.3, m.z};
+                    playWorldSound("entity.armadillo.brush", SoundSource::Neutral, 1.0f, 1.0f, &body);
+                    if (const auto scute = itemRegistry().find("armadillo_scute")) {
+                        itemEntities_.spawn(ItemStack(*scute, 1), body[0], body[1], body[2], 0.0, 0.2, 0.0, 10, randomFloat() * 6.2831855f);
+                    }
+                    brushed = true;
+                    break;
+                }
+            }
+            if (brushed) {
+                if (held.isDamageable()) {
+                    held.damage += plan.wear;
+                    if (held.damage >= held.maxDamage()) held = ItemStack();
+                }
+            } else {
+                playWorldSound("block.dispenser.fail", SoundSource::Blocks, 1.0f, 1.0f, &at);
+            }
+            break;
+        }
         case DispenseKind::Bottle: {
             ItemStack filled(plan.replacement, 1);
             if (itemRegistry().item(plan.replacement).name == "potion") {

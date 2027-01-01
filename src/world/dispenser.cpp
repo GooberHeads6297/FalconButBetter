@@ -63,6 +63,7 @@ constexpr DispenseBehaviour kDispenseBehaviours[] = {
     {"flint_and_steel", DispenseKind::LightFire},
     {"tnt", DispenseKind::PrimeTnt},
     {"shears", DispenseKind::Shear},
+    {"brush", DispenseKind::Brush},
     {"glass_bottle", DispenseKind::Bottle},
     {"potion", DispenseKind::WaterBottle},
     {"honeycomb", DispenseKind::Wax},
@@ -313,6 +314,11 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
         case DispenseKind::Equip:
             plan.kind = DispenseKind::Equip;  // (who is there is the caller's to see)
             return plan;
+        case DispenseKind::Brush:
+            // BrushArmadilloDispenseBehavior: whether an armadillo is there is the caller's to see; the brush wears by sixteen when one gives a scute.
+            plan.kind = DispenseKind::Brush;
+            plan.wear = 16;
+            return plan;
         case DispenseKind::Fail:
         case DispenseKind::Drop: break;
     }
@@ -349,6 +355,7 @@ const char* dispenseKindName(DispenseKind kind) {
         case DispenseKind::Boat: return "set a boat down";
         case DispenseKind::Minecart: return "set a minecart down";
         case DispenseKind::Equip: return "equipped armour";
+        case DispenseKind::Brush: return "brushed an armadillo";
         case DispenseKind::Rocket: return "launched a firework";
         case DispenseKind::SpawnMob: return "spawned a creature";
         case DispenseKind::Wax: return "waxed copper";
