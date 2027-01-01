@@ -210,7 +210,11 @@ bool ContainerMenu::bundleClick(Slot& slot, bool primary) {
         if (out.isEmpty()) return false;
         const int all = out.count;
         ItemStack left = slot.safeInsert(std::move(out), all);
-        if (!left.isEmpty()) (void)bundle::insert(carried_, left);  // (what the slot would not take goes back)
+        if (!left.isEmpty()) {
+            (void)bundle::insert(carried_, left);  // (what the slot would not take goes back)
+        } else {
+            player_.bundleSound(BundleSound::RemoveOne);  // the whole stack fitted: BundleItem plays BUNDLE_REMOVE_ONE only then
+        }
     } else if (slotBundle && primary && !carried_.isEmpty()) {
         ItemStack held = slot.getItem();
         const int moved = slot.allowModification(player_) ? bundle::insert(held, carried_) : 0;
@@ -227,6 +231,7 @@ bool ContainerMenu::bundleClick(Slot& slot, bool primary) {
         if (out.isEmpty()) return false;
         slot.setByPlayer(std::move(held));
         setCarried(std::move(out));
+        player_.bundleSound(BundleSound::RemoveOne);
     } else {
         return false;
     }
