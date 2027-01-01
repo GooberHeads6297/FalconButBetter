@@ -917,6 +917,17 @@ void GameSession::interact(double dt, bool active) {
         // then a boat or a minecart is boarded (Boat.interact, Minecart's own), with anything in the hand; then a boat item puts a boat
         // down (BoatItem.use) on the water, ice or ground that is looked at, a cart item a cart on a rail (MinecartItem.use), or a
         // picture or a frame is put on the wall (PaintingItem.useOn).
+        // ArmorStand.interactAt: a right click on a stand takes or puts an item, sneaking or not (the entity's interaction comes first)
+        {
+            const double standReach = target_ ? std::min(entityReach, target_->distance) : entityReach;  // (not through a wall)
+            double standDistance = standReach;
+            const int standId = localStandUnderCrosshair(eye, look, standReach, &standDistance);
+            if (standId >= 0 && interactLocalStand(standId, useOffHand, eye[1] + look[1] * standDistance)) {
+                placeCooldown_ = kPlaceDelay;
+                swingArm(useOffHand);
+                return;
+            }
+        }
         if (!player_.sneaking) {
             const double hangingReach = target_ ? std::min(entityReach, target_->distance) : entityReach;  // (not through a wall)
             const int hangingId = localHangingUnderCrosshair(eye, look, hangingReach);

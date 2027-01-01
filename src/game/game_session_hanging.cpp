@@ -208,6 +208,25 @@ GameSession::LocalHanging* GameSession::localHanging(int id) {
     return nullptr;
 }
 
+// The stand a ray meets: a box 0.5 wide and 1.975 tall (ArmorStand.getDimensions; a small one is half as wide and 0.9875 tall). The nearest one in reach wins.
+int GameSession::localStandUnderCrosshair(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance) const {
+    int best = -1;
+    double bestDistance = maxDistance + 1.0e-6;
+    for (const LocalStand& stand : localStands_) {
+        const bool small = (stand.flags & 1) != 0;
+        const double halfWidth = small ? 0.125 : 0.25;
+        const double height = small ? 0.9875 : 1.975;
+        const Aabb box{stand.x - halfWidth, stand.y, stand.z - halfWidth, stand.x + halfWidth, stand.y + height, stand.z + halfWidth};
+        double hit = 0.0;
+        if (rayEntersAabb(eye, look, box, bestDistance, hit) && hit <= bestDistance) {
+            bestDistance = hit;
+            best = stand.id;
+        }
+    }
+    if (best >= 0 && distance != nullptr) *distance = bestDistance;
+    return best;
+}
+
 // Player.attack on a hanging entity. An ItemFrame gives up what it holds to a blow (ItemFrame.dropItem) and, empty, breaks; a painting
 // and an empty frame break and drop themselves (Painting.hurtServer). A creative player's blow is an instabuild one: it takes the item
 // and the frame in one go.

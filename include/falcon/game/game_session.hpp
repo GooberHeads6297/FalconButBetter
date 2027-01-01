@@ -1239,6 +1239,11 @@ private:
     void renderLocalHangings(const std::array<double, 3>& camPos);
     // ArmorStandItem.useOn: a stand on the face the player looks at. False (nothing used up) when the face is the bottom or there is no room.
     bool placeArmorStand(ItemStack& stack);
+    // The stand a ray meets first, within reach (the distance is written to `distance`), or -1.
+    [[nodiscard]] int localStandUnderCrosshair(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance = nullptr) const;
+    // A right click on a stand (ArmorStand.interactAt): with an item, it goes in the slot the item belongs to (or swaps with what is worn there);
+    // with an empty hand, what the stand was hit in comes off. `hitY` is where the ray meets the stand. False when nothing was done.
+    bool interactLocalStand(int id, bool offhand, double hitY);
     void renderLocalStands(const std::array<double, 3>& camPos);  // (game_session_stands.cpp)
     void renderCampfireFood(const std::array<double, 3>& camPos);  // (game_session_hanging.cpp, with the other pictures of items)
     void renderSpawnerMobs(const std::array<double, 3>& camPos);   // (game_session_spawners.cpp: the mob turning in each spawner)

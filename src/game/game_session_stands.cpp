@@ -24,6 +24,63 @@ float wrapDegrees(float degrees) {
     return wrapped;
 }
 
+// The slots of a stand (LocalStand::slots): what it wears, head first (the order the renderer reads them in), then what it holds.
+constexpr std::size_t kStandHead = 0, kStandChest = 1, kStandLegs = 2, kStandFeet = 3, kStandMain = 4, kStandOff = 5;
+
+// LivingEntity.getEquipmentSlotForItem: an armour piece goes in its own slot, a shield in the off hand, anything else in the main hand.
+std::size_t standSlotFor(const ItemStack& stack) {
+    switch (stack.type().armorSlot) {
+        case EquipSlot::Head: return kStandHead;
+        case EquipSlot::Chest: return kStandChest;
+        case EquipSlot::Legs: return kStandLegs;
+        case EquipSlot::Feet: return kStandFeet;
+        case EquipSlot::OffHand: return kStandOff;
+        default: return kStandMain;
+    }
+}
+
+// ArmorStand.isDisabled: a hand is closed to items while the stand shows no arms (flag 4).
+bool standSlotDisabled(const LocalStand& stand, std::size_t slot) {
+    return (slot == kStandMain || slot == kStandOff) && (stand.flags & 4) == 0;
+}
+
+// ArmorStand.getClickedSlot: the slot the hit height is on, if it wears or holds something there. A small stand's height is doubled first.
+// The bands are the game's: feet 0.1 to 0.55 (0.9 small), legs 0.4 to 1.2, chest 0.9 (1.2 small) to 1.6, head from 1.6 up; else the main
+// hand, or the off hand when only that one holds something.
+std::size_t standSlotClicked(const LocalStand& stand, double localY) {
+    const bool small = (stand.flags & 1) != 0;
+    const double y = small ? localY * 2.0 : localY;
+    const auto has = [&](std::size_t slot) { return !stand.slots[slot].isEmpty(); };
+    if (y >= 0.1 && y < 0.1 + (small ? 0.8 : 0.45) && has(kStandFeet)) return kStandFeet;
+    if (y >= 0.9 + (small ? 0.3 : 0.0) && y < 0.9 + 0.7 && has(kStandChest)) return kStandChest;
+    if (y >= 0.4 && y < 0.4 + 0.8 && has(kStandLegs)) return kStandLegs;
+    if (y >= 1.6 && has(kStandHead)) return kStandHead;
+    if (!has(kStandMain) && has(kStandOff)) return kStandOff;
+    return kStandMain;
+}
+
+// ArmorStand.swapItem on one slot: an empty hand takes what is worn; a creative player's item is copied in; a single item goes on an empty
+// slot; otherwise the item and what is worn trade places (a stack of several does not go on a slot that is taken).
+bool swapStandSlot(ItemStack& worn, ItemStack& held, bool creative) {
+    if (held.isEmpty()) {
+        if (worn.isEmpty()) return false;
+        held = worn;
+        worn = ItemStack();
+        return true;
+    }
+    if (creative && worn.isEmpty()) {
+        worn = held.copyWithCount(1);
+        return true;
+    }
+    if (worn.isEmpty() && held.count > 1) {
+        worn = held.split(1);
+        return true;
+    }
+    if (!worn.isEmpty() && held.count > 1) return false;
+    std::swap(worn, held);
+    return true;
+}
+
 }  // namespace
 
 // ArmorStandItem.useOn: a stand on the face the player looks at, at the cell it would go in. It needs room for its box (0.5 wide and 1.975
@@ -82,6 +139,26 @@ void GameSession::renderLocalStands(const std::array<double, 3>& camPos) {
         if (!stand.slots[4].isEmpty()) pose.mainHand = stand.slots[4].type().name;
         mobs_->render(viewProj, camPos, "armor_stand", pose, fogColor, fogRange, envFog);
     }
+}
+
+// ArmorStand.interactAt, for a stand that exists and a world that is not a remote one: an empty hand takes from the slot the hit is on
+// (when that slot has nothing, from the main hand); with an item, the item goes to its own slot, unless that hand is closed to items.
+bool GameSession::interactLocalStand(int id, bool offhand, double hitY) {
+    if (remote_) return false;
+    LocalStand* stand = nullptr;
+    for (LocalStand& candidate : localStands_) {
+        if (candidate.id == id) stand = &candidate;
+    }
+    if (stand == nullptr) return false;
+    ItemStack& held = offhand ? inventory_.offhand() : inventory_.selectedItem();
+    if (held.isEmpty()) {
+        const std::size_t clicked = standSlotClicked(*stand, hitY - stand->y);
+        const std::size_t target = standSlotDisabled(*stand, clicked) ? kStandMain : clicked;
+        return swapStandSlot(stand->slots[target], held, creative());
+    }
+    const std::size_t slot = standSlotFor(held);
+    if (standSlotDisabled(*stand, slot)) return false;
+    return swapStandSlot(stand->slots[slot], held, creative());
 }
 
 }  // namespace falcon
