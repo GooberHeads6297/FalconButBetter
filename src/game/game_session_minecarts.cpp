@@ -529,6 +529,7 @@ std::vector<SavedMinecart> GameSession::savedMinecarts() const {
         c.fuel = cart.fuel;
         c.fuse = cart.fuse;
         c.command = cart.command;
+        c.hopperEnabled = cart.hopperEnabled;
         c.pushX = cart.body.pushX;
         c.pushZ = cart.body.pushZ;
         out.push_back(std::move(c));
@@ -555,6 +556,7 @@ void GameSession::loadMinecarts(const std::vector<SavedMinecart>& minecarts) {
         cart.fuel = saved.fuel;
         cart.fuse = saved.fuse;
         cart.command = saved.command;
+        cart.hopperEnabled = saved.hopperEnabled;
         cart.body.pushX = saved.pushX;
         cart.body.pushZ = saved.pushZ;
         for (std::size_t slot = 0; slot < saved.items.size() && slot < static_cast<std::size_t>(cart.items.size()); ++slot) cart.items.setItem(static_cast<int>(slot), saved.items[slot]);

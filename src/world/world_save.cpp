@@ -712,6 +712,7 @@ NbtTag saveToNbt(const WorldSave& save) {
             t.put("items", NbtTag::ofList(std::move(items)));
             t.put("fuel", integer(c.fuel)).put("pushX", dbl(c.pushX)).put("pushZ", dbl(c.pushZ)).put("fuse", integer(c.fuse));
             t.put("command", NbtTag::ofString(c.command));
+            t.put("Enabled", NbtTag::ofBool(c.hopperEnabled));
             minecarts.push_back(std::move(t));
         }
         root.put("minecarts", NbtTag::ofList(std::move(minecarts)));
@@ -995,6 +996,7 @@ void loadSaveNbt(const NbtTag& root, WorldSave& loaded) {
             c.fuel = static_cast<int>(t.getInt("fuel", 0));
             c.fuse = static_cast<int>(t.getInt("fuse", -1));
             c.command = t.getString("command");
+            c.hopperEnabled = t.getBool("Enabled", true);  // (an older save has no flag: a hopper cart is on)
             c.pushX = t.getDouble("pushX");
             c.pushZ = t.getDouble("pushZ");
             if (const NbtTag* items = t.get("items"); items != nullptr && items->type == NbtTag::Type::List) {
