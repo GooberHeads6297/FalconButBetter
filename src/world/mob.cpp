@@ -209,7 +209,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"vindicator", MobKind::Hostile, 24.0f, 0.35f, 5.0f, 12.0f, 0, 5, {{{"emerald", 0, 1, 1.0f, true}}}},
         {"evoker", MobKind::Hostile, 24.0f, 0.5f, 5.0f, 12.0f, kMobFangs, 10, {{{"totem_of_undying", 1, 1, 1.0f}, {"emerald", 0, 1, 1.0f, true}}}},
         {"illusioner", MobKind::Hostile, 32.0f, 0.5f, 5.0f, 18.0f, 0, 5, {{}}},
-        {"witch", MobKind::Hostile, 26.0f, 0.25f, 0.0f, 35.0f, 0, 5, {{}}},
+        {"witch", MobKind::Hostile, 26.0f, 0.25f, 0.0f, 16.0f, 0, 5, {{}}},
         {"mooshroom", MobKind::Passive, 10.0f, 0.2f, 0.0f, 16.0f, 0, 1, {{{"beef", 1, 3, 1.0f}, {"leather", 0, 2, 1.0f}}}},
         {"wolf", MobKind::Neutral, 8.0f, 0.3f, 4.0f, 16.0f, kMobAngryWhenHurt, 1, {{}}},
         {"horse", MobKind::Passive, 15.0f, 0.2f, 0.0f, 16.0f, 0, 1, {{{"leather", 0, 2, 1.0f}}}},
