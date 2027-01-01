@@ -746,6 +746,23 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
             head->rotation[0] = angle;
         }
     }
+    if (type == "blaze") {  // BlazeModel.setupAnim: twelve rods in three rings, each on a circle round the body that turns with the age. The game assigns
+        // each rod's x, y and z outright (not added to the base), so they are set here the same way.
+        const float age = static_cast<float>(pose.ageTicks);
+        auto rod = [&](int i, float y, float radius, float angle) {
+            if (EntityPart* part = model.find(("part" + std::to_string(i)).c_str())) {
+                part->offset[0] = radius * std::cos(angle);
+                part->offset[1] = y;
+                part->offset[2] = radius * std::sin(angle);
+            }
+        };
+        float turn = age * kPi * -0.1f;  // the inner ring of four, 9 pixels out, bobbing 2 pixels below the middle
+        for (int i = 0; i < 4; ++i, turn += kPi / 2.0f) rod(i, -2.0f + std::cos((static_cast<float>(i) * 2.0f + age) * 0.25f), 9.0f, turn);
+        turn = kPi / 4.0f + age * kPi * 0.03f;  // the middle ring, 7 pixels out, 2 pixels above
+        for (int i = 4; i < 8; ++i, turn += kPi / 2.0f) rod(i, 2.0f + std::cos((static_cast<float>(i) * 2.0f + age) * 0.25f), 7.0f, turn);
+        turn = 0.47123894f + age * kPi * -0.05f;  // the outer ring, 5 pixels out, 11 pixels up and rising and falling slowly
+        for (int i = 8; i < 12; ++i, turn += kPi / 2.0f) rod(i, 11.0f + std::cos((static_cast<float>(i) * 1.5f + age) * 0.5f), 5.0f, turn);
+    }
     const float swingA = std::cos(p) * 1.4f * s, swingB = std::cos(p + kPi) * 1.4f * s;
     if (loaded.kind == 'q') {  // QuadrupedModel.setupAnim: the legs on a diagonal go together
         if (EntityPart* leg = model.find("right_hind_leg")) leg->rotation[0] = swingA;
