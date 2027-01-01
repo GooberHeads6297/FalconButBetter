@@ -595,6 +595,8 @@ private:
         std::map<int, int> nextAt;  // whom it has given to, and the age it may again (-1 is the player)
     };
     std::vector<PotionCloud> clouds_;
+    // /summon area_effect_cloud: an empty cloud at the game's default radius, which lasts as an AreaEffectCloud does.
+    void summonAreaEffectCloud(double x, double y, double z);
     void tickPotionClouds();
     void biomeParticle(int x, int y, int z);
     // HugeExplosionSeedParticle: the big bangs still going off.

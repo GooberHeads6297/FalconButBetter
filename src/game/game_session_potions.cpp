@@ -279,6 +279,11 @@ void GameSession::splashMobs(const PotionContents& contents, double x, double y,
     }
 }
 
+// AreaEffectCloud's defaults (radius 3) with no potion in it: it shrinks over the 600 ticks its radius is worked out for (tickPotionClouds).
+void GameSession::summonAreaEffectCloud(double x, double y, double z) {
+    clouds_.push_back({PotionContents{}, x, y, z, 3.0f, 0, dimension_, {}});
+}
+
 // AreaEffectCloud.serverTick: it waits half a second, then shrinks over thirty, giving whoever stands in it a quarter of the potion's time
 // (half of an instant effect) once a second, and losing half a block of radius each time it does.
 void GameSession::tickPotionClouds() {
