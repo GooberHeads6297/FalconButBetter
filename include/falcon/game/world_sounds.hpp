@@ -59,6 +59,8 @@ inline constexpr BlockKindEvent kBlockKindEvents[] = {
     {"medium_amethyst_bud", "place", "block.large_amethyst_bud.place"},
     {"large_amethyst_bud", "break", "block.medium_amethyst_bud.break"},
     {"large_amethyst_bud", "place", "block.medium_amethyst_bud.place"},
+    // A decorated pot shatters with its own event when it breaks.
+    {"decorated_pot", "break", "block.decorated_pot.shatter"},
 };
 
 // The event a block's kind plays: its own row, else "block.<set>.<kind>" from its sound set. An empty result plays nothing.
