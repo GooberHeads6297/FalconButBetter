@@ -260,7 +260,7 @@ std::vector<MobSpecies> buildSpeciesTable() {
         {"phantom", MobKind::Hostile, 20.0f, 0.3f, 2.0f, 35.0f, kMobFlies | kMobNoFallDamage | kMobBurnsInDaylight, 5, {{{"phantom_membrane", 0, 1, 1.0f, true, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"warden", MobKind::Hostile, 500.0f, 0.3f, 30.0f, 24.0f, kMobFireImmune, 5, {{{"sculk_catalyst", 1, 1, 1.0f}}}},
         {"enderman", MobKind::Neutral, 40.0f, 0.3f, 7.0f, 64.0f, kMobTeleports | kMobAngryWhenLookedAt | kMobHurtByWater, 5, {{{"ender_pearl", 0, 1, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}}}},
-        {"zombified_piglin", MobKind::Neutral, 20.0f, 0.23f, 5.0f, 35.0f, kMobAngryWhenHurt | kMobFireImmune, 5, {{{"rotten_flesh", 0, 1, 1.0f}, {"gold_nugget", 0, 1, 1.0f}, {"gold_ingot", 1, 1, 0.025f, true}}}},
+        {"zombified_piglin", MobKind::Neutral, 20.0f, 0.23f, 5.0f, 35.0f, kMobAngryWhenHurt | kMobFireImmune, 5, {{{"rotten_flesh", 0, 1, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"gold_nugget", 0, 1, 1.0f, false, 0.0f, 1.0f, 0.0f, 0.0f}, {"gold_ingot", 1, 1, 0.025f, true, 0.0f, 0.0f, 0.035f, 0.01f}}}},
         {"blaze", MobKind::Hostile, 20.0f, 0.23f, 6.0f, 48.0f, kMobFlies | kMobFireballs | kMobFireImmune | kMobNoFallDamage | kMobHurtByWater, 10, {{{"blaze_rod", 0, 1, 1.0f, true, 0.0f, 1.0f, 0.0f, 0.0f}}}},
         {"ender_dragon", MobKind::Hostile, 200.0f, 0.4f, 10.0f, 150.0f, kMobFlies | kMobFireImmune | kMobNoFallDamage | kMobDragon, 0, {{}}},  // (its experience and their timing are EnderDragon.tickDeath's: EnderDragon has no loot table)
         {"end_crystal", MobKind::Passive, 1.0f, 0.0f, 0.0f, 0.0f, kMobCrystal | kMobFireImmune | kMobNoFallDamage, 0, {{}}},
