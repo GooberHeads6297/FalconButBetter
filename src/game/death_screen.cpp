@@ -3,6 +3,7 @@
 #include "falcon/game/game_session.hpp"
 
 #include <algorithm>
+#include <string>
 
 namespace falcon {
 
@@ -51,10 +52,11 @@ void DeathScreen::render(GuiGraphics& graphics, int mouseX, int mouseY, const Fr
         const std::string& cause = services_.session->deathMessage();
         if (!cause.empty()) graphics.text(cause, static_cast<float>(width_) / 2.0f - static_cast<float>(graphics.textWidth(cause)) / 2.0f, 85.0f, kWhite);
     }
+    const std::string score = services_.session != nullptr ? std::to_string(services_.session->deathScore()) : "0";
     const std::string label = text("deathScreen.score") + ": ";  // "Score: " in white, the score itself in yellow
-    const int x = width_ / 2 - (graphics.textWidth(label) + graphics.textWidth("0")) / 2;
+    const int x = width_ / 2 - (graphics.textWidth(label) + graphics.textWidth(score)) / 2;
     graphics.text(label, static_cast<float>(x), 100.0f, kWhite);
-    graphics.text("0", static_cast<float>(x + graphics.textWidth(label)), 100.0f, 0xFFFFFF55u);
+    graphics.text(score, static_cast<float>(x + graphics.textWidth(label)), 100.0f, 0xFFFFFF55u);
     Screen::render(graphics, mouseX, mouseY, time);
 }
 

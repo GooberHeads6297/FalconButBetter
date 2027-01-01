@@ -24,6 +24,7 @@ int main() {
     testHangingPlacement();
     testEffectRules();
     testPlayerClimbable();
+    testSurvivalRules();
     testFishingBobber();
     testBrewingPotions();
     testProjectileRules();

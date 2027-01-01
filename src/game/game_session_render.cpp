@@ -384,7 +384,7 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
     // them it was missing from depthtex1, and the pack's later passes took it for glass or water and drew the world through it.
     const bool handWithWorld = renderer_.iris() != nullptr && renderer_.iris()->geometryActive();
     const auto drawHand = [&] {
-        if (ready_ && perspective_ == 0 && !hudHidden_ && info_.gameType != 3 && !usingSpyglass_) {  // the hand (F1 hides it, and spectators have none; spyglass view hides hand)
+        if (ready_ && perspective_ == 0 && !hudHidden_ && info_.gameType != 3 && !usingSpyglass_ && !dead_) {  // the hand (F1 hides it, and spectators have none; spyglass view hides hand; a dead player has none either)
             HandFrame frame;
             frame.width = framebufferWidth;
             frame.height = framebufferHeight;

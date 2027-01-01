@@ -1089,6 +1089,11 @@ Camera GameSession::camera() const {
         c.bobRollDegrees = bob.rollDegrees;
         c.bobPitchDegrees = bob.pitchDegrees;
     }
+    // LivingEntity death: the view rolls over as the body falls, even while the death screen is up.
+    if (dead_ && deathTime_ > 0) {
+        const float t = static_cast<float>(deathTime_) + static_cast<float>(partialTick_);
+        c.bobRollDegrees += 40.0f - 8000.0f / (t + 200.0f);
+    }
     // A hit tips the view to one side and back over half a second.
     if (hurtTime_ > 0) {
         const float left = std::max(0.0f, static_cast<float>(hurtTime_) - static_cast<float>(partialTick_)) / 10.0f;
