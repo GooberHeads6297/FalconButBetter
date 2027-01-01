@@ -101,6 +101,8 @@ public:
     // body up 0.05 * (level + 1) a tick (LivingEntity.getEffectiveGravity, LivingEntity.travel). The session sets both when the effects come and go;
     // `levitation` is the amplifier, -1 while that effect is not running.
     bool slowFalling = false;
+    // Dolphin's grace: travelInWater's slow factor becomes 0.96 after the depth strider step (LivingEntity.travelInWater, not an attribute).
+    bool dolphinsGrace = false;
     int levitation = -1;
     // Powder snow (world/powder_snow.hpp). `powderSnowBoots` is PowderSnowBlock.canEntityWalkOnPowderSnow: the boots of
     // #minecraft:freeze_immune_wearables are on, so the block is a floor under the player instead of something to sink into. `freezeTime` is

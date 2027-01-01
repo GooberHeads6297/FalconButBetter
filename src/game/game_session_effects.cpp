@@ -88,8 +88,8 @@ int GameSession::effectAmplifier(const std::string& id) const {
 
 // The attributes an effect changes, worked out from the player's own each time one comes or goes (LivingEntity.onEffectUpdated recomputes the modifiers).
 // Movement speed is multiplied: +20% a level of Speed, -15% a level of Slowness (the game's own multiply_total modifiers); Jump Boost adds 0.1 a level to the jump and a block a level to the safe fall distance.
-// Dolphin's Grace is WATER_MOVEMENT_EFFICIENCY set to 1 (the "effect.dolphins_grace" modifier, ADD_VALUE), which is what lets a swimmer keep their speed
-// under water; Health Boost is MAX_HEALTH +4 a level, so the hearts go up and, when it ends, the game takes off whatever was above the new maximum.
+// Dolphin's Grace sets the swimmer's slow factor to 0.96 in the water (LivingEntity.travelInWater; the effect has no attribute), which is what lets a swimmer keep
+// their speed under water; Health Boost is MAX_HEALTH +4 a level, so the hearts go up and, when it ends, the game takes off whatever was above the new maximum.
 // Levitation and slow falling are not attributes: the session hands them to the body, which does the falling.
 void GameSession::applyEffectAttributes() {
     const int speed = effectAmplifier("speed");
@@ -102,7 +102,7 @@ void GameSession::applyEffectAttributes() {
     player_.attributes.jumpStrength = baseJumpStrength_ + (jump >= 0 ? 0.1 * (jump + 1) : 0.0);
     // SAFE_FALL_DISTANCE: the player starts at 3 blocks and jump boost adds one a level (the effect's ADD_VALUE, scaled by its level).
     player_.attributes.safeFallDistance = 3.0 + (jump >= 0 ? static_cast<double>(jump + 1) : 0.0);
-    player_.attributes.waterMovementEfficiency = hasEffect("dolphins_grace") ? 1.0 : 0.0;
+    player_.dolphinsGrace = hasEffect("dolphins_grace");
     player_.slowFalling = hasEffect("slow_falling");
     player_.levitation = effectAmplifier("levitation");
     vitals_.maxHealth = effectMaxHealth(effectAmplifier("health_boost"));

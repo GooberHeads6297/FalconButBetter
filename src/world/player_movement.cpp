@@ -333,6 +333,7 @@ void Player::travelInWater(Vec3 input, double gravity, bool falling, double yBef
         slow += (0.54600006f - slow) * efficiency;
         accel += (movementSpeed() - accel) * efficiency;
     }
+    if (dolphinsGrace) slow = 0.96f;
     moveRelative(accel, input);
     moveSelf({vx, vy, vz});
     Vec3 v{vx, vy, vz};

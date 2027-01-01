@@ -236,11 +236,10 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                     player_.attributes.movementSpeed = movement;
                     // Soul speed's movement_efficiency of 1 takes soul sand's own speed factor away (Player::blockSpeedFactor).
                     player_.attributes.movementEfficiency = onSoul ? static_cast<double>(wornAttribute(feet, "movement_efficiency", 0.0f)) : 0.0;
-                    // Swift sneak (sneaking_speed, its base 0.3) and depth strider (water_movement_efficiency, on top of dolphin's grace).
+                    // Swift sneak (sneaking_speed, its base 0.3) and depth strider (water_movement_efficiency).
                     player_.attributes.sneakingSpeed = static_cast<double>(wornAttribute(legs, "sneaking_speed", 0.3f));
-                    const double grace = hasEffect("dolphins_grace") ? 1.0 : 0.0;  // (applyEffectAttributes sets the same 1)
                     // (the attribute's own range is 0..1: depth strider I to III is a third, two thirds, all of it)
-                    player_.attributes.waterMovementEfficiency = std::min(1.0, grace + static_cast<double>(wornAttribute(feet, "water_movement_efficiency", 0.0f)));
+                    player_.attributes.waterMovementEfficiency = std::min(1.0, static_cast<double>(wornAttribute(feet, "water_movement_efficiency", 0.0f)));
                     if (wornRegistry != nullptr) {  // (nothing enchanted is worn: no wear and no ice)
                         // Soul speed wears the boots a point now and then while it carries the player (a chance of 0.04 a level a tick).
                         const int soulSpeed = enchantmentLevel(feet, "minecraft:soul_speed");
