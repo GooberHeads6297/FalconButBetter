@@ -21,7 +21,7 @@ struct EffectColor {
 };
 constexpr EffectColor kEffectColors[] = {
     {"speed", 0x33EBFF},
-    {"slowness", 0x5A6C81},
+    {"slowness", 0x8BAFE0},
     {"strength", 0x932423},
     {"instant_health", 0xF82423},
     {"instant_damage", 0x430A09},
