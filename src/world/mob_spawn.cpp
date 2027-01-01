@@ -160,6 +160,7 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
         }
         if (category == SpawnCategory::Monster) {
             if (id == "ghast" && randomInt(20) != 0) continue;  // (Ghast.checkGhastSpawnRules: a try in twenty, else no spawn)
+            if (id == "hoglin" && registry.type(level.block(gx, gy - 1, gz)).name == "nether_wart_block") continue;  // (Hoglin.checkHoglinSpawnRules: not on a wart block)
             // Endermite and Silverfish (checkAnyLightMonsterSpawnRules): no light test, but no player within 5 blocks.
             if ((id == "endermite" || id == "silverfish") && dx * dx + dy * dy + dz * dz <= 25.0) continue;
             // (Guardian.checkGuardianSpawnRules: water under and at the spot, and no light test.)
