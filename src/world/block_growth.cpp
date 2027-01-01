@@ -330,6 +330,7 @@ bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
         return plant->underWater ? registry_.type(ahead).name == "water" : registry_.isAir(ahead);
     }
     if (name == "red_shrub") return hasSpreadBeside(x, y, z);  // BushBlock.isValidBonemealTarget
+    if (name == "shelf_mushroom") return registry_.get(b, "age") == "0";  // ShelfMushroomBlock.isValidBonemealTarget: not yet grown
     if (name == "seagrass") return registry_.type(block(x, y + 1, z)).name == "water";  // SeagrassBlock.isValidBonemealTarget: water above it
     if (name == "tall_dry_grass") return hasSpreadBeside(x, y, z);  // TallDryGrassBlock: the spot beside that short dry grass can stand on
     if (name == "rooted_dirt") return registry_.isAir(block(x, y - 1, z));
@@ -426,6 +427,10 @@ bool BlockPhysics::boneMealOther(int x, int y, int z) {
         while (!plant->underWater && more < 25 && nextInt(1000) < 826) ++more;
         int at = hy;
         for (int i = 0; i < more && growClimber(x, at, z, block(x, at, z)); ++i) at += plant->dy;
+        return true;
+    }
+    if (name == "shelf_mushroom") {  // ShelfMushroomBlock.performBonemeal: one more year on it
+        if (host_.setBlock) host_.setBlock(x, y, z, registry_.with(b, "age", "1"));
         return true;
     }
     if (name == "seagrass") {  // SeagrassBlock.performBonemeal: a tall seagrass, its top in the water above (both halves set at once)
