@@ -670,7 +670,9 @@ void GameSession::playWorldSound(const std::string& event, SoundSource source, f
 void GameSession::playBlockSound(Block block, const char* kind, SoundMix mix, SoundSource source, const std::array<double, 3>* at) {
     const BlockType& type = registry_->type(block);
     if (type.sound.empty()) return;
-    const std::string event = blockKindEvent(type.name, type.sound, kind);  // (the game's own event for this kind, where it is not the set's)
+    std::string event = blockKindEvent(type.name, type.sound, kind);  // (the game's own event for this kind, where it is not the set's)
+    // A decorated pot's break depends on its state: a cracked one shatters (gameplay-facts per state: cracked=true has shatter, false has break).
+    if (type.name == "decorated_pot" && std::string_view(kind) == "break" && registry_->get(block, "cracked") == "true") event = "block.decorated_pot.shatter";
     if (event.empty()) return;  // (a block whose SoundType plays nothing for this kind)
     playWorldSound(event, source, mix.volume, mix.pitch, at);
 }
