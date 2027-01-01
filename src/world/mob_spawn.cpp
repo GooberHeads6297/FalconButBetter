@@ -161,7 +161,7 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
                     const bool swamp = biome.ends_with("swamp") && gy > 50 && gy < 70 && block <= randomInt(8);
                     const bool deep = gy < 40 && ((chunkOf(gx) * 341873128LL ^ chunkOf(gz) * 132897987LL) % 10 == 0);
                     if (!swamp && !deep) continue;
-                } else if (block > 0 || effective > randomInt(8)) {
+                } else if (block > 0 || effective > randomInt(32) || effective > randomInt(8)) {  // (the sky's light against a random 0-31 first, then the light test against 0-7)
                     continue;
                 }
             } else if (in.dimension == 2 && block > 7) {
