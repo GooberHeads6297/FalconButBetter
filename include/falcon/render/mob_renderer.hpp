@@ -46,6 +46,9 @@ struct MobPose {
     int variant = 0;  // which of the type's pictures (an axolotl's colour, a frog's climate)
     float action = 0.0f;  // how far into the species' own pose it is (Mob::action)
     float scale = 1.0f;
+    // A transform for the whole model, applied after the mob's own pose and before its place in the world: the rows of a 3x4 affine matrix,
+    // row-major (the 3x3 part, then the translation). A spawner's display is set this way (SpawnerRenderer); the identity changes nothing.
+    std::array<double, 12> outside = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     float healthFraction = 1.0f;        // an iron golem cracks as it loses health
     bool carrying = false;              // an enderman with a block holds its arms forward
     bool angry = false;                 // a wolf that was provoked wears the angry picture, red eyes and all

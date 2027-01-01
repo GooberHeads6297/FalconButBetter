@@ -750,6 +750,13 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
         }
         entity = mul(rotY((180.0 - static_cast<double>(pose.bodyYaw)) * static_cast<double>(kDegrees)), entity);
     }
+    {  // (the outside transform, if any: the model as its renderer has it is turned and moved by it, then placed in the world)
+        Xf outsideXf = translation({pose.outside[3], pose.outside[7], pose.outside[11]});
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) outsideXf.m[r][c] = pose.outside[static_cast<std::size_t>(r * 4 + c)];
+        }
+        entity = mul(outsideXf, entity);
+    }
     entity = mul(translation({pose.position[0] - cam[0], pose.position[1] - cam[1], pose.position[2] - cam[2]}), entity);
     if (hands != nullptr) {
         // CarriedBlockLayer: in front of the enderman's middle, tipped, turned and half the size.
