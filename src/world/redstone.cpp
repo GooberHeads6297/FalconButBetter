@@ -55,6 +55,14 @@ bool endsWith(const std::string& s, const char* suffix) {
     return s.size() >= n && s.compare(s.size() - n, n, suffix) == 0;
 }
 
+// The sound family of a wooden button or plate (BlockSetType): bamboo, cherry and nether wood have their own; every other wood is "wooden".
+std::string woodSoundFamily(const std::string& name) {
+    if (startsWith(name, "bamboo")) return "bamboo_wood";
+    if (startsWith(name, "cherry")) return "cherry_wood";
+    if (startsWith(name, "crimson") || startsWith(name, "warped")) return "nether_wood";
+    return "wooden";
+}
+
 // The sound family of a door, trapdoor or gate by what it is made of: "block.wooden_door.open", "block.iron_trapdoor.close", "block.fence_gate.open" ...
 std::string openSound(const std::string& name, const char* what, bool open) {
     std::string family = "wooden";
@@ -1328,8 +1336,10 @@ void Redstone::setOpen(int x, int y, int z, Block b, bool open, bool powered, bo
 void Redstone::press(int x, int y, int z, Block b, bool on) {
     const Kind k = kindOf(b);
     host_.setBlock(x, y, z, registry_.with(b, "powered", on ? "true" : "false"));
+    // The click's family: a stone block's is "stone", a wood block's is its wood (BlockSetType: bamboo, cherry and nether wood have their own).
+    const std::string& name = registry_.type(b).name;
     if (k == kStoneButton || k == kWoodButton) {
-        snd(std::string("block.") + (k == kStoneButton ? "stone" : "wooden") + "_button.click_" + (on ? "on" : "off"), 0.3f, on ? 0.6f : 0.5f, x, y, z);
+        snd(std::string("block.") + (k == kStoneButton ? "stone" : woodSoundFamily(name)) + "_button.click_" + (on ? "on" : "off"), 0.3f, on ? 0.6f : 0.5f, x, y, z);
         vibrate(x, y, z, on ? vibration::blockActivate : vibration::blockDeactivate);
         if (on) schedule(x, y, z, k == kStoneButton ? 20 : 30);
     } else {
