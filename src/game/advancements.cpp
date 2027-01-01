@@ -111,6 +111,8 @@ void readEventConditions(const std::filesystem::path& base, const nlohmann::json
             if (!entityTypeOnly(base, value, c.entities)) c.unchecked = true;
         } else if (key == "item" && value.is_object() && value.size() == 1 && value.contains("items")) {
             collectNames(base, "item", value["items"], c.items);
+        } else if (key == "recipes") {  // RecipeCraftedTrigger: the recipe ids named in "recipes"
+            if (!plainNames(value, c.recipes)) c.unchecked = true;
         } else if (key == "blocks") {
             collectNames(base, "block", value, c.blocks);
         } else if (key == "potion" && value.is_object() && value.size() == 1 && value.contains("potions")) {
@@ -293,7 +295,7 @@ void AdvancementTree::complete(std::set<std::string>& progress, const Advancemen
 }
 
 void AdvancementTree::happened(std::set<std::string>& progress, const std::string& trigger, const std::string& entity, const std::string& item, const std::string& block,
-                               const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion) const {
+                               const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion, const std::string& recipe) const {
     const std::string full = "minecraft:" + trigger;
     for (const AdvancementDef& d : defs_) {
         if (progress.count(d.id) != 0) continue;
@@ -304,6 +306,7 @@ void AdvancementTree::happened(std::set<std::string>& progress, const std::strin
             if (!c.items.empty() && c.items.count(item) == 0) continue;
             if (!c.blocks.empty() && c.blocks.count(block) == 0) continue;
             if (!c.potions.empty() && c.potions.count(potion) == 0) continue;
+            if (!c.recipes.empty() && c.recipes.count(recipe) == 0) continue;
             changed = progress.insert(d.id + "#" + name).second || changed;
         }
         if (changed) complete(progress, d, onDone);

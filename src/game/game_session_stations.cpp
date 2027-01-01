@@ -353,6 +353,18 @@ void GameSession::updateSmithingResult() {
 void GameSession::takeSmithingResult() {
     RemoteMenu* menu = remoteMenu_.get();
     if (menu == nullptr || !menu->localSmithing()) return;
+    // The recipe that makes the result (the advancements' recipe_crafted names it): a transform's file, or a trim's when its material is known.
+    std::string recipeId;
+    if (const StationData* data = stationData()) {
+        const ItemStack& templateStack = menu->slot(0).getItem();
+        const ItemStack& base = menu->slot(1).getItem();
+        const ItemStack& addition = menu->slot(2).getItem();
+        if (const SmithingTransformRecipe* transform = data->findSmithingTransform(templateStack, base, addition)) {
+            recipeId = transform->id;
+        } else if (const SmithingTrimRecipe* trim = data->findSmithingTrim(templateStack, base, addition)) {
+            if (!data->trimMaterialOf(addition.item).empty()) recipeId = trim->id;
+        }
+    }
     for (int slot = 0; slot < 3; ++slot) {
         ItemStack& stack = menu->slot(slot).getItem();
         stack.shrink(1);
@@ -360,6 +372,7 @@ void GameSession::takeSmithingResult() {
         menu->slot(slot).setChanged();
     }
     updateSmithingResult();
+    if (!recipeId.empty()) advancementEvent("recipe_crafted", {}, {}, {}, {}, recipeId);
     if (stationPos_) {
         const std::array<double, 3> where = {(*stationPos_)[0] + 0.5, (*stationPos_)[1] + 0.5, (*stationPos_)[2] + 0.5};
         playWorldSound("block.smithing_table.use", SoundSource::Blocks, 0.8f, 1.0f, &where);
