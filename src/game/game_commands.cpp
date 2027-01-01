@@ -917,8 +917,9 @@ void CommandRunner::timeCommand() {
             if (has("repetition")) return say(tr("commands.time.query.timeline.repetitions", {arg("timeline"), std::to_string(s.dayTime_ / daycycle::kTicksPerDay)}));
             return say(tr("commands.time.query.timeline", {arg("timeline"), std::to_string(s.dayTime_ % daycycle::kTicksPerDay)}));
         }
-        result = static_cast<int>(s.dayTime_ % daycycle::kTicksPerDay);
-        return say(tr("commands.time.query", {std::to_string(result)}));
+        // TimeCommand.queryTime: the clock's total ticks (not the time of day), as "Clock <clock> is at <ticks> tick(s)".
+        result = static_cast<int>(s.dayTime_);
+        return say(tr("commands.time.query.absolute", {clock, std::to_string(s.dayTime_)}));
     }
     long long ticks = 0;
     if (find("timemarker") != nullptr) {
@@ -933,14 +934,18 @@ void CommandRunner::timeCommand() {
         // A marker is the next time of day that has it, not a day number: the day count stays.
         s.dayTime_ = s.dayTime_ - s.dayTime_ % daycycle::kTicksPerDay + ticks;
         if (s.dayTime_ < 0) s.dayTime_ = ticks;
-        return say(tr("commands.time.set", {std::to_string(s.dayTime_)}));
+        // TimeCommand.setTimeToTimeMarker: "Set <clock> to time marker <marker>".
+        return say(tr("commands.time.set.time_marker", {clock, "minecraft:" + marker}));
     }
     const auto parsed = daycycle::parseTime(arg("time"));
     if (!parsed) return fail("Invalid time '" + arg("time") + "'");
     ticks = *parsed;
+    // TimeCommand.setTotalTicks: a set to the time the clock is at already fails (commands.time.set.already_at_time).
+    if (!has("add") && s.dayTime_ == ticks) return fail(tr("commands.time.set.already_at_time", {clock, std::to_string(ticks)}));
     if (has("add")) s.dayTime_ += ticks;
     else s.dayTime_ = ticks;
-    say(tr("commands.time.set", {std::to_string(s.dayTime_)}));
+    // TimeCommand.setTotalTicks / addTime: "Set <clock> to <ticks> tick(s)", with the clock's total after the change.
+    say(tr("commands.time.set.absolute", {clock, std::to_string(s.dayTime_)}));
 }
 
 void CommandRunner::gamerule() {
@@ -955,6 +960,9 @@ void CommandRunner::gamerule() {
         const std::string now = s.gameRules_.count(rule) != 0 ? s.gameRules_.at(rule) : defaultGameRules().at(rule);
         return say(tr("commands.gamerule.query", {rule, now}));
     }
+    // GameRulesCommand: a rule already at the value asked for is not changed, and that is a failure, not a success.
+    const std::string current = s.gameRules_.count(rule) != 0 ? s.gameRules_.at(rule) : defaultGameRules().at(rule);
+    if (current == *value) return fail(tr("commands.gamerule.not_set", {rule, *value}));
     s.gameRules_[rule] = *value;
     s.applyGameRule(rule, *value);
     say(tr("commands.gamerule.set", {rule, *value}));
@@ -1068,6 +1076,26 @@ void CommandRunner::summon() {
         }
         s.itemEntities_.spawn(made->copyWithCount(std::min(count, made->maxStackSize())), at.x, at.y, at.z, motion[0], motion[1], motion[2],
                               static_cast<int>(given->getInt("PickupDelay", 0)), s.randomFloat() * 6.2831855f);
+    } else if (entity == "lightning_bolt") {
+        // LightningBolt: it comes down on the block at its place, with the flash, the sounds, the fire it starts and what it does to the living.
+        s.strikeLightning(static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)), static_cast<int>(std::floor(at.z)));
+    } else if (entity == "area_effect_cloud") {
+        s.summonAreaEffectCloud(at.x, at.y, at.z);
+    } else if (entity == "breeze_wind_charge") {
+        // BreezeWindCharge: a wind charge put down where the command is run, at rest, with no owner (no mob and no player is to blame for a burst). It bursts on
+        // whatever it meets, as one the breeze shot does.
+        if (!s.mobSim_) return fail(tr("commands.summon.failed"));
+        s.mobSim_->shoot(Projectile::Kind::WindCharge, at.x, at.y, at.z, 0.0, 0.0, 0.0, 1.0f, 0);
+    } else if (entity == "fishing_bobber") {
+        // FishingHook.tick: a hook with no player to belong to is discarded on its first tick (getPlayerOwner null), so a bare summon leaves nothing.
+    } else if (entity == "interaction" || entity == "marker" || entity == "ominous_item_spawner") {
+        // Interaction and Marker draw nothing in the game, and an ominous item spawner shows only the item it holds, which a bare summon does not give it:
+        // they are put down and not kept, since no selector of Falcon finds an entity of these kinds yet.
+    } else if (entity == "experience_orb") {
+        // ExperienceOrb.readAdditionalSaveData: {Value:n} is the experience it holds (none: 0). It is put down at rest, as the game's summon does.
+        const std::optional<NbtTag> given = nbt.empty() ? std::optional<NbtTag>(NbtTag::compound()) : parseSnbt(nbt);
+        if (!given || given->type != NbtTag::Type::Compound) return fail(tr("commands.summon.failed"));
+        s.xpOrbs().spawn(static_cast<int>(given->getInt("Value", 0)), at.x, at.y, at.z, 0.0, 0.0, 0.0);
     } else if (s.mobSim_ && mobSpecies(entity) != nullptr) {
         if (s.difficulty_ == 0 && mobSpecies(entity)->kind == MobKind::Hostile) return fail(tr("commands.summon.failed.peaceful"));
         Mob* mob = s.mobSim_->spawn(entity, at.x, at.y, at.z, true);
@@ -1750,7 +1778,7 @@ void CommandRunner::advancementCommand() {
     if (find("criterion") != nullptr) {  // only <advancement> <criterion>: that one requirement, and the advancement when it was the last
         const std::string path = stripNamespace(arg("advancement")), criterion = arg("criterion");
         const int index = tree->indexOf(path);
-        if (index < 0) return fail(tr("commands.advancement.advancementNotFound", {"minecraft:" + path}));
+        if (index < 0) return fail(tr("advancement.advancementNotFound", {"minecraft:" + path}));
         const AdvancementDef& def = tree->all()[static_cast<std::size_t>(index)];
         const std::string shownAs = "[" + tr(def.titleKey()) + "]";
         if (def.criteria.count(criterion) == 0) return fail(tr("commands.advancement.criterionNotFound", {shownAs, criterion}));
@@ -2158,17 +2186,32 @@ void GameSession::composeDeathMessage() {
     deathMessage_.clear();
     if (remote_) return;
     const bool recent = !attackerName_.empty() && gameTime_ - attackerTick_ < 100;
-    const bool byMob = hurtCause_ == "mob" || hurtCause_ == "arrow" || hurtCause_ == "fireball" || hurtCause_ == "indirectMagic";
+    const bool byMob = hurtCause_ == "mob" || hurtCause_ == "arrow" || hurtCause_ == "fireball" || hurtCause_ == "witherSkull" || hurtCause_ == "sting" || hurtCause_ == "indirectMagic";
     std::string key = "death.attack." + hurtCause_;
-    if (hurtCause_ == "fall" && lastHurt_ > 5.0f) key = "death.fell.accident.generic";
+    if (hurtCause_ == "fall" && lastHurt_ > 5.0f) {  // FellFromLocation.getCurrentFellFromLocation: the climbable, else the water, else generic
+        key = "death.fell.accident." + (!fellFrom_.empty() ? fellFrom_ : player_.inWater ? std::string("water") : std::string("generic"));
+    }
     if (byMob && !recent) key = "death.attack.generic";
     else if (!byMob && recent && services_.language.get(key + ".player") != key + ".player") key += ".player";
+    // DamageSource.getLocalizedDeathMessage for a bed or an anchor (bad_respawn_point): its ".message" form names the game as the killer, with
+    // the ".link" text as the second argument in place of an attacker.
+    const bool bed = hurtCause_ == "badRespawnPoint";
+    if (bed) key += ".message";
     if (services_.language.get(key) == key) key = "death.attack.generic";
-    deathMessage_ = fill(services_.language.get(key), {teamedName(services_.playerName), recent ? attackerName_ : std::string()});
+    // DamageSource.getLocalizedDeathMessage: an attacker holding a named item gets the ".item" form, with the item's name as a third argument.
+    const bool withItem = recent && !attackerItem_.empty() && services_.language.get(key + ".item") != key + ".item";
+    if (withItem) key += ".item";
+    // (explosion.player: "%1$s was blown up by %2$s", the player being the one who lit the TNT)
+    const std::string second = bed                                  ? services_.language.get("death.attack.badRespawnPoint.link")
+                               : hurtCause_ == "explosion.player" ? services_.playerName
+                               : recent                           ? attackerName_
+                                                                  : std::string();
+    deathMessage_ = fill(services_.language.get(key), {teamedName(services_.playerName), second, withItem ? attackerItem_ : std::string()});
     // PlayerTeam.Visibility: a team may keep its deaths to itself; the only reader here is the one who died.
     const auto team = teams_.find(teamOf(services_.playerName));
     const bool hidden = team != teams_.end() && (team->second.deathMessageVisibility == "never" || team->second.deathMessageVisibility == "hideForOwnTeam");
     attackerName_.clear();
+    attackerItem_.clear();
     if (gameRuleOn("show_death_messages") && !hidden) addChatMessage(deathMessage_);
 }
 

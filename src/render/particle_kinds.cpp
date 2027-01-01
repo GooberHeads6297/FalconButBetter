@@ -242,6 +242,26 @@ bool ParticleSystem::makeKind(std::string_view name, Particle& p, double xs, dou
     }
     const bool water = name == "dripping_water" || name == "falling_water" || name == "dripping_dripstone_water" || name == "falling_dripstone_water";
     const bool lava = name == "dripping_lava" || name == "falling_lava" || name == "landing_lava" || name == "dripping_dripstone_lava" || name == "falling_dripstone_lava";
+    if (name == "dripping_obsidian_tear" || name == "falling_obsidian_tear" || name == "landing_obsidian_tear") {  // DripParticle.ObsidianTear*Provider: glowing purple, gravity 0.01 a tick
+        p.tear = true;
+        p.lifeFrames = false;
+        p.fullBright = true;
+        p.color = {0.51171875f, 0.03125f, 0.890625f};
+        if (name.starts_with("dripping")) {  // DripHangParticle: lasts 100 ticks, then falls
+            p.motion = Motion::DripHang;
+            p.gameGravity = 1.5f * 0.01f;
+            p.lifetime = 100.0;
+        } else if (name.starts_with("falling")) {  // FallAndLandParticle: 64 ticks at most, then lands
+            p.motion = Motion::DripFall;
+            p.gameGravity = 0.25f;  // (0.01 a tick)
+            p.lifetime = lifeOf(64.0);
+        } else {  // DripLandParticle: 28 ticks at most
+            p.motion = Motion::DripLand;
+            p.gameGravity = 1.5f;
+            p.lifetime = lifeOf(28.0);
+        }
+        return true;
+    }
     if (water || lava) {  // DripParticle: hanging under a block, then falling, then (lava) lying where it landed
         p.lava = lava;
         p.lifeFrames = false;
@@ -531,7 +551,7 @@ void ParticleSystem::tickKind(Particle& p, const Level* level) {
             // (A drop of lava cools as it hangs.)
             if (p.lava) p.color = {1.0f, 16.0f / static_cast<float>(p.age + 16.0), 4.0f / static_cast<float>(p.age + 8.0)};
             if (p.age + 1.0 >= p.lifetime) {
-                children_.push_back({p.lava ? "falling_lava" : "falling_water", p.x, p.y, p.z, p.vx, p.vy, p.vz});
+                children_.push_back({p.tear ? "falling_obsidian_tear" : p.lava ? "falling_lava" : "falling_water", p.x, p.y, p.z, p.vx, p.vy, p.vz});
             }
             break;
         case Motion::DripFall:
@@ -541,6 +561,7 @@ void ParticleSystem::tickKind(Particle& p, const Level* level) {
             if (p.onGround) {
                 p.age = p.lifetime;
                 if (p.lava) children_.push_back({"landing_lava", p.x, p.y, p.z, 0.0, 0.0, 0.0});
+                if (p.tear) children_.push_back({"landing_obsidian_tear", p.x, p.y, p.z, 0.0, 0.0, 0.0});
             }
             break;
         case Motion::DripLand:

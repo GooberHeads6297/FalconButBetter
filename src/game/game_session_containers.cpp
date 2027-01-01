@@ -153,7 +153,7 @@ void GameSession::storageBlockReplaced(Block old, Block now, int x, int y, int z
     // A beacon has a block entity of its own even before its window is opened (BeaconBlockEntity): it is put down with its pyramid's level already counted,
     // and a block of the pyramid being put down or broken counts it again, so that its beam is there without anyone having to look at it.
     if (registry_->type(now).name == "beacon") {
-        storages_.ensure({x, y, z}, StorageKind::Beacon).beacon.level = beaconLevelAt(x, y, z);
+        beaconLevelFound({x, y, z}, storages_.ensure({x, y, z}, StorageKind::Beacon));
     } else {
         const auto isBase = [&](Block b) {
             return blockTags_ != nullptr && blockTags_->contains("#minecraft:beacon_base_blocks", static_cast<std::size_t>(registry_->state(b).block));
@@ -161,7 +161,7 @@ void GameSession::storageBlockReplaced(Block old, Block now, int x, int y, int z
         if (isBase(old) || isBase(now)) {
             for (int dy = 1; dy <= 4; ++dy) {
                 if (registry_->type(renderer_.level().block(x, y + dy, z)).name != "beacon") continue;
-                storages_.ensure({x, y + dy, z}, StorageKind::Beacon).beacon.level = beaconLevelAt(x, y + dy, z);
+                beaconLevelFound({x, y + dy, z}, storages_.ensure({x, y + dy, z}, StorageKind::Beacon));
                 break;
             }
         }
@@ -329,6 +329,7 @@ void GameSession::openLocalMenu(RemoteMenuKind kind, int rows, Container* storag
     remoteMenu_.reset();
     openStoragePos_.reset();
     remoteMenu_ = std::make_unique<RemoteMenu>(inventoryMenu_->player(), kind, rows, 1, storage, local);
+    if (kind == RemoteMenuKind::BrewingStand) remoteMenu_->onBottleTaken = [this](const std::string& potion) { advancementEvent("brewed_potion", {}, {}, {}, potion); };
     const std::string soundBase = storageKind == StorageKind::Chest      ? "block.chest"
                                   : storageKind == StorageKind::EnderChest ? "block.ender_chest"
                                   : storageKind == StorageKind::Barrel    ? "block.barrel"
@@ -422,14 +423,20 @@ void GameSession::closeOpenMenuForWorldChange() {
 // The right click on a block that opens a window: true if it was one (the click is used up, nothing is put down).
 bool GameSession::useBlockContainer(int x, int y, int z) {
     if (remote_) return false;
+    // RandomizableContainerBlockEntity.unpackLootTable with the player: a structure's chest rolls its table as the player opens it (the trigger's moment).
+    if (const BlockStorage* pending = storages_.find({x, y, z}); pending != nullptr && !pending->lootRolled && !pending->lootTable.empty()) {
+        advancementEvent("player_generates_container_loot", {}, {}, {}, {}, {}, pending->lootTable);
+    }
     const Block block = renderer_.level().block(x, y, z);
     const std::string& name = registry_->type(block).name;
     const auto text = [this](const std::string& key) { return services_.language.get(key); };
     if (name == "crafting_table") {
+        addStat("custom/interact_with_crafting_table");
         openLocalMenu(RemoteMenuKind::Crafting, 0, nullptr, true, text("container.crafting"), StorageKind::None, nullptr);
         return true;
     }
     if (name == "anvil" || name == "chipped_anvil" || name == "damaged_anvil") {  // AnvilBlock.use: the window; how worn the block is only
+        addStat("custom/interact_with_anvil");
         openAnvil(x, y, z);                                                     // changes its picture (and one use in eight wears it further)
         return true;
     }
@@ -439,31 +446,40 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
     }
     // The work stations (game_session_stations.cpp): each opens the game's own window for it.
     if (name == "stonecutter") {  // StonecutterBlock.useWithoutItem
+        addStat("custom/interact_with_stonecutter");
         if (!openStonecutter(x, y, z)) addChatMessage("\xC2\xA7" "7The game's recipe files are missing: this stonecutter has nothing to cut.");
         return true;
     }
     if (name == "loom") {  // LoomBlock.useWithoutItem
+        addStat("custom/interact_with_loom");
         if (!openLoom(x, y, z)) addChatMessage("\xC2\xA7" "7The game's banner patterns are missing: this loom has none to offer.");
         return true;
     }
     if (name == "grindstone") {  // GrindstoneBlock.useWithoutItem
+        addStat("custom/interact_with_grindstone");
         openGrindstone(x, y, z);
         return true;
     }
     if (name == "smithing_table") {  // SmithingTableBlock.useWithoutItem
+        addStat("custom/interact_with_smithing_table");
         if (!openSmithingTable(x, y, z)) addChatMessage("\xC2\xA7" "7The game's smithing recipes are missing: this table makes nothing.");
         return true;
     }
     if (name == "beacon") {  // BeaconBlock.useWithoutItem
+        addStat("custom/interact_with_beacon");
         openBeacon(x, y, z);
         return true;
     }
     if (name == "cartography_table") {  // CartographyTableBlock.useWithoutItem: the map, what is put with it, and what it becomes
+        addStat("custom/interact_with_cartography_table");
         openCartographyTable(x, y, z);
         return true;
     }
     if (name == "lectern") {  // LecternBlock.useWithoutItem: the page the book was left open at; an empty lectern takes the click no way
-        if (openLectern(x, y, z)) return true;
+        if (openLectern(x, y, z)) {
+            addStat("custom/interact_with_lectern");
+            return true;
+        }
         return false;  // (the click goes on: a book in the hand is put on it, LecternBlock.tryPlaceBook)
     }
     if (name == "crafter") {  // CrafterBlock.useWithoutItem: the grid, its switches and the preview of what a pulse would make
@@ -479,11 +495,13 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
     switch (kind) {
         case StorageKind::EnderChest:
             if (blockedAbove(x, y, z)) return true;
+            addStat("custom/open_enderchest");
             openLocalMenu(RemoteMenuKind::Chest, 3, &enderChest_, false, text("container.enderchest"), kind, &pos);
             return true;
         case StorageKind::Chest: {
             if (blockedAbove(x, y, z)) return true;  // ChestBlock.isChestBlockedAt: a solid block on top keeps it shut
             BlockStorage& self = containerStorage(pos, kind);
+            addStat(name == "trapped_chest" ? "custom/trigger_trapped_chest" : "custom/open_chest");
             const std::string_view type = registry_->get(block, "type");
             const int facing = directionOf(registry_->get(block, "facing"));
             if ((type == "left" || type == "right") && facing >= 0) {
@@ -503,26 +521,32 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
             return true;
         }
         case StorageKind::Barrel:
+            addStat("custom/open_barrel");
             openLocalMenu(RemoteMenuKind::Chest, 3, &containerStorage(pos, kind).items, false, text("container.barrel"), kind, &pos);
             return true;
         case StorageKind::Shulker:
+            addStat("custom/open_shulker_box");
             openLocalMenu(RemoteMenuKind::Shulker, 3, &containerStorage(pos, kind).items, false, text("block.minecraft." + name), kind, &pos);
             return true;
         case StorageKind::Hopper:
+            addStat("custom/inspect_hopper");
             openLocalMenu(RemoteMenuKind::Hopper, 0, &containerStorage(pos, kind).items, false, text("container.hopper"), kind, &pos);
             return true;
         case StorageKind::Dispenser:
+            addStat(name == "dropper" ? "custom/inspect_dropper" : "custom/inspect_dispenser");
             openLocalMenu(RemoteMenuKind::Dispenser, 0, &containerStorage(pos, kind).items, false, text(name == "dropper" ? "container.dropper" : "container.dispenser"), kind, &pos);
             return true;
         case StorageKind::Furnace:
         case StorageKind::BlastFurnace:
         case StorageKind::Smoker: {
             const RemoteMenuKind menuKind = kind == StorageKind::Furnace ? RemoteMenuKind::Furnace : kind == StorageKind::BlastFurnace ? RemoteMenuKind::BlastFurnace : RemoteMenuKind::Smoker;
+            addStat(kind == StorageKind::Furnace ? "custom/interact_with_furnace" : kind == StorageKind::BlastFurnace ? "custom/interact_with_blast_furnace" : "custom/interact_with_smoker");
             openLocalMenu(menuKind, 0, &containerStorage(pos, kind).items, false, text(kind == StorageKind::Furnace ? "container.furnace" : kind == StorageKind::BlastFurnace ? "container.blast_furnace" : "container.smoker"),
                           kind, &pos);
             return true;
         }
         case StorageKind::BrewingStand:  // BrewingStandBlock.useWithoutItem: no sound of its own, the window just opens
+            addStat("custom/interact_with_brewingstand");
             openLocalMenu(RemoteMenuKind::BrewingStand, 0, &containerStorage(pos, kind).items, false, text("container.brewing"), kind, &pos);
             return true;
         case StorageKind::ModContainer: {
@@ -541,6 +565,9 @@ bool GameSession::useBlockContainer(int x, int y, int z) {
         case StorageKind::DecoratedPot:       // (and a pot's one stack: GameSession::usePot)
         case StorageKind::Jukebox:            // (and a jukebox's disc: GameSession::useJukebox)
         case StorageKind::Campfire:           // (and a campfire's food: GameSession::useCampfire)
+        case StorageKind::EndGateway:         // (a gateway is entered, not opened)
+        case StorageKind::Brushable:          // (its item is dug out with a brush: GameSession::tickBrush)
+        case StorageKind::Shelf:              // (its places are filled and emptied by hand: GameSession::useShelfBlock)
             break;
         case StorageKind::None: break;
     }

@@ -16,6 +16,32 @@ using namespace session;
 
 namespace {
 
+// How many slots a cart's container has (MinecartChest.getContainerSize 27, MinecartHopper.getContainerSize 5); none for the other carts.
+int cartStorageSize(const std::string& type) {
+    if (type == "chest_minecart") return 27;
+    if (type == "hopper_minecart") return 5;
+    return 0;
+}
+
+// One item of `from` into the first slot of `to` that takes it: a stack of its own kind with room, or an empty slot (HopperBlockEntity.addItem).
+bool putOneCartItem(ItemStack& from, Container& to) {
+    for (int slot = 0; slot < to.size(); ++slot) {
+        ItemStack& into = to.item(slot);
+        if (into.isEmpty()) {
+            into = from.copyWithCount(1);
+        } else if (isSameItemSameComponents(into, from) && into.count < into.maxStackSize()) {
+            into.grow(1);
+        } else {
+            continue;
+        }
+        from.shrink(1);
+        if (from.isEmpty()) from = ItemStack();
+        to.setChanged();
+        return true;
+    }
+    return false;
+}
+
 bool isMinecartItem(const std::string& name) {
     return name == "minecart" || (name.size() > 9 && name.compare(name.size() - 9, 9, "_minecart") == 0);
 }
@@ -45,6 +71,57 @@ bool rayEntersAabb(const std::array<double, 3>& origin, const std::array<double,
     }
     if (tMin < 0.0 || tMin > reach) return false;
     distance = tMin;
+    return true;
+}
+
+}  // namespace
+
+namespace {
+
+// Column-major 4x4 matrices, as HandRenderer's place is (M4 in hand_renderer.cpp uses the same layout and turns the same way).
+using Mat = std::array<double, 16>;
+
+Mat mulMat(const Mat& a, const Mat& b) {
+    Mat out{};
+    for (int c = 0; c < 4; ++c) {
+        for (int r = 0; r < 4; ++r) {
+            double sum = 0.0;
+            for (int k = 0; k < 4; ++k) sum += a[static_cast<std::size_t>(k * 4 + r)] * b[static_cast<std::size_t>(c * 4 + k)];
+            out[static_cast<std::size_t>(c * 4 + r)] = sum;
+        }
+    }
+    return out;
+}
+
+Mat translateMat(double x, double y, double z) {
+    return {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1};
+}
+
+Mat uniformScaleMat(double s) {
+    return {s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1};
+}
+
+// Turns about +Y by `degrees` (the same turn as M4's rotY).
+Mat rotateYMat(double degrees) {
+    const double radians = degrees * 3.14159265358979323846 / 180.0;
+    const double c = std::cos(radians), s = std::sin(radians);
+    return {c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1};
+}
+
+// AbstractMinecart.getDefaultDisplayOffset (6; a chest cart 8, a hopper cart 1) and the block each variant shows in its body
+// (MinecartChest, MinecartFurnace, MinecartTNT, MinecartHopper, MinecartCommandBlock). A spawner cart shows a mob, not a block: not drawn.
+struct MinecartDisplay {
+    const char* block = "";
+    int offset = 6;
+};
+
+bool minecartDisplay(const std::string& type, MinecartDisplay& out) {
+    if (type == "chest_minecart") out = {"chest", 8};
+    else if (type == "furnace_minecart") out = {"furnace", 6};
+    else if (type == "tnt_minecart") out = {"tnt", 6};
+    else if (type == "hopper_minecart") out = {"hopper", 1};
+    else if (type == "command_block_minecart") out = {"command_block", 6};
+    else return false;
     return true;
 }
 
@@ -191,14 +268,101 @@ void GameSession::attackLocalMinecart(int id) {
     causeExhaustion(0.1f);
 }
 
+// MinecartChest.interact / MinecartHopper.interact: the container of the cart opens for the player, who stays on their feet.
+void GameSession::openLocalContainerCart(int id) {
+    LocalMinecart* cart = localMinecart(id);
+    if (cart == nullptr || remote_) return;
+    const auto text = [this](const std::string& key) { return services_.language.get(key); };
+    if (cart->type == "hopper_minecart") openLocalMenu(RemoteMenuKind::Hopper, 0, &cart->items, false, text("entity.minecraft.hopper_minecart"), StorageKind::None, nullptr);
+    else openLocalMenu(RemoteMenuKind::Chest, 3, &cart->items, false, text("entity.minecraft.chest_minecart"), StorageKind::None, nullptr);
+}
+
+// MinecartHopper.suckInItems: one item from the container on the block above the cart (the middle of the cart, plus one), else the items lying in
+// the cart's box grown 0.25 sideways, a stack at a time. The game runs it each tick the cart is enabled.
+void GameSession::tryHopperCart(LocalMinecart& cart) {
+    if (remote_ || !cart.hopperEnabled) return;
+    const int bx = static_cast<int>(std::floor(cart.body.x));
+    const int by = static_cast<int>(std::floor(cart.body.y + 0.5));
+    const int bz = static_cast<int>(std::floor(cart.body.z));
+    if (hopperPull(bx, by, bz, cart.items)) return;
+    const double x = cart.body.x, y = cart.body.y, z = cart.body.z;
+    const Aabb box{x - 0.49 - 0.25, y, z - 0.49 - 0.25, x + 0.49 + 0.25, y + MinecartBody::kHeight, z + 0.49 + 0.25};
+    for (ItemEntity& entity : itemEntities_.items()) {
+        if (entity.stack.isEmpty() || !entity.box().intersects(box)) continue;
+        bool took = false;
+        while (!entity.stack.isEmpty() && putOneCartItem(entity.stack, cart.items)) took = true;
+        if (took) return;
+    }
+}
+
+// MinecartFurnace.addFuel: coal or charcoal adds 3600 ticks of fuel while there is room for them (32000 at most), and the cart is pushed along the
+// horizontal from the player through the cart. The item is used up unless the player is in creative.
+bool GameSession::fuelLocalFurnaceCart(int id, ItemStack& stack) {
+    LocalMinecart* cart = localMinecart(id);
+    if (cart == nullptr || remote_ || cart->type != "furnace_minecart") return false;
+    const std::string& name = stack.type().name;
+    if (name != "coal" && name != "charcoal") return false;
+    if (cart->fuel + 3600 > 32000) return false;
+    cart->fuel += 3600;
+    cart->body.pushX = cart->body.x - player_.x;
+    cart->body.pushZ = cart->body.z - player_.z;
+    if (!creative()) stack.shrink(1);
+    return true;
+}
+
+// MinecartCommandBlock.interact: an operator (or a session with commands allowed) is let in to write the cart's command; anyone else is not.
+void GameSession::openCommandCart(int id) {
+    if (remote_ || localMinecart(id) == nullptr || !(info_.allowCommands || permissionLevel_ >= 2)) return;
+    commandEditCart_ = id;
+    commandEditRequested_ = true;
+}
+
+// The screen closes when the cart is gone or the player has walked more than six blocks from it.
+bool GameSession::commandEditValid() const {
+    for (const LocalMinecart& cart : localMinecarts_) {
+        if (cart.id != commandEditCart_) continue;
+        const double dx = cart.body.x - player_.x, dy = cart.body.y - player_.y, dz = cart.body.z - player_.z;
+        return dx * dx + dy * dy + dz * dz <= 36.0;
+    }
+    return false;
+}
+
+std::string GameSession::commandEditText() const {
+    for (const LocalMinecart& cart : localMinecarts_) {
+        if (cart.id == commandEditCart_) return cart.command;
+    }
+    return std::string();
+}
+
+void GameSession::finishCommandEdit(const std::string& command) {
+    for (LocalMinecart& cart : localMinecarts_) {
+        if (cart.id != commandEditCart_) continue;
+        cart.command = command;
+        break;
+    }
+    commandEditCart_ = -1;
+}
+
 void GameSession::destroyLocalMinecart(int id, bool dropItem) {
     for (auto it = localMinecarts_.begin(); it != localMinecarts_.end(); ++it) {
         if (it->id != id) continue;
+        // MinecartTNT.destroy: a moving TNT cart, or a lit one, does not drop as an item: it goes off with a fuse of 0 to 38 ticks instead.
+        const double speedSq = it->body.vx * it->body.vx + it->body.vz * it->body.vz;
+        if (dropItem && it->type == "tnt_minecart" && it->fuse < 0 && speedSq >= 0.01 && physics_ && physics_->tntExplodes()) {
+            it->fuse = static_cast<int>(randomFloat() * 20.0f) + static_cast<int>(randomFloat() * 20.0f);
+            return;
+        }
         if (ridingMinecartId_ == id) dismountLocalMinecart();
         if (it->detector[1] >= 0) pressDetectorRail(it->detector[0], it->detector[1], it->detector[2], false);  // (the rail it was standing on lets go)
         if (dropItem && gameRuleOn("entity_drops")) {
             if (const auto item = itemRegistry().find(it->type); item && *item != Item::Air) {
                 itemEntities_.spawn(ItemStack(*item, 1), it->body.x, it->body.y + MinecartBody::kHeight * 0.5, it->body.z, 0.0, 0.0, 0.0, 10, randomFloat() * 6.2831855f);
+            }
+            // MinecartContainer.destroy: what was in the chest comes out with the cart (Containers.dropContents).
+            for (int slot = 0; slot < it->items.size(); ++slot) {
+                const ItemStack stack = it->items.item(slot);
+                if (stack.isEmpty()) continue;
+                itemEntities_.spawn(stack, it->body.x, it->body.y + MinecartBody::kHeight * 0.5, it->body.z, (randomFloat() - 0.5) * 0.2, 0.2, (randomFloat() - 0.5) * 0.2, 10, randomFloat() * 6.2831855f);
             }
         }
         localMinecarts_.erase(it);
@@ -221,11 +385,40 @@ void GameSession::pressDetectorRail(int x, int y, int z, bool on) {
 
 // Every cart in a loaded chunk ticks, as the game ticks the entities it has in them. A cart takes no keys: it follows its rails. What it does
 // to the rails under it (a detector rail pressed, a powered rail shown lit) is done here, where the world can be changed.
+// AbstractArrow.onHitEntity on a minecart: the arrow is used up. A burning one lights a TNT cart, which blows up from the arrow's speed
+// (MinecartTNT.hurtServer: the explosion is at once); any other takes the arrow's damage as a hit does (VehicleEntity.hurtServer), and breaks at more than 40.
+void GameSession::arrowsHitCarts() {
+    if (remote_ || mobSim_ == nullptr) return;
+    for (Projectile& shot : mobSim_->projectiles()) {
+        if (shot.kind != Projectile::Kind::Arrow || shot.stuck != 0 || shot.age >= 10000) continue;
+        for (LocalMinecart& cart : localMinecarts_) {
+            const Aabb box = cart.body.boundingBox();
+            if (shot.x < box.minX || shot.x > box.maxX || shot.y < box.minY || shot.y > box.maxY || shot.z < box.minZ || shot.z > box.maxZ) continue;
+            const double speed = std::sqrt(shot.vx * shot.vx + shot.vy * shot.vy + shot.vz * shot.vz);
+            const int id = cart.id;
+            shot.age = 100000;
+            if (cart.type == "tnt_minecart" && shot.flame && physics_ != nullptr && physics_->tntExplodes()) {
+                const float power = static_cast<float>(4.0 + 1.0 * static_cast<double>(randomFloat()) * 1.5 * std::min(speed, 5.0));
+                const double x = cart.body.x, y = cart.body.y, z = cart.body.z;
+                destroyLocalMinecart(id, false);
+                physics_->explode(x, y, z, power, false);
+            } else {
+                cart.body.hurt(static_cast<float>(std::ceil(speed * static_cast<double>(shot.damage))));
+                if (cart.body.damage > 40.0f) destroyLocalMinecart(id, true);
+            }
+            break;  // (the cart list may have changed: the arrow is used up)
+        }
+    }
+}
+
 void GameSession::tickLocalMinecarts() {
     if (localMinecarts_.empty()) return;
+    arrowsHitCarts();
     const Level& level = renderer_.level();
     const RailSignal power = [this](int x, int y, int z) { return railSignal(x, y, z); };
     static const bool logTicks = std::getenv("FALCON_MINECART_LOG") != nullptr;
+    std::vector<std::pair<int, double>> blasts;  // TNT carts that go off at the end of this tick: the id, and the speed squared they had
+    std::vector<std::pair<int, std::string>> commandRuns;  // command block carts that run their command at the end of this tick: the id, and the command
     for (LocalMinecart& cart : localMinecarts_) {
         const ChunkPos pos{chunkOf(static_cast<int>(std::floor(cart.body.x))), chunkOf(static_cast<int>(std::floor(cart.body.z)))};
         if (level.chunk(pos) == nullptr) continue;  // out of range: a cart that is not loaded does not move
@@ -234,7 +427,17 @@ void GameSession::tickLocalMinecarts() {
         cart.zo = cart.body.z;
         cart.yawo = cart.body.yaw;
         cart.tilto = cart.body.tilt;
+        cart.body.furnace = cart.type == "furnace_minecart";
+        cart.body.inWater = registry_->state(renderer_.level().block(static_cast<int>(std::floor(cart.body.x)), static_cast<int>(std::floor(cart.body.y + 0.5)),
+                                                                   static_cast<int>(std::floor(cart.body.z)))).has(kStateWater);
         cart.body.tick(level, power, cart.id == ridingMinecartId_);
+        // MinecartFurnace.tick: the fuel burns a tick at a time, and with none left the push is gone.
+        if (cart.body.furnace) {
+            if (cart.fuel > 0) --cart.fuel;
+            if (cart.fuel <= 0) cart.body.pushX = cart.body.pushZ = 0.0;
+            // MinecartFurnace.tick: while it burns, a furnace cart gives out a large smoke puff one time in four.
+            if (cart.fuel > 0 && randomInt(4) == 0) particles_.spawnNamed("large_smoke", cart.body.x, cart.body.y + 0.8, cart.body.z, 0.0, 0.0, 0.0);
+        }
         // DetectorRailBlock: the rail under a cart is pressed while it is there, and let go when it leaves (or breaks).
         const std::array<int, 3> over = cart.body.onDetectorRail ? cart.body.railCell : std::array<int, 3>{-1, -1, -1};
         if (over != cart.detector) {
@@ -252,12 +455,51 @@ void GameSession::tickLocalMinecarts() {
                 if (lit != cart.body.poweredRailLit) setBlock(cell[0], cell[1], cell[2], registry_->with(rail, "powered", cart.body.poweredRailLit ? "true" : "false"));
             }
         }
+        if (cart.body.onPoweredRail) cart.hopperEnabled = !cart.body.poweredRailLit;  // (PoweredRailBlock.activateMinecart: the rail's power switches a hopper cart)
+        if (cart.type == "hopper_minecart") tryHopperCart(cart);
+        // MinecartCommandBlock.activateMinecart: a powered rail runs the command, and not again for four ticks (command_blocks_work turns it off).
+        if (cart.type == "command_block_minecart" && cart.body.onPoweredRail && cart.body.poweredRailLit && !cart.command.empty() && gameRuleOn("command_blocks_work") &&
+            gameTime() - cart.lastActivated >= 4) {
+            cart.lastActivated = gameTime();
+            commandRuns.emplace_back(cart.id, cart.command);
+        }
+        // MinecartTNT.tick and activateMinecart: a lit rail primes a TNT cart; a primed one counts its fuse down, and blows up when it reaches 0 or when it
+        // runs into a wall at a speed of 0.1 or more.
+        if (cart.type == "tnt_minecart") {
+            const double speedSq = cart.body.vx * cart.body.vx + cart.body.vz * cart.body.vz;
+            if (cart.body.onPoweredRail && cart.body.poweredRailLit && cart.fuse < 0 && physics_ && physics_->tntExplodes()) cart.fuse = 80;
+            if (cart.fuse > 0) {
+                --cart.fuse;
+                // MinecartTNT.tick: a lit cart puts out a smoke puff at its middle as the fuse burns.
+                particles_.spawnNamed("smoke", cart.body.x, cart.body.y + 0.5, cart.body.z, 0.0, 0.0, 0.0);
+            } else if (cart.fuse == 0) {
+                blasts.emplace_back(cart.id, speedSq);
+            }
+            if (cart.body.horizontalCollision && speedSq >= 0.01) blasts.emplace_back(cart.id, speedSq);
+        }
         if (logTicks) {
             const double speed = std::hypot(cart.body.vx, cart.body.vz);
             falcon::log::line("FALCON_MINECART: #%d %s at %.3f %.3f %.3f speed %.3f %s%s%s\n", cart.id, cart.type.c_str(), cart.body.x, cart.body.y, cart.body.z, speed,
                               cart.body.onRails ? "on a rail" : "off its rail", cart.body.poweredRailLit ? ", powered" : "",
                               cart.body.onDetectorRail ? ", detector" : "");
         }
+    }
+    // CommandRunner: a command block cart's command runs from where the cart is, and its @s is nobody the world has (no mob, no player).
+    for (const auto& [id, command] : commandRuns) {
+        const LocalMinecart* cart = localMinecart(id);
+        if (cart == nullptr) continue;
+        runCommandAs(command, false, -1, CommandOrigin{cart->body.x, cart->body.y, cart->body.z, 0.0f, 0.0f}, 0);
+    }
+    // MinecartTNT.explode: the blast is 4, and grows with the speed the cart had (up to 5 of it); the cart is gone when it goes off. Done after the loop,
+    // since a blast removes blocks and carts.
+    for (const auto& [id, speedSq] : blasts) {
+        LocalMinecart* cart = localMinecart(id);
+        if (cart == nullptr || physics_ == nullptr || !physics_->tntExplodes()) continue;
+        const double speed = std::min(std::sqrt(speedSq), 5.0);
+        const float power = static_cast<float>(4.0 + 1.0 * static_cast<double>(randomFloat()) * 1.5 * speed);
+        const double x = cart->body.x, y = cart->body.y, z = cart->body.z;
+        destroyLocalMinecart(id, false);
+        physics_->explode(x, y, z, power, false);
     }
 }
 
@@ -288,6 +530,19 @@ void GameSession::renderLocalMinecarts(const std::array<double, 3>& camPos) {
                                      static_cast<int>(std::floor(pose.position[2])), sky, block);
         pose.light = entityLightColor(sky, block, static_cast<float>(services_.options.gamma));
         mobs_->render(viewProj, camPos, cart.type, pose, fogColor, fogRange, envFog);
+        // AbstractMinecartRenderer.submit: the block in the body is drawn inside the cart's own place (lifted 0.375, turned with it), turned a
+        // quarter, moved to the middle of the cart and scaled to three quarters, before the cart's model is mirrored (so it is not mirrored).
+        MinecartDisplay display;
+        if (minecartDisplay(cart.type, display)) {
+            const Block shown = registry_->parse(std::string(display.block)).value_or(Block::Air);
+            if (shown != Block::Air) {
+                const Mat cartPlace = mulMat(translateMat(pose.position[0], pose.position[1], pose.position[2]),
+                                             mulMat(rotateYMat(180.0 - static_cast<double>(pose.bodyYaw)), translateMat(0.0, 0.375, 0.0)));
+                const Mat contents = mulMat(uniformScaleMat(0.75), mulMat(translateMat(-0.5, display.offset / 16.0, 0.5), rotateYMat(90.0)));
+                const Mat place = mulMat(translateMat(-camPos[0], -camPos[1], -camPos[2]), mulMat(cartPlace, contents));
+                hand_.renderCarriedBlock(renderer_, viewProj, shown, place, sky, block);
+            }
+        }
     }
 }
 
@@ -304,6 +559,13 @@ std::vector<SavedMinecart> GameSession::savedMinecarts() const {
         c.vx = cart.body.vx;
         c.vy = cart.body.vy;
         c.vz = cart.body.vz;
+        for (int slot = 0; slot < cart.items.size(); ++slot) c.items.push_back(static_cast<const Container&>(cart.items).item(slot));
+        c.fuel = cart.fuel;
+        c.fuse = cart.fuse;
+        c.command = cart.command;
+        c.hopperEnabled = cart.hopperEnabled;
+        c.pushX = cart.body.pushX;
+        c.pushZ = cart.body.pushZ;
         out.push_back(std::move(c));
     }
     return out;
@@ -324,6 +586,14 @@ void GameSession::loadMinecarts(const std::vector<SavedMinecart>& minecarts) {
         cart.body.vy = saved.vy;
         cart.body.vz = saved.vz;
         cart.type = saved.type;
+        cart.items = SimpleContainer(cartStorageSize(cart.type));
+        cart.fuel = saved.fuel;
+        cart.fuse = saved.fuse;
+        cart.command = saved.command;
+        cart.hopperEnabled = saved.hopperEnabled;
+        cart.body.pushX = saved.pushX;
+        cart.body.pushZ = saved.pushZ;
+        for (std::size_t slot = 0; slot < saved.items.size() && slot < static_cast<std::size_t>(cart.items.size()); ++slot) cart.items.setItem(static_cast<int>(slot), saved.items[slot]);
         cart.id = nextMinecartId_++;
         cart.xo = cart.body.x;
         cart.yo = cart.body.y;
@@ -367,6 +637,7 @@ bool GameSession::spawnTestMinecart(const std::string& type, bool ride) {
     const int bx = static_cast<int>(std::floor(aheadX)), bz = static_cast<int>(std::floor(aheadZ));
     LocalMinecart cart;
     cart.type = type;
+    cart.items = SimpleContainer(cartStorageSize(type));
     cart.body.x = aheadX;
     cart.body.z = aheadZ;
     cart.body.y = player_.y;

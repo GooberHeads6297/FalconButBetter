@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -42,6 +43,7 @@ struct PrimedTnt {
     int fuse = 80;
     bool onGround = false;
     int id = 0;
+    bool byPlayer = false;  // lit by a player (its igniter): the blast is then explosion.player, and the TNT it starts is too
     [[nodiscard]] Aabb box() const { return {x - 0.49, y, z - 0.49, x + 0.49, y + 0.98, z + 0.49}; }
 };
 
@@ -88,15 +90,22 @@ struct TriggerBlast {
 // explodes and sets off the TNT near it. It works on the player's world through the callbacks of Host, so every change tells the neighbours and the renderer.
 class BlockPhysics {
 public:
+    // What set an explosion off: primed TNT, a block (a bed, a respawn anchor) or a mob (a creeper, a fireball). Each has its own game rule
+    // for the drops a blast leaves.
+    enum class ExplosionSource : std::uint8_t { Mob, Tnt, PlayerTnt, Block };
+
     struct Host {
         std::function<bool(int, int, int, Block)> setBlock;                                       // change a block (neighbours are told, the mesh is redone)
+        // A configured feature (worldgen/feature/<name>.json) placed with its origin at a cell, as Feature.place does for bone meal on a
+        // nether fungus: what it writes is written by the session. Unset: nothing grows.
+        std::function<bool(const std::string& feature, int x, int y, int z)> placeFeature;
         std::function<void(const std::string&, float, float, double, double, double)> sound;     // event, volume, pitch, where
-        std::function<bool(bool tnt)> explosionDecay;                                             // the *_explosion_drop_decay game rules
-        std::function<std::vector<ItemStack>(Block)> drops;                                       // what a block gives when it is destroyed
+        std::function<bool(ExplosionSource)> explosionDecay;                                      // the *_explosion_drop_decay game rules, for the source of the blast
+        std::function<std::vector<ItemStack>(Block, float explosionRadius)> drops;                // what a block gives when it is destroyed (0 radius: no explosion)
         std::function<PhysicsPlayer()> player;
-        std::function<void(float)> hurtPlayer;
-        // The same for an explosion, with where it went off (a shield may face it); hurtPlayer when this is not set.
-        std::function<void(float amount, double fromX, double fromZ)> blastPlayer;
+        std::function<void(float, const char*)> hurtPlayer;  // (the damage type's message id)
+        // The same for an explosion, with where it went off (a shield may face it) and what set it off; hurtPlayer when this is not set.
+        std::function<void(float amount, double fromX, double fromZ, ExplosionSource source)> blastPlayer;
         std::function<void(int, int, int, int&, int&)> light;                                      // the sky and block light of a cell (crops and grass need some)
         // Whether the weather falls on a block right now (Level.isRainingAt: the world's own answer, see world/weather.hpp): the rain
         // waters farmland and puts fire out. Unset: no weather (a world with none, or a test).
@@ -110,6 +119,8 @@ public:
         std::function<bool()> beforeDawn;
         std::function<bool()> nightTime;  // (the hours closed eyeblossoms open in) unset: they never change
         std::function<void(const char* species, double x, double y, double z)> hatchBaby;
+        // A level event at a cell (LevelEvent, with no data): the sniffer egg's crack shows its own particles (3009). Unset: nothing shows.
+        std::function<void(int event, int x, int y, int z)> levelEvent;
         std::function<void(double, double, double)> pushPlayer;                                   // adds to the player's velocity
         // The living things near an explosion besides the player (the mobs), and what it does to one: hurt it by `damage` and add
         // (pushX, pushY, pushZ) to its velocity (Explosion.hurtEntities). Unset: a bang hurts only the player.
@@ -152,10 +163,13 @@ public:
     [[nodiscard]] bool canBoneMeal(int x, int y, int z) const;
     bool boneMeal(int x, int y, int z);
     // TntBlock.prime: the block at (x, y, z) is replaced by primed TNT (the caller has already taken the block away).
-    void primeTnt(int x, int y, int z, int fuse = 80);
+    void primeTnt(int x, int y, int z, int fuse = 80, bool byPlayer = false);
     // An explosion at a point, as ServerExplosion does it. `radius` is the game's power: a TNT is 4, a creeper 3, a charged creeper 6. `fire` is the
     // game's own fire flag (Level.explode): when it is set, a third of the blocks the bang blew up catch fire. Returns how many blocks it destroyed.
     int explode(double x, double y, double z, float radius, bool fire = false);
+    // The same for a block that blows up (a bed in the Nether, a respawn anchor): the game's BLOCK explosion, which decays its drops by
+    // block_explosion_drop_decay and not by the mob rule.
+    int explodeByBlock(double x, double y, double z, float radius, bool fire = false);
     // ServerExplosion with SimpleExplosionDamageCalculator(true, false, knockback, immuneBlocks): collects the block positions the rays
     // reach, hurts nothing, throws nearby bodies (a flying player is not thrown), and calls triggerBlock for every collected position
     // when blast.triggerBlocks is set. Returns the number of collected positions (what ServerExplosion.explode returns).
@@ -175,7 +189,7 @@ public:
     [[nodiscard]] const std::vector<PrimedTnt>& primedTnt() const { return tnt_; }
     [[nodiscard]] bool isGravityBlock(Block b) const { return behaviours_->isFallable(blockRegistry().state(b).block); }
     void spawnFalling(Block block, double x, double y, double z);  // (also for the /summon command)
-    void spawnTnt(double x, double y, double z, int fuse = 80);    // primed TNT anywhere (the /summon command)
+    void spawnTnt(double x, double y, double z, int fuse = 80, bool byPlayer = false);  // primed TNT anywhere (the /summon command)
     // Removes the entities the test selects (the /kill command); how many.
     int killTnt(const std::function<bool(const PrimedTnt&)>& which);
     int killFalling(const std::function<bool(const FallingBlock&)>& which);
@@ -241,6 +255,19 @@ private:
     [[nodiscard]] bool canBoneMealOther(int x, int y, int z) const;
     bool boneMealOther(int x, int y, int z);
     bool placeDouble(int x, int y, int z, const char* name);
+    // BonemealableBlock.hasSpreadableNeighbourPos / findSpreadableNeighbourPos: a horizontal neighbour that is empty and has a full block under it.
+    [[nodiscard]] bool hasSpreadBeside(int x, int y, int z) const;
+    bool spreadBeside(int x, int y, int z, const char* name);
+    // MossyCarpetBlock: the wall sides a carpet has at a cell (getUpdatedState), and the topper a base carpet grows above it
+    // (createTopperWithSideChance), which is true when one can stand there and is put in out.
+    [[nodiscard]] Block carpetSides(Block state, int x, int y, int z, bool flag) const;
+    [[nodiscard]] bool carpetTopper(int x, int y, int z, Block& out) const;
+    // MultifaceSpreader (the lichen's default config): the cell and face a spread from `face` toward `dir` reaches, in the order
+    // SAME_POSITION, SAME_PLANE, WRAP_AROUND, as {x, y, z, face} (false when none of them can take it); the walk bone meal makes over
+    // the faces of the lichen (spreadFromRandomFaceTowardRandomDirection).
+    [[nodiscard]] bool lichenTarget(int x, int y, int z, int face, int dir, std::array<int, 4>& out) const;
+    [[nodiscard]] bool lichenCanSpread(int x, int y, int z) const;
+    bool lichenSpread(int x, int y, int z);
     void boneMealGrass(int x, int y, int z);
     void boneMealMoss(int x, int y, int z);
     void growHugeMushroom(int x, int y, int z);
@@ -283,7 +310,13 @@ private:
     std::shared_ptr<const BlockBehaviours> behaviours_;
     ItemEntities& items_;
     Host host_;
-    bool tntBlast_ = false;  // the explosion going off is primed TNT's own
+    bool tntBlast_ = false;    // the explosion going off is primed TNT's own
+    bool blockBlast_ = false;  // ... or a block's (explodeByBlock)
+    bool tntByPlayer_ = false;  // ... and that TNT was lit by a player
+    [[nodiscard]] ExplosionSource sourceOfBlast() const {
+        if (tntBlast_) return tntByPlayer_ ? ExplosionSource::PlayerTnt : ExplosionSource::Tnt;
+        return blockBlast_ ? ExplosionSource::Block : ExplosionSource::Mob;
+    }
     std::mt19937 rng_;
     long long time_ = 0;
     std::multimap<long long, std::array<int, 3>> due_;

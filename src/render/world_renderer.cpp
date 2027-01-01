@@ -8,7 +8,6 @@
 #include "falcon/assets/resource_manager.hpp"
 #include "falcon/world/block_outlines.hpp"
 #include "falcon/world/block_position.hpp"
-#include "falcon/world/light.hpp"
 #include "falcon/world/proto_window.hpp"
 #include "falcon/worldgen/java_math.hpp"
 
@@ -1089,16 +1088,6 @@ bool WorldRenderer::neighborsLit(ChunkPos pos) const {
 
 // Light is worked out for a chunk once the 8 chunks around it exist (it reaches 15 blocks); a chunk is meshed once it and
 // its neighbours have their light (the faces at its edges read their neighbours' light).
-void WorldRenderer::relightNow(ChunkPos pos) {
-    Chunk* chunk = level_.chunk(pos);
-    if (chunk == nullptr || !neighborsLoaded(pos)) return;
-    lightRequested_.erase(pos);
-    const std::uint32_t stamp = ++lightStamps_[pos];
-    LightInput snapshot = snapshotLightInput(level_, pos.x, pos.z);
-    snapshot.skylight = skylight_;
-    applyLight(LightResult{pos, stamp, computeChunkLight(snapshot)});
-}
-
 void WorldRenderer::requestLight(ChunkPos pos, bool force) {
     Chunk* chunk = level_.chunk(pos);
     if (chunk == nullptr || !neighborsLoaded(pos)) return;
@@ -1397,7 +1386,7 @@ void WorldRenderer::applyLight(LightResult&& r) {
                     const SectionKey key{r.pos.x + dx, r.pos.z + dz, sy + dy};
                     if (key.y < 0 || key.y >= kSectionCount || !meshRequested_.contains(key)) continue;
                     meshRequested_.insert(key);
-                    meshNow(key);  // the new light has to show in this frame, not after a worker finishes
+                    requestSectionMesh(key, -1000.0f);
                 }
             }
         }

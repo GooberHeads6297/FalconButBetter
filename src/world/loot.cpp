@@ -43,6 +43,7 @@ struct BlockLoot::Context {
     std::mt19937& random;
     bool openWater = false;  // the fishing hook's own condition (a bobber waiting over open water, or not)
     float luck = 0.0f;       // LootContextParams luck: the luck effect, plus (for fishing) the luck of the sea on the rod
+    float explosionRadius = 0.0f;  // LootContextParams.EXPLOSION_RADIUS: 0 unless an explosion broke the block
     // The level of an enchantment on the tool in hand: what the tables' table_bonus chances and apply_bonus formulas are read by
     // (fortune on a pickaxe, luck of the sea and lure on a rod, looting on a weapon). 0 when the tool has it not, or there is none.
     [[nodiscard]] int enchantedLevel(const std::string& id) const {
@@ -202,6 +203,8 @@ bool BlockLoot::met(const json& condition, Context& c, int depth) const {
         return true;
     }
     if (type == "enchantment_active_check") return false;
+    // LootItemExplosionCondition: with an explosion's radius, a pool survives one time in the radius; without one it always does.
+    if (type == "survives_explosion") return c.explosionRadius <= 0.0f || c.unit() < 1.0f / c.explosionRadius;
     // The fishing hook's own condition (gameplay/fishing rolls its treasure only when the bobber waits over open water).
     if (type == "entity_properties") {
         const auto pred = condition.find("predicate");
@@ -218,6 +221,12 @@ bool BlockLoot::met(const json& condition, Context& c, int depth) const {
 }
 
 void BlockLoot::applyModifiers(const json& modifiers, Context& c, ItemStack& stack) const {
+    // The jar's tables give an entry's functions either as a list or as one function on its own ("modifier": {...}: 724 of them in the block
+    // tables, the large fern's set_count among them), so one function is taken as a list of one.
+    if (modifiers.is_object()) {
+        applyModifiers(json::array({modifiers}), c, stack);
+        return;
+    }
     if (!modifiers.is_array()) return;
     for (const json& m : modifiers) {
         if (!m.is_object() || !allMet(m, "condition", c)) continue;
@@ -231,6 +240,37 @@ void BlockLoot::applyModifiers(const json& modifiers, Context& c, ItemStack& sta
             if (const auto limit = m.find("limit"); limit != m.end() && limit->is_object()) {
                 if (limit->contains("min")) stack.count = std::max(stack.count, sampleCount((*limit)["min"], c));
                 if (limit->contains("max")) stack.count = std::min(stack.count, sampleCount((*limit)["max"], c));
+            }
+        } else if (type == "set_enchantments") {  // EnchantWithLevelsFunction's list: each enchantment listed at its level (a book becomes an enchanted book)
+            const auto listed = m.find("enchantments");
+            if (listed == m.end() || !listed->is_object()) continue;
+            std::vector<AppliedEnchantment> picked;
+            for (const auto& [id, level] : listed->items()) {
+                const int n = sampleCount(level, c);
+                if (n > 0) picked.push_back({id, n});
+            }
+            if (picked.empty()) continue;
+            if (stack.type().name == "book") {
+                if (const auto enchanted = itemRegistry().find("enchanted_book")) stack = ItemStack(*enchanted, stack.count);
+            }
+            stack.enchantments = std::move(picked);
+        } else if (type == "copy_state") {  // CopyBlockState: the listed properties of the block broken, kept on the item as its block_state (a beehive's honey level)
+            if (c.block == Block::Air || withoutNamespace(m.value("block", std::string())) != registry_.type(c.block).name) continue;
+            const auto props = m.find("properties");
+            if (props == m.end() || !props->is_array()) continue;
+            std::string pairs;
+            for (const json& prop : *props) {
+                if (!prop.is_string()) continue;
+                const std::string value(registry_.get(c.block, prop.get<std::string>()));
+                if (value.empty()) continue;
+                pairs += (pairs.empty() ? "" : ",") + prop.get<std::string>() + ":\"" + value + "\"";
+            }
+            if (!pairs.empty()) stack.components = withComponent(stack.components, "block_state", "{" + pairs + "}");
+        } else if (type == "explosion_decay") {  // ApplyExplosionDecay: each item of the stack survives one time in the radius of the explosion
+            if (c.explosionRadius > 0.0f) {
+                int kept = 0;
+                for (int i = 0; i < stack.count; ++i) kept += c.unit() < 1.0f / c.explosionRadius ? 1 : 0;
+                stack.count = kept;
             }
         } else if (type == "set_damage") {  // junk fished out of the water: worn boots, a worn rod
             const auto damage = m.find("damage");
@@ -399,7 +439,7 @@ void BlockLoot::runPools(const json& doc, Context& c, std::vector<ItemStack>& ou
     }
 }
 
-std::vector<ItemStack> BlockLoot::drops(Block block, const ItemStack& tool, std::mt19937& random, float luck) const {
+std::vector<ItemStack> BlockLoot::drops(Block block, const ItemStack& tool, std::mt19937& random, float luck, float explosionRadius) const {
     std::vector<ItemStack> out;
     const json* doc = table(registry_.type(block).name);
     if (doc == nullptr && registry_.type(block).name.find(':') != std::string::npos) {  // a mod's block has no table here: it drops its own item (a tool, when it needs one)
@@ -409,6 +449,7 @@ std::vector<ItemStack> BlockLoot::drops(Block block, const ItemStack& tool, std:
     }
     Context c{block, tool, random};
     c.luck = luck;
+    c.explosionRadius = explosionRadius;
     if (doc != nullptr) runPools(*doc, c, out, 0);
     return out;
 }

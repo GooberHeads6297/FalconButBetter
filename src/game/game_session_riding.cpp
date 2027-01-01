@@ -80,8 +80,12 @@ bool GameSession::saddleMob(int mobId, bool offhand) {
         playWorldSound(species == "pig" || species == "strider" ? "entity." + species + ".saddle" : std::string("entity.horse.saddle"), SoundSource::Neutral, 0.5f, 1.0f, &where);
         return true;
     }
-    // Equippable's body slot: armour on a tamed, grown horse that wears none.
-    if (std::string_view(mob->species->id) == "horse" && mob->tamed && !mob->baby() && mob->mount.bodyArmor.isEmpty() && !horseArmorMaterial(item).empty()) {
+    // Equippable's body slot, for a tamed, grown mob that wears nothing there yet: a horse's armour, a wolf armour (allowed entity: wolf), or a dye carpet (allowed entities: llama and trader llama).
+    const std::string_view armourSpecies = mob->species->id;
+    const bool horseArmour = armourSpecies == "horse" && !horseArmorMaterial(item).empty();
+    const bool wolfArmour = armourSpecies == "wolf" && item == "wolf_armor";
+    const bool llamaCarpet = (armourSpecies == "llama" || armourSpecies == "trader_llama") && !llamaCarpetMaterial(item).empty();
+    if ((horseArmour || wolfArmour || llamaCarpet) && mob->tamed && !mob->baby() && mob->mount.bodyArmor.isEmpty()) {
         mob->mount.bodyArmor = held;
         mob->mount.bodyArmor.count = 1;
         mob->persistent = true;
@@ -89,7 +93,7 @@ bool GameSession::saddleMob(int mobId, bool offhand) {
             held.shrink(1);
             if (held.isEmpty()) held = ItemStack();
         }
-        playWorldSound("entity.horse.armor", SoundSource::Neutral, 0.5f, 1.0f, &where);
+        playWorldSound(wolfArmour ? "item.armor.equip_wolf" : llamaCarpet ? "entity.llama.swag" : "entity.horse.armor", SoundSource::Neutral, 0.5f, 1.0f, &where);
         return true;
     }
     // AbstractChestedHorse.equipChest: a chest on a tamed, grown donkey, mule or llama.
@@ -131,6 +135,7 @@ void GameSession::boardMob(int mobId) {
     ridingBoatId_ = -1;
     ridingMinecartId_ = -1;
     ridingMobId_ = mobId;
+    advancementEvent("started_riding");
     jumpRidingTicks_ = 0;
     jumpRidingScale_ = 0.0f;
     jumpRidingHeld_ = false;

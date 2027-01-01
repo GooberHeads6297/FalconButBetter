@@ -638,6 +638,24 @@ std::once_flag g_itemsFallbackOnce;
 
 void installItemRegistry(std::shared_ptr<const ItemRegistry> registry) { g_items = std::move(registry); }
 
+const char* armorEquipSound(std::string_view itemName) {
+    // (the equippable component's equip_sound of each item in items.json; the nautilus, wolf and turtle sets have their own)
+    const auto ends = [&](std::string_view suffix) { return itemName.size() >= suffix.size() && itemName.substr(itemName.size() - suffix.size()) == suffix; };
+    if (itemName == "elytra") return "item.armor.equip_elytra";
+    if (itemName == "turtle_helmet") return "item.armor.equip_turtle";
+    if (itemName == "wolf_armor") return "item.armor.equip_wolf";
+    if (ends("_nautilus_armor")) return "item.armor.equip_nautilus";
+    if (ends("_horse_armor")) return "entity.horse.armor";
+    if (itemName.starts_with("leather_")) return "item.armor.equip_leather";
+    if (itemName.starts_with("chainmail_")) return "item.armor.equip_chain";
+    if (itemName.starts_with("iron_")) return "item.armor.equip_iron";
+    if (itemName.starts_with("golden_")) return "item.armor.equip_gold";
+    if (itemName.starts_with("diamond_")) return "item.armor.equip_diamond";
+    if (itemName.starts_with("netherite_")) return "item.armor.equip_netherite";
+    if (itemName.starts_with("copper_")) return "item.armor.equip_copper";
+    return "item.armor.equip_generic";
+}
+
 bool hasItemRegistry() { return g_items != nullptr; }
 
 std::shared_ptr<const ItemRegistry> currentItemRegistry() { return g_items; }

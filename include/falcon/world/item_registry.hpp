@@ -229,6 +229,9 @@ private:
 // The registry the item code uses. Installed once at start-up (the session) or per test.
 [[nodiscard]] const ItemRegistry& itemRegistry();
 void installItemRegistry(std::shared_ptr<const ItemRegistry> registry);
+// The sound an armour piece plays when it is put on: the item's equippable equip_sound in items.json. Items with none
+// (a pumpkin, a head, a shield) play the generic one.
+[[nodiscard]] const char* armorEquipSound(std::string_view itemName);
 [[nodiscard]] bool hasItemRegistry();
 [[nodiscard]] std::shared_ptr<const ItemRegistry> currentItemRegistry();
 

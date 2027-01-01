@@ -55,6 +55,32 @@ void strike(MobActs& a, Mob& victim, float damage) {
 
 }  // namespace
 
+// EatBlockGoal's test: short grass at the sheep's feet, or a grass block under it (the two things it can graze on).
+static bool sheepHasGrass(MobActs& a, const Mob& m) {
+    const BlockRegistry& registry = blockRegistry();
+    const int x = static_cast<int>(std::floor(m.x)), y = static_cast<int>(std::floor(m.y + 0.1)), z = static_cast<int>(std::floor(m.z));
+    return std::string_view(registry.type(a.level.block(x, y, z)).name) == "short_grass" || std::string_view(registry.type(a.level.block(x, y - 1, z)).name) == "grass_block";
+}
+
+// Sheep.ate, after EatBlockGoal.tick has found the grass: the short grass at its feet goes (when mobGriefing allows), or else the grass block under it
+// turns to dirt. Either way the sheep is unshorn, and a lamb grows a minute. Nothing found: nothing is eaten.
+static void sheepEats(MobActs& a, Mob& m) {
+    const BlockRegistry& registry = blockRegistry();
+    const int x = static_cast<int>(std::floor(m.x)), y = static_cast<int>(std::floor(m.y + 0.1)), z = static_cast<int>(std::floor(m.z));
+    if (std::string_view(registry.type(a.level.block(x, y, z)).name) == "short_grass") {
+        if (a.in.mobGriefing) a.setBlock(x, y, z, Block::Air);
+    } else if (std::string_view(registry.type(a.level.block(x, y - 1, z)).name) == "grass_block") {
+        if (a.in.mobGriefing) {
+            if (const auto dirt = registry.find("dirt")) a.setBlock(x, y - 1, z, *dirt);
+        }
+    } else {
+        return;
+    }
+    m.sheared = false;
+    if (m.baby()) m.growingAge = std::min(0, m.growingAge + 1200);
+    if (m.growingAge == 0) a.mobs.setAge(m.id, 0);
+}
+
 // SnowGolem.aiStep: it melts where the biome is too warm for it, and leaves a layer of snow under each of its four corners.
 static void snowGolem(MobActs& a) {
     Mob& m = a.m;
@@ -146,6 +172,40 @@ static bool villagerRest(MobActs& a) {
     return true;
 }
 
+// Panda.aiStep and PandaSneezeGoal: a baby panda that is not doing anything else starts a sneeze one tick in 6000 (the weak ones, which
+// are rarer, are not modelled: Falcon has no genes). The sneeze counts twenty ticks: PANDA_PRE_SNEEZE on the first, and when it is over
+// Panda.afterSneeze: PANDA_SNEEZE, the sneeze particle out of the front of the head, and the panda_sneeze gift (a slime ball one time in
+// 700). (The particle's velocity and the adult pandas that jump at the sneeze are not made: MobActs has neither.)
+void pandaSneeze(MobActs& a) {
+    Mob& m = a.m;
+    if (!m.sneezing) {
+        if (m.baby() && a.randomInt(6000) == 0) m.sneezing = true;
+        return;
+    }
+    if (++m.sneezeCounter == 1) a.sound("entity.panda.pre_sneeze", 1.0f, 1.0f);
+    if (m.sneezeCounter <= 20) return;
+    m.sneezing = false;
+    m.sneezeCounter = 0;
+    const double reach = (static_cast<double>(m.width) + 1.0) * 0.5;
+    const double radians = static_cast<double>(m.yaw) * 0.017453292;
+    a.particle("sneeze", m.x - reach * std::sin(radians), m.eyeY() - 0.1, m.z + reach * std::cos(radians));
+    a.sound("entity.panda.sneeze", 1.0f, 1.0f);
+    if (a.randomInt(700) == 0) a.drop("slime_ball", 1);
+}
+
+// GiveGiftToHero.getLootTableToThrow: a baby's gift, the unemployed's for a villager with no workstation (and a nitwit), else its profession's table.
+static std::string heroGiftTable(const Mob& m) {
+    static constexpr std::array<const char*, 13> kJobs = {"armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher",
+                                                          "leatherworker", "librarian", "mason", "shepherd", "toolsmith", "weaponsmith"};
+    if (m.baby()) return "gameplay/hero_of_the_village/baby_gift";
+    if (m.trader) {
+        for (const char* job : kJobs) {
+            if (m.trader->profession == job) return std::string("gameplay/hero_of_the_village/") + job + "_gift";
+        }
+    }
+    return "gameplay/hero_of_the_village/unemployed_gift";
+}
+
 bool tickGoals(MobActs& a) {
     Mob& m = a.m;
     const std::string_view id = m.species->id;
@@ -162,7 +222,45 @@ bool tickGoals(MobActs& a) {
             return true;
         }
     }
-    // Creeper.registerGoals: AvoidEntityGoal for ocelots and cats, at six blocks.
+    // Cat.updateLieDownAmount and updateRelaxStateOneAmount, every tick: a cat lying down (here, on its bed: the relax goal sets both its lying and its
+    // relaxed state) comes down by 0.15 a tick and its tail by 0.08; when it gets up, 0.22 and 0.13. The relaxed head moves by 0.1 and back by 0.13.
+    if (id == "cat") {
+        m.lieDownO = m.lieDown;
+        m.lieDownTailO = m.lieDownTail;
+        m.relaxOneO = m.relaxOne;
+        if (m.relaxing) {
+            m.lieDown = std::min(1.0f, m.lieDown + 0.15f);
+            m.lieDownTail = std::min(1.0f, m.lieDownTail + 0.08f);
+            m.relaxOne = std::min(1.0f, m.relaxOne + 0.1f);
+        } else {
+            m.lieDown = std::max(0.0f, m.lieDown - 0.22f);
+            m.lieDownTail = std::max(0.0f, m.lieDownTail - 0.13f);
+            m.relaxOne = std::max(0.0f, m.relaxOne - 0.13f);
+        }
+    }
+    // Cat.CatRelaxOnOwnerGoal: a tamed cat near its owner, while the owner sleeps, walks to the bed and lies on it. When the owner gets up after a full
+    // night's sleep, the cat that lay there may give a morning gift (Cat.giveMorningGift), at the chance of the overworld's timeline: the
+    // gameplay/cat_waking_up_gift_chance track is 0.7 from tick 23667 to the next dawn and 0 before it.
+    if (id == "cat" && m.tamed && !m.sitting && !m.baby() && a.in.dimension == 0) {
+        const double pdx = m.x - a.in.player[0], pdz = m.z - a.in.player[2];
+        if (a.in.playerSleeping && pdx * pdx + pdz * pdz <= 100.0) {
+            const double bdx = m.x - a.in.playerBed[0], bdz = m.z - a.in.playerBed[2];
+            if (bdx * bdx + bdz * bdz < 1.21) {
+                m.relaxing = true;
+                a.stop();
+            } else {
+                a.walkToEntity(a.in.playerBed[0], a.in.playerBed[1], a.in.playerBed[2], 1.1f);
+            }
+            return true;
+        }
+        if (m.relaxing) {  // the owner has got up: the cat that lay on the bed may give its gift
+            m.relaxing = false;
+            const long long clock = a.in.dayTime % 24000;
+            const float chance = clock >= 23667 || clock < 362 ? 0.7f : 0.0f;
+            if (a.in.playerWokeLongSleep && a.random() < chance) a.catGift();
+        }
+    }
+// Creeper.registerGoals: AvoidEntityGoal for ocelots and cats, at six blocks.
     if (id == "creeper") {
         if (const Mob* cat = nearest(a, 6.0, [](const Mob& o) { const std::string_view s = o.species->id; return s == "cat" || s == "ocelot"; })) {
             m.fuseDir = -1;
@@ -197,6 +295,20 @@ bool tickGoals(MobActs& a) {
             return true;
         }
         if (id == "villager" && villagerRest(a)) return true;
+        // GiveGiftToHero: a villager that can see a player with the hero of the village effect within sixteen blocks counts down to its next gift
+        // (600 to 6600 ticks, and only while the hero is in sight). Then it walks to the hero and, within five blocks, throws one roll of its gift table.
+        if (id == "villager" && m.trader && a.in.playerHasHero && a.distSq <= 256.0 && a.canSeePlayer()) {
+            if (m.giftCountdown > 0) {
+                --m.giftCountdown;
+            } else if (a.distSq <= 25.0) {
+                a.heroGift(heroGiftTable(m));
+                m.giftCountdown = 600 + a.randomInt(6000);
+                return true;
+            } else {
+                a.walkToEntity(a.in.player[0], a.in.player[1], a.in.player[2], 0.5f);
+                return true;
+            }
+        }
     }
     // Zombie.addBehaviourGoals: with no player to go for, the zombie kind goes for villagers and golems. A villager one kills rises again as a
     // zombie villager on Hard, half the time on Normal (Zombie.killedEntity).
@@ -226,6 +338,25 @@ bool tickGoals(MobActs& a) {
                 if (Mob* thrown = a.mobs.find(victim)) thrown->vy += 0.4;
                 a.sound("entity.iron_golem.attack", 1.0f, 1.0f);
             }
+            return true;
+        }
+    }
+    // IronGolem's OfferFlowerGoal (priority 5, below the attack): on a bright day, one tick in 8000, a villager within six blocks is given a poppy. It is
+    // held out for the goal's 200 ticks (400 reduced by Goal.reducedTickDelay), the golem looks at the villager, and the poppy is put away when it stops.
+    // (Only the villager is a candidate here: the game's other candidate, the copper golem, takes the poppy on its antenna.) The light is the sky
+    // darkening under 4 (Level.isBrightOutside); a fixed-time world (the Nether, the End) is not told apart.
+    if (id == "iron_golem") {
+        if (m.target != 0) m.offerFlowerTick = 0;  // (an attack, a higher goal, stops the offer: OfferFlowerGoal.stop)
+        if (m.offerFlowerTick == 0 && a.in.darkSteps < 4.0f && a.randomInt(8000) == 0) {
+            if (Mob* villager = nearest(a, 6.0, [](const Mob& o) { return std::string_view(o.species->id) == "villager"; })) {
+                m.offerFlowerTick = 200;
+                m.offerFlowerTo = villager->id;
+            }
+        }
+        if (m.offerFlowerTick > 0) {
+            if (const Mob* to = a.mobs.find(m.offerFlowerTo)) a.lookAt(to->x, to->eyeY(), to->z);
+            a.stop();
+            if (--m.offerFlowerTick == 0) m.offerFlowerTo = 0;
             return true;
         }
     }
@@ -304,16 +435,21 @@ bool tickGoals(MobActs& a) {
             }
         }
     }
-    // EatBlockGoal: now and then an unshorn sheep grazes, eating the grass at its feet or turning the grass block under it to dirt; a lamb grazes often
-    // and grows a minute each time (Sheep.ate). (A shorn one's wool has its own timer, in world/mob.cpp.)
-    if (id == "sheep" && !m.sheared && m.onGround && a.randomInt(m.baby() ? 50 : 1000) == 0 && a.in.mobGriefing) {
-        const BlockRegistry& registry = blockRegistry();
-        const int x = static_cast<int>(std::floor(m.x)), y = static_cast<int>(std::floor(m.y + 0.1)), z = static_cast<int>(std::floor(m.z));
-        const auto dirt = registry.find("dirt");
-        bool ate = std::string_view(registry.type(a.level.block(x, y, z)).name) == "short_grass" && a.setBlock(x, y, z, Block::Air);
-        if (!ate && dirt && std::string_view(registry.type(a.level.block(x, y - 1, z)).name) == "grass_block") ate = a.setBlock(x, y - 1, z, *dirt);
-        if (ate && m.baby()) m.growingAge = std::min(0, m.growingAge + 1200);
-        if (ate && m.growingAge == 0) a.mobs.setAge(m.id, 0);
+    // EatBlockGoal (priority 5, any sheep): one tick in 500 (in 25 for a lamb; the game's 1000 and 50, halved by Goal.adjustedTickDelay) when there is grass
+    // to eat, it stops and grazes for 20 ticks (40 halved). With two ticks left it eats (Sheep.ate). Its head dips for the client's own 40-tick count.
+    if (id == "sheep") {
+        if (m.eatGoalTick > 0) {
+            --m.eatGoalTick;
+            a.stop();
+            if (m.eatGoalTick == 2) sheepEats(a, m);
+            return true;
+        }
+        if (a.randomInt(m.baby() ? 25 : 500) == 0 && sheepHasGrass(a, m)) {
+            m.eatGoalTick = 20;
+            m.eatAnimTick = 40;
+            a.stop();
+            return true;
+        }
     }
     // Enderman.registerGoals: with nothing else to do it goes for endermites.
     if (id == "enderman" && m.target == 0) {
@@ -324,11 +460,7 @@ bool tickGoals(MobActs& a) {
     }
     // Endermite.aiStep: two minutes and it is gone.
     if (id == "endermite" && !m.persistent && m.age > 2400) a.mobs.hurt(m.id, 1000.0f, m.x, m.z, 0.0f, false, true);
-    // Panda.aiStep: a cub sneezes now and then, and once in a long while a slime ball comes of it.
-    if (id == "panda" && m.baby() && a.randomInt(6000) == 0) {
-        a.sound("entity.panda.sneeze", 1.0f, 1.0f);
-        if (a.randomInt(700) == 0) a.drop("slime_ball", 1);
-    }
+    if (id == "panda") pandaSneeze(a);
     return false;
 }
 

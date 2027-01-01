@@ -276,6 +276,9 @@ bool GameSession::useCauldron(const std::array<double, 3>& eye, const std::array
     }
     const cauldron::Interaction done = cauldron::interact(before, held.type().name);
     if (!done.handled) return false;
+    // CauldronInteractions: a water, lava or powder snow bucket poured in is fill_cauldron; a bucket taken out and a bottle in or out are use_cauldron.
+    const std::string& heldName = held.type().name;
+    addStat(heldName.ends_with("_bucket") && heldName != "bucket" ? "custom/fill_cauldron" : "custom/use_cauldron");
     const std::array<double, 3> where = {hit[0] + 0.5, hit[1] + 0.5, hit[2] + 0.5};
     setBlock(hit[0], hit[1], hit[2], cauldron::stateOf(*registry_, done.contents));
     if (!done.sound.empty()) playWorldSound(done.sound, SoundSource::Blocks, 1.0f, 1.0f, &where);
@@ -332,9 +335,12 @@ bool GameSession::placeFish(const std::array<double, 3>& eye, const std::array<d
     if (found[0] < 0) return false;
     Mob* mob = mobSim_->spawn(species, found[0] + 0.5, found[1] + 0.5, found[2] + 0.5, /*persistent=*/true);
     if (mob == nullptr) return false;
+    if (const int variant = species == "axolotl" ? axolotlVariantOfBucket(held.components) : tropicalVariantOfBucket(held.components); variant >= 0) {
+        mob->variant = variant;  // (a fish or an axolotl keeps its look out of the bucket)
+    }
     mob->yaw = mob->yawo = player_.yaw + 180.0f;  // (it faces the player, as a mob put down does)
     const std::array<double, 3> where = {found[0] + 0.5, found[1] + 0.5, found[2] + 0.5};
-    playWorldSound("item.bucket.empty_fish", SoundSource::Neutral, 1.0f, 1.0f, &where);
+    playWorldSound(mobBucketEmptyEvent(species), SoundSource::Neutral, 1.0f, 1.0f, &where);
     if (const auto bucket = itemRegistry().find("bucket"); bucket && !creative()) {
         if (held.count <= 1) {
             held = ItemStack(*bucket, 1);
@@ -360,15 +366,22 @@ bool GameSession::bucketFish(int mobId, bool offhand) {
     if (held.isEmpty() || held.type().name != "water_bucket") return false;
     const auto filled = itemRegistry().find(bucket);
     if (!filled) return false;
+    // (read before the mob is taken out: a tropical fish keeps its pattern, an axolotl its variant; the others carry nothing)
+    const std::string fishParts = bucket == "tropical_fish_bucket" ? tropicalBucketComponents(mob->variant)
+                                  : bucket == "axolotl_bucket"     ? axolotlBucketComponents(mob->variant)
+                                                                    : std::string();
     const std::array<double, 3> where = {mob->x, mob->y + static_cast<double>(mob->height) * 0.5, mob->z};
     mobSim_->remove([mobId](const Mob& m) { return m.id == mobId; });
-    playWorldSound("item.bucket.fill_fish", SoundSource::Neutral, 1.0f, 1.0f, &where);
+    playWorldSound(mobBucketFillEvent(mob->species->id), SoundSource::Neutral, 1.0f, 1.0f, &where);
+    advancementEvent("filled_bucket", {}, bucket);
     if (!creative()) {
         if (held.count <= 1) {
             held = ItemStack(*filled, 1);
+            held.components = fishParts;
         } else {
             held.shrink(1);
             ItemStack made(*filled, 1);
+            made.components = fishParts;
             if (!inventory_.add(made)) dropFromPlayer(made);
         }
     }

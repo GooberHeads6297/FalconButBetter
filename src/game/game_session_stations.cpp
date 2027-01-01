@@ -353,6 +353,18 @@ void GameSession::updateSmithingResult() {
 void GameSession::takeSmithingResult() {
     RemoteMenu* menu = remoteMenu_.get();
     if (menu == nullptr || !menu->localSmithing()) return;
+    // The recipe that makes the result (the advancements' recipe_crafted names it): a transform's file, or a trim's when its material is known.
+    std::string recipeId;
+    if (const StationData* data = stationData()) {
+        const ItemStack& templateStack = menu->slot(0).getItem();
+        const ItemStack& base = menu->slot(1).getItem();
+        const ItemStack& addition = menu->slot(2).getItem();
+        if (const SmithingTransformRecipe* transform = data->findSmithingTransform(templateStack, base, addition)) {
+            recipeId = transform->id;
+        } else if (const SmithingTrimRecipe* trim = data->findSmithingTrim(templateStack, base, addition)) {
+            if (!data->trimMaterialOf(addition.item).empty()) recipeId = trim->id;
+        }
+    }
     for (int slot = 0; slot < 3; ++slot) {
         ItemStack& stack = menu->slot(slot).getItem();
         stack.shrink(1);
@@ -360,6 +372,7 @@ void GameSession::takeSmithingResult() {
         menu->slot(slot).setChanged();
     }
     updateSmithingResult();
+    if (!recipeId.empty()) advancementEvent("recipe_crafted", {}, {}, {}, {}, recipeId);
     if (stationPos_) {
         const std::array<double, 3> where = {(*stationPos_)[0] + 0.5, (*stationPos_)[1] + 0.5, (*stationPos_)[2] + 0.5};
         playWorldSound("block.smithing_table.use", SoundSource::Blocks, 0.8f, 1.0f, &where);
@@ -368,6 +381,13 @@ void GameSession::takeSmithingResult() {
 
 // ---------------------------------------------------------------------------------------------------------------
 // The beacon
+
+void GameSession::beaconLevelFound(const std::array<int, 3>& pos, BlockStorage& storage) {
+    const int previous = storage.beacon.level;
+    storage.beacon.level = beaconLevelAt(pos[0], pos[1], pos[2]);
+    // BeaconBlockEntity.updateBase tells the players in range (ConstructBeaconTrigger) the level of the pyramid it has.
+    if (storage.beacon.level > 0 && storage.beacon.level != previous) advancementEvent("construct_beacon", {}, {}, {}, {}, {}, {}, storage.beacon.level);
+}
 
 int GameSession::beaconLevelAt(int x, int y, int z) const {
     if (!blockTags_) return 0;
@@ -388,7 +408,7 @@ bool GameSession::openBeacon(int x, int y, int z) {
     const StationData* data = stationData();
     const std::array<int, 3> pos = {x, y, z};
     BlockStorage& storage = storages_.ensure(pos, StorageKind::Beacon);
-    storage.beacon.level = beaconLevelAt(x, y, z);  // (it may have been built up or broken since the last time it was used)
+    beaconLevelFound({x, y, z}, storage);  // (it may have been built up or broken since the last time it was used)
     openLocalMenu(RemoteMenuKind::Beacon, 0, &storage.items, true, services_.language.get(kBeaconTitle), StorageKind::Beacon, &pos);
     RemoteMenu* menu = remoteMenu_.get();
     if (menu == nullptr) return false;
@@ -454,7 +474,7 @@ void GameSession::confirmBeaconPower() {
     BlockStorage* storage = storages_.find(*stationPos_);
     if (storage == nullptr || storage->kind != StorageKind::Beacon) return;
     const std::array<int, 3> pos = *stationPos_;
-    storage->beacon.level = beaconLevelAt(pos[0], pos[1], pos[2]);
+    beaconLevelFound(pos, *storage);
     if (storage->beacon.level <= 0) {
         addChatMessage("\xC2\xA7" "7The beacon needs a pyramid of iron, gold, diamond, emerald or netherite blocks.");
         return;
@@ -511,6 +531,11 @@ void GameSession::tickBeacons() {
         if (registry_->type(renderer_.level().block(pos[0], pos[1], pos[2])).name != "beacon") continue;  // (the block was taken away)
         const int level = beaconLevelAt(pos[0], pos[1], pos[2]);
         storage->beacon.level = level;
+        // BeaconBlockEntity.tick: a beacon with levels and an open beam hums every 80 ticks, power chosen or not.
+        if (level > 0) {
+            const std::array<double, 3> at = {pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5};
+            playWorldSound("block.beacon.ambient", SoundSource::Blocks, 1.0f, 1.0f, &at);
+        }
         const BeaconPower* first = beaconPowerById(storage->beacon.primary);
         if (level <= 0 || first == nullptr) continue;
         if (level < first->level) continue;  // (the pyramid was broken under a power it can no longer give)
@@ -528,26 +553,28 @@ void GameSession::tickBeacons() {
     }
 }
 
+// The game's beam pictures are one block of streak to each sixteen rows and are sampled with clamp-to-edge, so a run of sixteen blocks is the
+// picture stacked sixteen times.
+static Image tiledBeamImage(const Image& image) {
+    Image tiled;
+    tiled.width = image.width;
+    tiled.height = image.height * 16;
+    tiled.rgba.assign(static_cast<std::size_t>(tiled.width) * static_cast<std::size_t>(tiled.height) * 4, 0);
+    for (int i = 0; i < 16; ++i) {
+        const std::size_t row = static_cast<std::size_t>(image.width) * 4;
+        std::copy_n(image.rgba.begin(), static_cast<std::ptrdiff_t>(row * static_cast<std::size_t>(image.height)),
+                    tiled.rgba.begin() + static_cast<std::ptrdiff_t>(row * static_cast<std::size_t>(image.height) * static_cast<std::size_t>(i)));
+    }
+    return tiled;
+}
+
 // The beams: a column of the game's beam picture from the top of each beacon with a whole pyramid, coloured by its primary power (white with none),
 // up to the sky. Two crossed faces are drawn for every sixteen blocks of their length (the picture is one block of streak to each sixteen rows).
 void GameSession::renderBeaconBeams(const std::array<double, 3>& camPos) {
     if (remote_ || storages_.size() == 0) return;
     if (!beaconBeamTried_) {
         beaconBeamTried_ = true;
-        if (const auto image = TextureManager::decode(resources_, "entity/beacon/beacon_beam.png")) {
-            // The picture is 16 x 16, sampled with clamp-to-edge: tiled sixteen times it is a run of sixteen blocks, which is one face of a
-            // beam's segment.
-            Image tiled;
-            tiled.width = image->width;
-            tiled.height = image->height * 16;
-            tiled.rgba.assign(static_cast<std::size_t>(tiled.width) * static_cast<std::size_t>(tiled.height) * 4, 0);
-            for (int i = 0; i < 16; ++i) {
-                const std::size_t row = static_cast<std::size_t>(image->width) * 4;
-                std::copy_n(image->rgba.begin(), static_cast<std::ptrdiff_t>(row * static_cast<std::size_t>(image->height)),
-                            tiled.rgba.begin() + static_cast<std::ptrdiff_t>(row * static_cast<std::size_t>(image->height) * static_cast<std::size_t>(i)));
-            }
-            beaconBeamTexture_ = Texture2D(tiled, FilterMode::Linear);
-        }
+        if (const auto image = TextureManager::decode(resources_, "entity/beacon/beacon_beam.png")) beaconBeamTexture_ = Texture2D(tiledBeamImage(*image), FilterMode::Linear);
     }
     if (beaconBeamTexture_.id() == 0) return;
     // Every beam goes into the sprite batch of one frame: they share the picture, the camera and the fog, so all of them are drawn in
@@ -581,6 +608,59 @@ void GameSession::renderBeaconBeams(const std::array<double, 3>& camPos) {
             sprites.quad({static_cast<float>(bx), static_cast<float>(y), static_cast<float>(bz - kHalf)}, {static_cast<float>(bx), static_cast<float>(y), static_cast<float>(bz + kHalf)},
                          {static_cast<float>(bx), static_cast<float>(y1), static_cast<float>(bz + kHalf)}, {static_cast<float>(bx), static_cast<float>(y1), static_cast<float>(bz - kHalf)},
                          0.0f, 0.0f, 1.0f, 1.0f, {r, g, b}, 0.35f);
+        }
+    }
+    if (begun) sprites.end(false, SpriteBlend::Additive);
+}
+
+// TheEndGatewayRenderer.extractRenderState and submit: while a gateway is spawning (its first 200 ticks, magenta) or dark after carrying someone
+// (its cooldown, purple), a beam goes up and down from it as tall as the sine of how far it has got: floor(sin(p * PI) * 50) once cooling, the height
+// of the world while spawning. The game draws two shells, 0.15 and 0.175 of a block across, with its picture scrolling; here each shell is two crossed
+// faces of the picture, and it does not scroll.
+void GameSession::renderGatewayBeams(const std::array<double, 3>& camPos) {
+    if (remote_ || storages_.size() == 0 || dimension_ != 2) return;
+    if (!gatewayBeamTried_) {
+        gatewayBeamTried_ = true;
+        if (const auto image = TextureManager::decode(resources_, "entity/end_portal/end_gateway_beam.png")) gatewayBeamTexture_ = Texture2D(tiledBeamImage(*image), FilterMode::Linear);
+    }
+    if (gatewayBeamTexture_.id() == 0) return;
+    const Matrix4f viewProj = renderer_.viewProjection();
+    const std::array<float, 3> fogColor = renderer_.fogColor();
+    const std::array<float, 2> fogRange = renderer_.fogRange(static_cast<float>(renderDistance()) * 16.0f);
+    SpriteRenderer& sprites = renderer_.sprites();
+    bool begun = false;
+    for (const auto& [pos, storage] : storages_.all()) {
+        if (storage->kind != StorageKind::EndGateway) continue;
+        const bool spawning = storage->gatewayAge < 200;
+        if (!spawning && storage->gatewayCooldown <= 0) continue;
+        if (!renderer_.isChunkVisible(chunkOf(pos[0]), chunkOf(pos[2]))) continue;
+        // getSpawnPercent / getCooldownPercent at the frame's partial tick, clamped to 0..1.
+        const double partial = partialTick_;
+        const double spawnPercent = std::clamp((static_cast<double>(storage->gatewayAge) + partial) / 200.0, 0.0, 1.0);
+        const double cooldownPercent = 1.0 - std::clamp((static_cast<double>(storage->gatewayCooldown) - partial) / 40.0, 0.0, 1.0);
+        const double scale = std::sin((spawning ? spawnPercent : cooldownPercent) * 3.1415927);
+        const int height = static_cast<int>(std::floor(scale * (spawning ? static_cast<double>(kMaxY) : 50.0)));
+        if (height <= 0) continue;
+        const std::uint32_t colour = spawning ? 0xC74EBDu : 0x8932B8u;
+        const float r = static_cast<float>((colour >> 16) & 0xFF) / 255.0f, g = static_cast<float>((colour >> 8) & 0xFF) / 255.0f,
+                    b = static_cast<float>(colour & 0xFF) / 255.0f;
+        const double bx = pos[0] + 0.5 - camPos[0], bz = pos[2] + 0.5 - camPos[2];
+        const double y0 = pos[1] - height - camPos[1];
+        const double top = pos[1] + height - camPos[1];
+        if (!begun) {
+            sprites.begin(viewProj, fogColor, fogRange, gatewayBeamTexture_, nullptr, renderer_.lightmapTexture(), /*fullbright=*/true);
+            begun = true;
+        }
+        for (const double half : {0.175, 0.15}) {
+            for (double y = y0; y < top; y += 16.0) {
+                const double y1 = std::min(y + 16.0, top);
+                sprites.quad({static_cast<float>(bx - half), static_cast<float>(y), static_cast<float>(bz)}, {static_cast<float>(bx + half), static_cast<float>(y), static_cast<float>(bz)},
+                             {static_cast<float>(bx + half), static_cast<float>(y1), static_cast<float>(bz)}, {static_cast<float>(bx - half), static_cast<float>(y1), static_cast<float>(bz)},
+                             0.0f, 0.0f, 1.0f, 1.0f, {r, g, b}, 0.35f);
+                sprites.quad({static_cast<float>(bx), static_cast<float>(y), static_cast<float>(bz - half)}, {static_cast<float>(bx), static_cast<float>(y), static_cast<float>(bz + half)},
+                             {static_cast<float>(bx), static_cast<float>(y1), static_cast<float>(bz + half)}, {static_cast<float>(bx), static_cast<float>(y1), static_cast<float>(bz - half)},
+                             0.0f, 0.0f, 1.0f, 1.0f, {r, g, b}, 0.35f);
+            }
         }
     }
     if (begun) sprites.end(false, SpriteBlend::Additive);

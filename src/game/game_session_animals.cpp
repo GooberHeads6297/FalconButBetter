@@ -40,6 +40,63 @@ bool GameSession::useFenceKnot(int x, int y, int z) {
     return true;
 }
 
+// The knot a ray meets first: a box three eighths of a block across, centred where the knots are drawn (the fence's middle, 0.375 up). Only a
+// knot that has a creature tied to it is there, as in renderLeads.
+bool GameSession::leashKnotUnderCrosshair(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance,
+                                          std::array<int, 3>* post) const {
+    if (remote_ || !mobSim_) return false;
+    bool found = false;
+    double best = maxDistance + 1.0e-6;
+    std::vector<std::array<int, 3>> posts;
+    for (const Mob& m : mobSim_->mobs()) {
+        if (!m.leashed || !m.tied || m.dead() || std::find(posts.begin(), posts.end(), m.post) != posts.end()) continue;
+        posts.push_back(m.post);
+    }
+    for (const std::array<int, 3>& knot : posts) {
+        const double cx = knot[0] + 0.5, cy = knot[1] + 0.375, cz = knot[2] + 0.5, h = 0.1875;
+        const double lo[3] = {cx - h, cy - h, cz - h}, hi[3] = {cx + h, cy + h, cz + h};
+        double tMin = 0.0, tMax = best;
+        bool hit = true;
+        for (int a = 0; a < 3 && hit; ++a) {
+            const double o = eye[static_cast<std::size_t>(a)], d = look[static_cast<std::size_t>(a)];
+            if (std::abs(d) < 1.0e-12) {
+                hit = o >= lo[a] && o <= hi[a];
+                continue;
+            }
+            double t1 = (lo[a] - o) / d, t2 = (hi[a] - o) / d;
+            if (t1 > t2) std::swap(t1, t2);
+            tMin = std::max(tMin, t1);
+            tMax = std::min(tMax, t2);
+            hit = tMin <= tMax;
+        }
+        if (hit && tMin >= 0.0 && tMin <= best) {
+            best = tMin;
+            found = true;
+            if (post != nullptr) *post = knot;
+        }
+    }
+    if (found && distance != nullptr) *distance = best;
+    return found;
+}
+
+// A blow on a knot: the creatures tied to it are let go, a lead comes out for each one (unless the player is creative), and the knot breaks
+// with its sound.
+void GameSession::hitLeashKnot(const std::array<int, 3>& post) {
+    if (remote_ || !mobSim_) return;
+    bool any = false;
+    for (Mob& m : mobSim_->mobs()) {
+        if (!m.leashed || !m.tied || m.post != post) continue;
+        m.leashed = m.tied = false;
+        any = true;
+        if (const auto lead = itemRegistry().find("lead"); lead && !creative()) {
+            itemEntities_.spawn(ItemStack(*lead, 1), m.x, m.y + 0.5, m.z, 0.0, 0.2, 0.0, 10, randomFloat() * 6.2831855f);
+        }
+    }
+    if (!any) return;
+    const std::array<double, 3> where = {post[0] + 0.5, post[1] + 0.375, post[2] + 0.5};
+    playWorldSound("entity.leash_knot.break", SoundSource::Neutral, 1.0f, 1.0f, &where);
+}
+
 // The ropes of the mobs on a lead, to the player's hand or their fence.
 void GameSession::renderLeads(const std::array<double, 3>& camPos) {
     if (remote_ || !mobs_ || !mobSim_) return;
@@ -54,6 +111,22 @@ void GameSession::renderLeads(const std::array<double, 3>& camPos) {
         renderer_.lightAtWithCarried(static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y + 0.5)), static_cast<int>(std::floor(z)), sky, block);
         mobs_->renderLead(renderer_.viewProjection(), camPos, {x, y + static_cast<double>(m.height) * 0.7, z}, m.leadHolder(hand),
                           entityLightColor(sky, block, static_cast<float>(services_.options.gamma)));
+    }
+    // LeashFenceKnotEntity: one knot on every fence a lead is tied to, at the fence's middle (0.375 up), drawn within 32 blocks (its
+    // shouldRenderAtSqrDistance of 1024).
+    std::vector<std::array<int, 3>> posts;
+    for (const Mob& m : mobSim_->mobs()) {
+        if (!m.leashed || !m.tied || m.dead() || std::find(posts.begin(), posts.end(), m.post) != posts.end()) continue;
+        posts.push_back(m.post);
+    }
+    for (const std::array<int, 3>& post : posts) {
+        const std::array<double, 3> at = {post[0] + 0.5, post[1] + 0.375, post[2] + 0.5};
+        const double dx = at[0] - camPos[0], dy = at[1] - camPos[1], dz = at[2] - camPos[2];
+        if (dx * dx + dy * dy + dz * dz > 1024.0) continue;
+        int sky = 15, block = 0;
+        renderer_.lightAtWithCarried(post[0], post[1], post[2], sky, block);
+        mobs_->renderLeashKnot(renderer_.viewProjection(), camPos, at, entityLightColor(sky, block, static_cast<float>(services_.options.gamma)), renderer_.fogColor(),
+                               renderer_.fogRange(static_cast<float>(renderDistance()) * 16.0f), renderer_.envFog());
     }
 }
 
@@ -92,6 +165,7 @@ bool GameSession::interactAnimal(int mobId, bool offhand) {
         }
         const std::array<double, 3> at = {mob->x, mob->y + 0.3, mob->z};
         playWorldSound("entity.armadillo.brush", SoundSource::Neutral, 1.0f, 1.0f, &at);
+        advancementEvent("player_interacted_with_entity", "armadillo", "brush");
         if (!creative()) damageHeldTool(16);
         return true;
     }
@@ -120,6 +194,7 @@ bool GameSession::interactAnimal(int mobId, bool offhand) {
         if (mob->baby() || mob->stateTicks > 0 || mob->angry > 0) return false;
         mob->stateTicks = 120;
         if (!creative()) held.shrink(1);
+        advancementEvent("player_interacted_with_entity", "piglin", "gold_ingot");
         if (held.isEmpty()) held = ItemStack();
         const std::array<double, 3> at = {mob->x, mob->y + 1.0, mob->z};
         playWorldSound("entity.piglin.admiring_item", SoundSource::Neutral, 1.0f, 1.0f, &at);
@@ -249,6 +324,8 @@ bool GameSession::interactAnimal(int mobId, bool offhand) {
         const bool healed = species == "wolf" && mob->tamed && mob->health < mob->healthValue();
         if (healed) mob->health = std::min(mob->healthValue(), mob->health + 2.0f);
         if (fed == Mobs::Fed::Nothing && !healed) return false;
+        if (fed != Mobs::Fed::Nothing) advancementEvent("player_interacted_with_entity", std::string(species), itemName);
+        if (fed == Mobs::Fed::InLove) loveCause_.insert(mobId);  // (Animal.setInLove(player): the player's love, for bred_animals)
         useOne();
         return true;
     }
@@ -256,6 +333,7 @@ bool GameSession::interactAnimal(int mobId, bool offhand) {
     // parrot — and the item is used up whether or not the animal gave in (the game's smoke where the hearts did not come).
     if (rule != nullptr && !mob->tamed && !mob->baby() && !empty && animalTameItem(*rule, *foods, itemName, held.item)) {
         mobSim_->tame(mobId);
+        if (const Mob* tamed = mobSim_->find(mobId); tamed != nullptr && tamed->tamed) advancementEvent("tame_animal", std::string(species));
         useOne();
         return true;
     }

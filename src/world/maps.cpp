@@ -1,6 +1,7 @@
 #include "falcon/world/maps.hpp"
 
 #include "falcon/world/chunk.hpp"
+#include "falcon/world/components.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -278,6 +279,8 @@ CartographyResult cartographyResult(const ItemStack& map, const ItemStack& addit
     if (what == "glass_pane") {  // the map itself is locked (by the caller, when the result is taken)
         out.operation = CartographyOperation::Lock;
         out.result = map.copyWithCount(1);
+        // CartographyTableMenu.updateResult: the locked copy carries MapPostProcessing.LOCK, which its tooltip reads ("Locked").
+        out.result.components = withComponent(out.result.components, "map_post_processing", "lock");
         return out;
     }
     return out;

@@ -20,6 +20,12 @@ void testEffectRules() {
     LCHECK(effectAttackDamageBonus(1) == 6.0f);
     LCHECK(effectAttackDamageBonus(2) == 9.0f);
 
+    // MobEffects.WEAKNESS: -4 ATTACK_DAMAGE a level, none when the effect is not running.
+    LCHECK(effectAttackDamagePenalty(-1) == 0.0f);
+    LCHECK(effectAttackDamagePenalty(0) == 4.0f);
+    LCHECK(effectAttackDamagePenalty(1) == 8.0f);
+    LCHECK(effectAttackDamagePenalty(2) == 12.0f);
+
     // Player.getDigSpeed: 1 + 0.2 a level of haste, then the mining fatigue table (0.3, 0.09, 0.0027, 8.1E-4).
     LCHECK(effectDigSpeedMultiplier(-1, -1) == 1.0f);
     LCHECK(std::abs(effectDigSpeedMultiplier(0, -1) - 1.2f) < 1.0e-6f);

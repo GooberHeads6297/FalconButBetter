@@ -11,6 +11,7 @@
 #include "falcon/platform/memory.hpp"
 #include "falcon/util/text_util.hpp"
 #include "falcon/world/recipes.hpp"
+#include "falcon/render/item_icons.hpp"
 #include "falcon/world/water_fog.hpp"
 #include "falcon/world/projectile_rules.hpp"
 #include "falcon/worldgen/underground.hpp"
@@ -137,14 +138,34 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
         // dyed one's is its dye (AgeableMob's scale, Sheep's color).
         pose.baby = m.baby();
         pose.scale = m.renderScale();
-        pose.variant = m.variant;
+        // A villager's variant is its biome type (1..7, set where it first stands), not a different base picture.
+        const bool villagerKind = std::string_view(m.species->id) == "villager" || std::string_view(m.species->id) == "zombie_villager";
+        pose.variant = villagerKind ? 0 : m.variant;
+        if (villagerKind) {
+            static constexpr std::array<const char*, 8> kTypes = {"plains", "desert", "jungle", "plains", "savanna", "snow", "swamp", "taiga"};
+            pose.villagerType = kTypes[static_cast<std::size_t>(std::clamp(m.variant, 0, 7))];
+            if (m.trader) {
+                pose.profession = m.trader->profession;
+                pose.professionLevel = m.trader->level;
+            }
+        }
+        pose.aggressive = m.target != 0 && !m.dead();
+        pose.angry = m.angry > 0 && !m.dead();
+        pose.carrying = m.carried != Block::Air;
+        pose.healthFraction = m.health / std::max(1.0f, m.healthValue());
+        pose.casting = pose.aggressive && std::string_view(m.species->id) == "evoker" && (m.stateTicks > 240 || m.shootCooldown > 60);  // (the summon, or fangs just cast)
         pose.tamed = m.tamed || m.mount.cold;  // (a cold strider has a picture of its own, as a tamed wolf does)
         pose.sheared = m.sheared;
         pose.saddled = m.mount.saddled;
         pose.coat = coatPicture(m.species->id, m.mount.variant);
         pose.markings = markingsPicture(m.species->id, m.mount.variant);
         pose.ridden = m.mount.ridden;
-        pose.bodyArmor = m.mount.bodyArmor.isEmpty() ? std::string() : horseArmorMaterial(m.mount.bodyArmor.type().name);
+        // The body slot's picture: a horse's armour by its material, a wolf armour by its equippable asset (armadillo_scute), a llama's carpet by its dye.
+        const std::string wornName = m.mount.bodyArmor.isEmpty() ? std::string() : m.mount.bodyArmor.type().name;
+        std::string bodyPicture = horseArmorMaterial(wornName);
+        if (wornName == "wolf_armor") bodyPicture = "armadillo_scute";
+        else if (bodyPicture.empty()) bodyPicture = llamaCarpetMaterial(wornName);
+        pose.bodyArmor = bodyPicture;
         pose.woolColor = kAnimalDyes[static_cast<std::size_t>(std::clamp(m.woolColor, 0, static_cast<int>(kAnimalDyes.size()) - 1))].color;
         pose.collarColor = kAnimalDyes[static_cast<std::size_t>(std::clamp(m.collarColor, 0, static_cast<int>(kAnimalDyes.size()) - 1))].color;
         // What it wears: the item's name per armour slot, head first (the renderer draws them as the mob model's own armour layers).
@@ -157,6 +178,16 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
         pose.death = m.dead() ? static_cast<float>(m.deathTime) + partial + 1.0f : 0.0f;
         pose.action = m.action;
         pose.flapTime = m.oFlapTime + (m.flapTime - m.oFlapTime) * partial;
+        pose.chickenFlap = m.oFlap + (m.flap - m.oFlap) * partial;
+        pose.chickenFlapSpeed = m.oFlapSpeed + (m.flapSpeed - m.oFlapSpeed) * partial;
+        pose.eatTick = m.eatAnimTick;
+        pose.eatPartial = partial;
+        pose.entityId = m.id;
+        pose.onGround = m.onGround;
+        pose.sitting = m.sitting;
+        pose.lieDown = m.lieDownO + (m.lieDown - m.lieDownO) * partial;  // Cat.getLieDownAmount: Mth.lerp(partial, last tick, this tick)
+        pose.lieDownTail = m.lieDownTailO + (m.lieDownTail - m.lieDownTailO) * partial;
+        pose.relaxOne = m.relaxOneO + (m.relaxOne - m.relaxOneO) * partial;
         pose.charged = m.charged;
         pose.swell = m.fuse > 0 ? (static_cast<float>(m.fuse) + (m.fuseDir > 0 ? partial : -partial)) / 28.0f : 0.0f;
         int sky = 15, block = 0;
@@ -165,10 +196,18 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
         pose.skyLight = sky;
         pose.blockLight = block;
         const ItemStack& held = m.equipment[kMobHand];
-        pose.mainHand = held.isEmpty() ? std::string() : held.type().name;
+        // A fox holds its item in its mouth (FoxHeldItemLayer), not in a hand: it is not swung or drawn in a hand, and the mouth is not drawn yet.
+        const bool mouth = std::string_view(m.species->id) == "fox";
+        pose.mainHand = held.isEmpty() || mouth ? std::string() : held.type().name;
+        pose.flowerOffered = m.offerFlowerTick > 0;
         MobHands mobHands;
-        mobs_->render(viewProj, camPos, m.species->id, pose, mobFogColor, mobFogRange, envFog, held.isEmpty() ? nullptr : &mobHands);
-        if (mobHands.valid) hand_.renderItemInHand(renderer_, viewProj, held, mobHands.right, false, sky, block);  // (ItemInHandLayer)
+        mobs_->render(viewProj, camPos, m.species->id, pose, mobFogColor, mobFogRange, envFog, &mobHands);
+        if (m.carried != Block::Air) hand_.renderCarriedBlock(renderer_, viewProj, m.carried, mobHands.carried, sky, block);
+        if (mobHands.valid && !held.isEmpty() && !mouth) hand_.renderItemInHand(renderer_, viewProj, held, mobHands.right, false, sky, block);  // (ItemInHandLayer)
+        if (mouth && mobHands.mouthValid && !held.isEmpty()) hand_.renderItemAt(renderer_, viewProj, held, mobHands.mouth, sky, block);  // (FoxHeldItemLayer)
+        if (mobHands.flowerValid) {  // (IronGolemFlowerLayer: the poppy's block)
+            if (const auto poppy = blockRegistry().find("poppy")) hand_.renderCarriedBlock(renderer_, viewProj, *poppy, mobHands.flower, sky, block);
+        }
         // A mob that is on fire wears the game's flames (EntityRenderDispatcher draws them for every entity that is burning, whatever set it alight: the sun, lava or a blow).
         if (m.burn > 0 && !m.dead()) {
             mobs_->renderFlame(viewProj, camPos, pose.position, m.width, m.height, static_cast<long long>(playerAgeTicks_ + partialTick_), mobFogColor, mobFogRange, envFog);
@@ -209,8 +248,18 @@ void GameSession::renderLocalMobs(const std::array<double, 3>& camPos) {
             renderer_.lightAtWithCarried(static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y + 0.5)), static_cast<int>(std::floor(p.z)), sky, block);
             pose.light = entityLightColor(sky, block, effectiveGamma());
             if (p.age < p.warmup + 20) mobs_->render(viewProj, camPos, "evoker_fangs", pose, mobFogColor, mobFogRange, envFog);
-        } else if (p.kind != Projectile::Kind::Spit) {  // (a llama's spit is the specks it leaves)
-            const auto charge = itemRegistry().find(p.kind == Projectile::Kind::WindCharge ? "wind_charge" : p.kind == Projectile::Kind::Snowball ? "snowball" : p.kind == Projectile::Kind::Potion ? "splash_potion" : p.kind == Projectile::Kind::Trident ? "trident" : "fire_charge");
+        } else if (p.kind == Projectile::Kind::Spit) {  // LlamaSpitRenderer: turned to its flight as an arrow is, and lifted a little
+            MobPose pose;
+            pose.position = {p.xo + (p.x - p.xo) * partialTick_, p.yo + (p.y - p.yo) * partialTick_, p.zo + (p.z - p.zo) * partialTick_};
+            const double horizontal = std::sqrt(p.vx * p.vx + p.vz * p.vz);
+            pose.bodyYaw = static_cast<float>(std::atan2(p.vx, p.vz) * 180.0 / 3.14159265358979);
+            pose.headPitch = static_cast<float>(std::atan2(p.vy, horizontal) * 180.0 / 3.14159265358979);
+            int sky = 15, block = 0;
+            renderer_.lightAtWithCarried(static_cast<int>(std::floor(pose.position[0])), static_cast<int>(std::floor(pose.position[1])), static_cast<int>(std::floor(pose.position[2])), sky, block);
+            pose.light = entityLightColor(sky, block, effectiveGamma());
+            mobs_->render(viewProj, camPos, "llama_spit", pose, mobFogColor, mobFogRange, envFog);
+        } else {  // (the spit's own picture is drawn above)
+            const auto charge = itemRegistry().find(p.kind == Projectile::Kind::DragonFireball ? "dragon_breath" : p.kind == Projectile::Kind::WindCharge ? "wind_charge" : p.kind == Projectile::Kind::Snowball ? "snowball" : p.kind == Projectile::Kind::Potion ? "splash_potion" : p.kind == Projectile::Kind::Trident ? "trident" : "fire_charge");
             if (!charge) continue;
             ItemEntity e;
             e.stack = ItemStack(*charge, 1);
@@ -304,6 +353,13 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
     renderer_.setSky(skyNow);
     renderer_.setGameTime(skyTime);
     renderer_.setLevelGameTime(static_cast<double>(gameTime_));
+    {
+        // The clock's needle (ItemIcons): the sun's turn, from the sky the daylight detectors read (0 at noon), and the dimension.
+        const daycycle::Sky over = timeline_ ? timeline_->sky(static_cast<double>(dayTime_)) : daycycle::sky(static_cast<double>(dayTime_));
+        double angle = std::atan2(-static_cast<double>(over.sunDir[0]), static_cast<double>(over.sunDir[1]));
+        if (angle < 0.0) angle += 6.283185307179586;
+        ItemIcons::setWorldContext(gameTime_, static_cast<float>(angle / 6.283185307179586), dimension_);
+    }
     renderer_.setSkyElements(services_.options.skyEnabled, services_.options.sunEnabled, services_.options.moonEnabled, services_.options.starsEnabled);
     // (the Nether and the End have no sky to hang clouds in: the game draws them only under an open Overworld sky)
     renderer_.setClouds(dimension_ == 0 && services_.options.cloudStatus != CloudStatus::Off, services_.options.cloudStatus == CloudStatus::Fancy, services_.options.cloudRange);
@@ -328,7 +384,7 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
     // them it was missing from depthtex1, and the pack's later passes took it for glass or water and drew the world through it.
     const bool handWithWorld = renderer_.iris() != nullptr && renderer_.iris()->geometryActive();
     const auto drawHand = [&] {
-        if (ready_ && perspective_ == 0 && !hudHidden_ && info_.gameType != 3 && !usingSpyglass_) {  // the hand (F1 hides it, and spectators have none; spyglass view hides hand)
+        if (ready_ && perspective_ == 0 && !hudHidden_ && info_.gameType != 3 && !usingSpyglass_ && !dead_) {  // the hand (F1 hides it, and spectators have none; spyglass view hides hand; a dead player has none either)
             HandFrame frame;
             frame.width = framebufferWidth;
             frame.height = framebufferHeight;
@@ -380,10 +436,18 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
         if (mobs_ != nullptr) mobs_->renderExperienceOrbs(renderer_.viewProjection(), camPos, xpOrbs_.orbs(), partialTick_, cameraFogColor, cameraFogRange, renderer_.envFog());
         renderRemotePlayers(camPos);
         renderLocalMobs(camPos);
+        if (services_.options.entityShadows && info_.gameType != 3) {
+            const auto feet = player_.position(partialTick_);
+            renderer_.addEntityShadow(feet[0], feet[1], feet[2], 0.45);
+        }
         renderLocalBoats(camPos);
         renderLocalMinecarts(camPos);
         renderLocalHangings(camPos);
+        renderLocalStands(camPos);
         renderCampfireFood(camPos);
+        renderBrushedItems(camPos);  // the item of each brushed block, coming out of the face it was brushed from
+        renderShelfItems(camPos);  // the items on the shelves of this world, on the front of each
+        renderSpawnerMobs(camPos);  // (the mob of each spawner, turning in its block)
         renderWorldBorder(camPos);
         renderLeads(camPos);
         renderLecternBooks(camPos);  // the book lying open on each lectern of this world, drawn the way LecternRenderer does
@@ -396,6 +460,7 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
         renderModEntities(camPos);  // the entities a mod summoned, which the world moves: a block, an item or the mod's own boxes
         // (a pack can turn the beams off in shaders.properties: "beacon=off")
         if (renderer_.iris() == nullptr || renderer_.iris()->packSwitch("beacon")) renderBeaconBeams(camPos);  // the columns of light of the beacons of this world, under the terrain drawn after them
+        renderGatewayBeams(camPos);  // the beams of the End's gateways while they spawn or are dark
         if (physics_) hand_.renderBlockEntities(renderer_, renderer_.viewProjection(), physics_->fallingBlocks(), physics_->primedTnt(), camPos, partialTick_);
         hand_.renderWorldBlockEntities(renderer_, renderer_.viewProjection(), camPos, partialTick_, openStoragePos_ ? &*openStoragePos_ : nullptr, cam.look.yaw, cam.look.pitch);
         if (perspective_ != 0 && body_ && info_.gameType != 3) {  // F5: the player seen from outside
@@ -515,6 +580,9 @@ void GameSession::renderWorld(int framebufferWidth, int framebufferHeight) {
                                        heldItemProperties(true));
             }
         }
+        // depthtex2: the opaque depth before the hand (the hand is the pixels where depthtex0 is nearer
+        // than this, so a pack tells its first-person hand from the world by depth).
+        if (renderer_.iris() != nullptr) renderer_.iris()->snapshotDepthBeforeHand();
         if (handWithWorld) drawHand();
     };
     renderer_.render(cam, framebufferWidth, framebufferHeight, renderDistance(), drawEntities);

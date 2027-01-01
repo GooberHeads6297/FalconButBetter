@@ -117,6 +117,35 @@ void addTemplateLines(std::vector<TooltipLine>& lines, const std::string& kind, 
     lines.push_back({" " + language.get(key + kind + ".ingredients"), kTooltipBlue});
 }
 
+// ArmorTrim.addToTooltip: "Upgrade:" in grey, then the pattern and the material, both in the material's colour. The colours are the
+// data's trim_material files (description.color), which a tooltip has no other place to read from.
+void addTrimLines(std::vector<TooltipLine>& lines, const ItemStack& stack, const Language& language) {
+    const std::string_view trim = componentValue(stack.components, "trim");
+    if (trim.empty()) return;
+    const auto plain = [](std::string_view text) {
+        if (text.size() >= 2 && text.front() == '"') text = text.substr(1, text.size() - 2);
+        if (text.starts_with("minecraft:")) text.remove_prefix(10);
+        return text;
+    };
+    const std::string_view material = plain(compoundField(trim, "material"));
+    const std::string_view pattern = plain(compoundField(trim, "pattern"));
+    struct MaterialColour {
+        std::string_view id;
+        std::uint32_t rgb;
+    };
+    static constexpr MaterialColour kColours[] = {{"amethyst", 0x9A5CC6u}, {"copper", 0xB4684Du},  {"diamond", 0x6EECD2u}, {"emerald", 0x11A036u},
+                                                  {"gold", 0xDEB12Du},     {"iron", 0xECECECu},    {"lapis", 0x416E97u},   {"netherite", 0x625859u},
+                                                  {"quartz", 0xE3D4C4u},   {"redstone", 0x971607u}, {"resin", 0xFC7812u}};
+    const MaterialColour* colour = nullptr;
+    for (const MaterialColour& c : kColours) {
+        if (c.id == material) colour = &c;
+    }
+    if (colour == nullptr || pattern.empty()) return;
+    lines.push_back({language.get("item.minecraft.smithing_template.upgrade"), kTooltipGray});
+    lines.push_back({" " + language.get("trim_pattern.minecraft." + std::string(pattern)), 0xFF000000u | colour->rgb});
+    lines.push_back({" " + language.get("trim_material.minecraft." + std::string(material)), 0xFF000000u | colour->rgb});
+}
+
 // The firework colours of a component's "[I;1,2]" list by the dye they came from ("Red, Custom").
 std::string colorNames(std::string_view list, const Language& language) {
     std::string out;
@@ -170,7 +199,7 @@ std::string formatTickDuration(int ticks) {
     return buffer;
 }
 
-void appendComponentTooltip(std::vector<TooltipLine>& lines, const ItemStack& stack, const Language& language) {
+void appendComponentTooltip(std::vector<TooltipLine>& lines, const ItemStack& stack, const Language& language, bool advanced) {
     const std::string& name = stack.type().name;
     if (isPotionBottle(stack.item) || name == "tipped_arrow") {
         // (the potion_duration_scale of the item: a lingering cloud's share and a tipped arrow's)
@@ -185,6 +214,7 @@ void appendComponentTooltip(std::vector<TooltipLine>& lines, const ItemStack& st
     } else if (name.ends_with("_armor_trim_smithing_template")) {
         addTemplateLines(lines, "armor_trim", language);
     }
+    addTrimLines(lines, stack, language);
     // Fireworks.addToTooltip: how long a rocket flies.
     if (name == "firework_rocket") {
         const int flight = projectiles::rocketFlightDuration(stack.components);
@@ -211,6 +241,20 @@ void appendComponentTooltip(std::vector<TooltipLine>& lines, const ItemStack& st
                 while (end < list.size() && (std::isalnum(static_cast<unsigned char>(list[end])) != 0 || list[end] == '_')) ++end;
                 lines.push_back({language.get("item.minecraft." + std::string(list.substr(at + 10, end - at - 10))), kTooltipGray});
             }
+        }
+    }
+    // BannerPatternLayers.addToTooltip: the first six layers, each in grey, named by the pattern's key and the dye's name
+    // ("block.minecraft.banner.creeper.black" is "Black Creeper Charge").
+    if (name.ends_with("_banner")) {
+        const std::vector<std::string_view> layers = compoundsOf(componentValue(stack.components, "banner_patterns"));
+        for (std::size_t i = 0; i < layers.size() && i < 6; ++i) {
+            std::string_view pattern = compoundField(layers[i], "pattern");
+            std::string_view color = compoundField(layers[i], "color");
+            if (pattern.size() >= 2 && pattern.front() == '"') pattern = pattern.substr(1, pattern.size() - 2);
+            if (color.size() >= 2 && color.front() == '"') color = color.substr(1, color.size() - 2);
+            if (pattern.starts_with("minecraft:")) pattern.remove_prefix(10);
+            if (pattern.empty() || color.empty()) continue;
+            lines.push_back({language.get("block.minecraft.banner." + std::string(pattern) + "." + std::string(color)), kTooltipGray});
         }
     }
     // BundleItem's tooltip: what it holds and how full it is (the game draws these as a grid and a bar; here they are lines).
@@ -266,8 +310,13 @@ void appendComponentTooltip(std::vector<TooltipLine>& lines, const ItemStack& st
     }
     // Item.getTooltipLines: an unbreakable thing says so.
     if (stack.components.find("unbreakable") != std::string::npos) lines.push_back({language.get("item.unbreakable"), kTooltipBlue});
-    // MapId.addToTooltip
-    if (stack.mapId >= 0) lines.push_back({formatPlaceholders(language.get("filled_map.id"), std::to_string(stack.mapId)), kTooltipGray});
+    // MapId.addToTooltip: the id is left out of a map with a custom name or a post-processing (a zoomed or a locked copy), and a locked
+    // copy says so. (The game also reads the map's own locked flag; only the copy's mark is known here.)
+    const std::string_view postProcessing = componentValue(stack.components, "map_post_processing");
+    if (stack.mapId >= 0 && stack.customName.empty() && postProcessing.empty()) {
+        lines.push_back({formatPlaceholders(language.get("filled_map.id"), std::to_string(stack.mapId)), kTooltipGray});
+    }
+    if (postProcessing == "lock" || postProcessing == "minecraft:lock") lines.push_back({language.get("filled_map.locked"), kTooltipGray});
     // SpawnerBlock.appendHoverText: an empty spawner says how it is set.
     if ((name == "spawner" || name == "trial_spawner") && stack.components.empty()) {
         lines.push_back({"", kTooltipGray});
@@ -275,7 +324,23 @@ void appendComponentTooltip(std::vector<TooltipLine>& lines, const ItemStack& st
         lines.push_back({" " + language.get("block.minecraft.spawner.desc2"), kTooltipBlue});
     }
     // DyedItemColor.addToTooltip
-    if (dye::dyedColor(stack.components) >= 0) lines.push_back({language.get("item.dyed"), kTooltipGray});
+    // (advanced: the colour in hex, "Color: #RRGGBB"; otherwise "Dyed" in grey italics)
+    if (const int rgb = dye::dyedColor(stack.components); rgb >= 0) {
+        if (advanced) {
+            char hex[16];
+            std::snprintf(hex, sizeof hex, "#%06X", static_cast<unsigned>(rgb) & 0xFFFFFFu);
+            lines.push_back({formatPlaceholders(language.get("item.color"), hex), kTooltipGray});
+        } else {
+            TooltipLine dyed{language.get("item.dyed"), kTooltipGray};
+            TextSpan span;
+            span.text = dyed.text;
+            span.rgb = 0xAAAAAAu;
+            span.hasColor = true;
+            span.italic = true;
+            dyed.styled = {span};
+            lines.push_back(std::move(dyed));
+        }
+    }
     // InstrumentComponent.addToTooltip: the call a goat horn blows (ponder unless its components say another).
     if (name == "goat_horn") {
         std::string call = "ponder";

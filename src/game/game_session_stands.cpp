@@ -1,0 +1,230 @@
+#include "falcon/game/game_session.hpp"
+#include "game_session_internal.hpp"
+
+#include "falcon/util/log.hpp"
+#include "falcon/world/enchantments.hpp"
+#include "falcon/world/item_registry.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+// GameSession: the armor stands put down in a world of this computer (ArmorStandItem.useOn). A stand goes on the block face the player
+// aims at, except the bottom one, and turns to the player in steps of 45 degrees. It is drawn with the mob renderer's stand model
+// (ArmorStandModel) in the pose it was given, and what it wears and holds is drawn on it.
+
+namespace falcon {
+
+using namespace session;
+
+namespace {
+
+// The slots of a stand (LocalStand::slots): what it wears, head first (the order the renderer reads them in), then what it holds.
+constexpr std::size_t kStandHead = 0, kStandChest = 1, kStandLegs = 2, kStandFeet = 3, kStandMain = 4, kStandOff = 5;
+
+// LivingEntity.getEquipmentSlotForItem: an armour piece goes in its own slot, a shield in the off hand, anything else in the main hand.
+std::size_t standSlotFor(const ItemStack& stack) {
+    switch (stack.type().armorSlot) {
+        case EquipSlot::Head: return kStandHead;
+        case EquipSlot::Chest: return kStandChest;
+        case EquipSlot::Legs: return kStandLegs;
+        case EquipSlot::Feet: return kStandFeet;
+        case EquipSlot::OffHand: return kStandOff;
+        default: return kStandMain;
+    }
+}
+
+// ArmorStand.isDisabled: a hand is closed to items while the stand shows no arms (flag 4).
+bool standSlotDisabled(const GameSession::LocalStand& stand, std::size_t slot) {
+    return (slot == kStandMain || slot == kStandOff) && (stand.flags & 4) == 0;
+}
+
+// ArmorStand.getClickedSlot: the slot the hit height is on, if it wears or holds something there. A small stand's height is doubled first.
+// The bands are the game's: feet 0.1 to 0.55 (0.9 small), legs 0.4 to 1.2, chest 0.9 (1.2 small) to 1.6, head from 1.6 up; else the main
+// hand, or the off hand when only that one holds something.
+std::size_t standSlotClicked(const GameSession::LocalStand& stand, double localY) {
+    const bool small = (stand.flags & 1) != 0;
+    const double y = small ? localY * 2.0 : localY;
+    const auto has = [&](std::size_t slot) { return !stand.slots[slot].isEmpty(); };
+    if (y >= 0.1 && y < 0.1 + (small ? 0.8 : 0.45) && has(kStandFeet)) return kStandFeet;
+    if (y >= 0.9 + (small ? 0.3 : 0.0) && y < 0.9 + 0.7 && has(kStandChest)) return kStandChest;
+    if (y >= 0.4 && y < 0.4 + 0.8 && has(kStandLegs)) return kStandLegs;
+    if (y >= 1.6 && has(kStandHead)) return kStandHead;
+    if (!has(kStandMain) && has(kStandOff)) return kStandOff;
+    return kStandMain;
+}
+
+// ArmorStand.swapItem on one slot: an empty hand takes what is worn; a creative player's item is copied in; a single item goes on an empty
+// slot; otherwise the item and what is worn trade places (a stack of several does not go on a slot that is taken).
+bool swapStandSlot(ItemStack& worn, ItemStack& held, bool creative) {
+    if (held.isEmpty()) {
+        if (worn.isEmpty()) return false;
+        held = worn;
+        worn = ItemStack();
+        return true;
+    }
+    if (creative && worn.isEmpty()) {
+        worn = held.copyWithCount(1);
+        return true;
+    }
+    if (worn.isEmpty() && held.count > 1) {
+        worn = held.split(1);
+        return true;
+    }
+    if (!worn.isEmpty() && held.count > 1) return false;
+    std::swap(worn, held);
+    return true;
+}
+
+}  // namespace
+
+// ArmorStandItem.useOn: a stand on the face the player looks at, at the cell it would go in. It needs room for its box (0.5 wide and 1.975
+// tall: the cell it stands in and the one above it must be air, or what a block put down would replace). Another mob or entity in the
+// way is not looked at yet. One stand is used up. Its yaw is the player's, turned about and rounded to 45 degrees, as the game does it.
+bool GameSession::placeArmorStand(ItemStack& stack) {
+    if (remote_ || stack.isEmpty() || !target_ || stack.type().name != "armor_stand") return false;
+    if (target_->face == kDown) return false;
+    const std::array<int, 3> at = target_->placePosition();
+    if (at[1] < kMinY || at[1] + 1 >= kMaxY) return false;
+    for (int dy = 0; dy < 2; ++dy) {
+        const Block cell = renderer_.level().block(at[0], at[1] + dy, at[2]);
+        if (!registry_->isAir(cell) && !registry_->state(cell).has(kStateReplaceable)) return false;
+    }
+    LocalStand stand;
+    stand.id = nextStandId_++;
+    stand.x = at[0] + 0.5;
+    stand.y = at[1];
+    stand.z = at[2] + 0.5;
+    stand.yaw = std::floor((wrapDegrees(static_cast<float>(player_.yaw) - 180.0f) + 22.5f) / 45.0f) * 45.0f;
+    localStands_.push_back(stand);
+    stack.shrink(1);
+    falcon::log::line("put an armor stand at %d %d %d\n", at[0], at[1], at[2]);
+    const std::array<double, 3> soundAt = {at[0] + 0.5, at[1] + 0.5, at[2] + 0.5};
+    playWorldSound("entity.armor_stand.place", SoundSource::Neutral, 1.0f, 1.0f, &soundAt);
+    return true;
+}
+
+// ArmorStandRenderer: the stand is lit where its feet are, and drawn with its pose, flags, worn armour and held item.
+void GameSession::renderLocalStands(const std::array<double, 3>& camPos) {
+    if (remote_ || !mobs_ || localStands_.empty()) return;
+    const Matrix4f viewProj = renderer_.viewProjection();
+    const double maxDist = static_cast<double>(renderDistance()) * 16.0;
+    const double maxDistSq = maxDist * maxDist;
+    const float fogEnd = static_cast<float>(renderDistance()) * 16.0f;
+    const std::array<float, 3> fogColor = renderer_.fogColor();
+    const std::array<float, 2> fogRange = renderer_.fogRange(fogEnd);
+    const auto envFog = renderer_.envFog();
+    for (const GameSession::LocalStand& stand : localStands_) {
+        const double dx = stand.x - camPos[0], dz = stand.z - camPos[2];
+        if (dx * dx + dz * dz > maxDistSq) continue;
+        if (!renderer_.isChunkVisible(chunkOf(static_cast<int>(std::floor(stand.x))), chunkOf(static_cast<int>(std::floor(stand.z))))) continue;
+        int sky = 15, block = 0;
+        renderer_.lightAtWithCarried(static_cast<int>(std::floor(stand.x)), static_cast<int>(std::floor(stand.y)), static_cast<int>(std::floor(stand.z)), sky, block);
+        MobPose pose;
+        pose.position = {stand.x, stand.y, stand.z};
+        pose.bodyYaw = stand.yaw;
+        pose.standFlags = stand.flags;
+        pose.standPose = stand.pose;
+        pose.light = entityLightColor(sky, block, static_cast<float>(services_.options.gamma));
+        pose.skyLight = sky;
+        pose.blockLight = block;
+        for (int slot = 0; slot < 4; ++slot) {  // head, chest, legs, feet
+            if (!stand.slots[static_cast<std::size_t>(slot)].isEmpty()) pose.armor[static_cast<std::size_t>(slot)] = stand.slots[static_cast<std::size_t>(slot)].type().name;
+        }
+        if (!stand.slots[4].isEmpty()) pose.mainHand = stand.slots[4].type().name;
+        mobs_->render(viewProj, camPos, "armor_stand", pose, fogColor, fogRange, envFog);
+    }
+}
+
+// ArmorStand.hurtServer for a blow by a player. An adventure player may not break one (Abilities.mayBuild). A creative player breaks it at once,
+// and nothing drops. In survival the first blow only sets it wobbling (lastHit); a second within five ticks breaks it: the stand itself drops
+// where it stands (brokenByPlayer), and what it wears drops one block up (brokenByAnything), except what the curse of vanishing destroys.
+// The drops follow the entity_drops rule, as the frames' do. The hit sound on the first blow is the game's hurt sound, heard here instead of
+// the wobble, which is not drawn yet.
+void GameSession::hitLocalStand(int id) {
+    const auto it = std::find_if(localStands_.begin(), localStands_.end(), [id](const GameSession::LocalStand& stand) { return stand.id == id; });
+    if (it == localStands_.end() || info_.gameType == 2) return;
+    const int bx = static_cast<int>(std::floor(it->x)), by = static_cast<int>(std::floor(it->y)), bz = static_cast<int>(std::floor(it->z));
+    const std::array<double, 3> where = {bx + 0.5, by + 0.5, bz + 0.5};
+    if (creative()) {
+        playWorldSound("entity.armor_stand.break", SoundSource::Neutral, 1.0f, 1.0f, &where);
+        localStands_.erase(it);
+        return;
+    }
+    if (gameTime() - it->lastHit > 5) {
+        it->lastHit = gameTime();
+        playWorldSound("entity.armor_stand.hit", SoundSource::Neutral, 1.0f, 1.0f, &where);
+        return;
+    }
+    playWorldSound("entity.armor_stand.break", SoundSource::Neutral, 1.0f, 1.0f, &where);
+    if (gameRuleOn("entity_drops")) {
+        if (const auto stand = itemRegistry().find("armor_stand"); stand && *stand != Item::Air) {
+            itemEntities_.spawn(ItemStack(*stand, 1), where[0], where[1], where[2], (randomFloat() - 0.5) * 0.2, 0.1, (randomFloat() - 0.5) * 0.2, 10, randomFloat() * 6.2831855f);
+        }
+        const EnchantmentRegistry* registry = enchantments();
+        for (ItemStack& worn : it->slots) {
+            if (worn.isEmpty()) continue;
+            if (registry == nullptr || !enchantmentDestroysOnDeath(worn, *registry)) {
+                itemEntities_.spawn(worn, where[0], where[1] + 1.0, where[2], (randomFloat() - 0.5) * 0.2, 0.1, (randomFloat() - 0.5) * 0.2, 10, randomFloat() * 6.2831855f);
+            }
+            worn = ItemStack();
+        }
+    }
+    localStands_.erase(it);
+}
+
+// ArmorStand.interactAt, for a stand that exists and a world that is not a remote one: an empty hand takes from the slot the hit is on
+// (when that slot has nothing, from the main hand); with an item, the item goes to its own slot, unless that hand is closed to items.
+bool GameSession::interactLocalStand(int id, bool offhand, double hitY) {
+    if (remote_) return false;
+    LocalStand* stand = nullptr;
+    for (LocalStand& candidate : localStands_) {
+        if (candidate.id == id) stand = &candidate;
+    }
+    if (stand == nullptr) return false;
+    ItemStack& held = offhand ? inventory_.offhand() : inventory_.selectedItem();
+    if (held.isEmpty()) {
+        const std::size_t clicked = standSlotClicked(*stand, hitY - stand->y);
+        const std::size_t target = standSlotDisabled(*stand, clicked) ? kStandMain : clicked;
+        return swapStandSlot(stand->slots[target], held, creative());
+    }
+    const std::size_t slot = standSlotFor(held);
+    if (standSlotDisabled(*stand, slot)) return false;
+    return swapStandSlot(stand->slots[slot], held, creative());
+}
+
+// The stands of this world, for the save: where each one stands, which way it faces, its flags and what it wears and holds. Its pose is not
+// kept: nothing in this game poses a stand yet.
+std::vector<SavedStand> GameSession::savedStands() const {
+    std::vector<SavedStand> out;
+    out.reserve(localStands_.size());
+    for (const GameSession::LocalStand& stand : localStands_) {
+        SavedStand saved;
+        saved.x = stand.x;
+        saved.y = stand.y;
+        saved.z = stand.z;
+        saved.yaw = stand.yaw;
+        saved.flags = stand.flags;
+        saved.slots = stand.slots;
+        out.push_back(std::move(saved));
+    }
+    return out;
+}
+
+void GameSession::loadStands(const std::vector<SavedStand>& stands) {
+    localStands_.clear();
+    nextStandId_ = 1;
+    for (const SavedStand& saved : stands) {
+        LocalStand stand;
+        stand.id = nextStandId_++;
+        stand.x = saved.x;
+        stand.y = saved.y;
+        stand.z = saved.z;
+        stand.yaw = saved.yaw;
+        stand.flags = saved.flags;
+        stand.slots = saved.slots;
+        localStands_.push_back(std::move(stand));
+    }
+    if (!localStands_.empty()) falcon::log::line("the save has %zu armor stands\n", localStands_.size());
+}
+
+}  // namespace falcon

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 
 // GameSession: what the blocks the player touches do to them (Block.stepOn and Block.entityInside).
@@ -11,6 +12,24 @@
 namespace falcon {
 
 using namespace session;
+
+// TurtleEggBlock.destroyEgg: an egg under a walker cracks on a roll of one in `chance`. decreaseEggs then plays the crack (entity.turtle.egg_break,
+// volume 0.7, pitch 0.9 to 1.1) and takes one egg away: the last one is broken with no drops, the rest are one fewer. The game does this on the
+// server only, which is this client for a world of its own.
+void GameSession::trampleTurtleEgg(int x, int y, int z, int chance) {
+    const Block egg = renderer_.level().block(x, y, z);
+    if (registry_->type(egg).name != "turtle_egg" || randomInt(chance) != 0) return;
+    const std::array<double, 3> at = {x + 0.5, y + 0.5, z + 0.5};
+    playWorldSound("entity.turtle.egg_break", SoundSource::Blocks, 0.7f, 0.9f + randomFloat() * 0.2f, &at);
+    const int eggs = std::atoi(std::string(registry_->get(egg, "eggs")).c_str());
+    if (redstone_) redstone_->vibrate(x, y, z, vibration::blockDestroy);  // GameEvent.BLOCK_DESTROY
+    if (eggs <= 1) {
+        setBlock(x, y, z, Block::Air);
+        spawnBlockBreakParticles(egg, x, y, z);  // (levelEvent 2001: the block's own bits)
+    } else {
+        setBlock(x, y, z, registry_->with(egg, "eggs", std::to_string(eggs - 1)));
+    }
+}
 
 void GameSession::tickContact() {
     if (remote_ || dead_) return;  // (on a server the server does the hurting)
@@ -30,6 +49,10 @@ void GameSession::tickContact() {
             playWorldSound("block.sculk_shrieker.shriek", SoundSource::Blocks, 2.0f, 0.6f + randomFloat() * 0.4f, &at);
             if (registry_->get(under, "can_summon") == "true" && difficulty_ != 0) addEffect("darkness", 260, 0);
         }
+    }
+    // TurtleEggBlock.stepOn: walked on without sneaking (Entity.isSteppingCarefully), a clutch gets a one in a hundred roll every tick.
+    if (player_.onGround && !player_.sneaking && !player_.spectator) {
+        trampleTurtleEgg(static_cast<int>(std::floor(player_.x)), static_cast<int>(std::floor(player_.y - 0.2)), static_cast<int>(std::floor(player_.z)), 100);
     }
     if (!survivalBars()) return;
     const bool fireHurts = gameRuleOn("fire_damage") && !hasEffect("fire_resistance");

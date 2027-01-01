@@ -35,7 +35,6 @@ inline constexpr int kAnimalBreedXpMin = 1;          // spawnChildFromBreeding: 
 inline constexpr int kAnimalBreedXpMax = 7;
 inline constexpr double kAnimalFollowOwner = 10.0;     // FollowOwnerGoal: further than this and a tamed animal comes
 inline constexpr double kAnimalTeleportOwner = 12.0;   // and further than this it is put beside the player
-inline constexpr int kSheepRegrowTicks = 1200;         // Falcon's own timer for a shorn sheep's wool on grass (the game leaves it to EatBlockGoal)
 
 // A baby is a negative age (AgeableMob.getBabyStartAge); 0 is a grown animal, and the 6000 after a baby is the cooldown.
 [[nodiscard]] constexpr bool animalIsBaby(int age) { return age < 0; }

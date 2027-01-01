@@ -71,6 +71,7 @@ void test_block_support_real(const std::filesystem::path& dataDir, const BlockRe
     CHECK(support->isDoubleHalf(lower) && support->isLowerHalf(lower) && !support->isLowerHalf(upper) && support->upperHalf(lower) == upper);
     CHECK(!support->isDoubleHalf(b("oak_stairs[half=top]")) && !support->isDoubleHalf(b("stone")) && support->isDoubleHalf(b("oak_door[half=upper]")));
     CHECK(support->isDoubleHalf(b("sunflower[half=lower]")) && support->isDoubleHalf(b("rose_bush[half=upper]")));
+    CHECK(support->isDoubleHalf(b("red_bed[part=foot]")) && support->isDoubleHalf(b("red_bed[part=head]")));
 
     // Soil: grass, dirt and farmland carry flowers; stone and sand do not; crops want farmland; dead bushes like sand.
     world[{0, 0, 0}] = b("grass_block");

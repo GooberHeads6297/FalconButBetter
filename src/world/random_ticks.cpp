@@ -78,7 +78,10 @@ void BlockPhysics::growthRandomTick(int x, int y, int z, Block b) {
             if (registry_.type(static_cast<int>(registry_.state(target).block)).name != "dirt") continue;
             const Block over = block(bx, by + 1, bz);
             if (opaque(over) || registry_.state(over).has(kStateWater) || sky(bx, by + 1, bz) < 4) continue;
-            put(bx, by, bz, registry_.defaultState(static_cast<int>(st.block)));
+            // SpreadingSnowyBlock.randomTick: the new block is snowy when the block above the target is in the snow tag (isSnowySetting).
+            const std::string& snowOver = registry_.type(static_cast<int>(registry_.state(over).block)).name;
+            const bool snowy = snowOver == "snow" || snowOver == "snow_block" || snowOver == "powder_snow";
+            put(bx, by, bz, registry_.with(registry_.defaultState(static_cast<int>(st.block)), "snowy", snowy ? "true" : "false"));
         }
         return;
     }
@@ -90,21 +93,25 @@ void BlockPhysics::growthRandomTick(int x, int y, int z, Block b) {
         if (registry_.get(b, "lit") == "true") put(x, y, z, registry_.with(b, "lit", "false"));
         return;
     }
-    if (name == "snow") {  // SnowLayerBlock.randomTick: snow under a block light of 12 or more melts, a layer at a time
+    if (name == "snow") {  // SnowLayerBlock.randomTick: snow under a block light above 11 is removed outright, the whole block at once
         int skyLight = 0, blockLight = 0;
         if (host_.light) host_.light(x, y, z, skyLight, blockLight);
         else blockLight = 0;
         if (!weather::snowMeltsInLight(blockLight)) return;
-        const int layers = number(b, "layers");
-        put(x, y, z, layers > 1 ? registry_.with(b, "layers", std::to_string(layers - 1)) : Block::Air);
+        // SnowLayerBlock.randomTick calls dropResources before it removes the snow: the snow's loot (snowballs, one to a layer) comes out.
+        if (host_.drops) {
+            for (const ItemStack& stack : host_.drops(b, 0.0f)) items_.spawn(stack, x + 0.5, y + 0.5, z + 0.5, 0.0, 0.1, 0.0, 10, nextFloat() * 6.2831855f);
+        }
+        put(x, y, z, Block::Air);
         return;
     }
     if (name == "wheat" || name == "carrots" || name == "potatoes" || name == "beetroots" || name == "nether_wart") {  // CropBlock.randomTick
+        // (the light is read in the crop's own cell: getRawBrightness(pos, 0), not the one above it)
         const int maxAge = maxOfProperty(type, "age");
         const int age = number(b, "age");
         if (age >= maxAge) return;
         const bool wart = name == "nether_wart";
-        if (!wart && sky(x, y + 1, z) < 9) return;
+        if (!wart && sky(x, y, z) < 9) return;
         const float speed = wart ? 1.0f : cropGrowthSpeed(x, y, z, st.block);
         if (nextInt(wart ? 10 : static_cast<int>(25.0f / speed) + 1) == 0) put(x, y, z, registry_.with(b, "age", std::to_string(age + 1)));
         return;
@@ -115,13 +122,12 @@ void BlockPhysics::growthRandomTick(int x, int y, int z, Block b) {
         while (height < 3 && registry_.type(static_cast<int>(registry_.state(block(x, y - height, z)).block)).name == name) ++height;
         if (height >= 3 && name == "sugar_cane") return;
         const int age = number(b, "age");
-        // CactusBlock.randomTick: at age 8 a cactus with room round its crown may flower, sooner on a tall one.
+        // CactusBlock.randomTick: at age 8 the cactus may flower (a flower that can stand above it, with a 1 in 4 chance when it is three
+        // high and 1 in 10 when it is not); a cactus three high that is ripe stays as it is.
         if (name == "cactus" && age == 8 && nextFloat() < (height >= 3 ? 0.25f : 0.1f)) {
-            bool room = true;
-            static constexpr int kSides[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-            for (const auto& d : kSides) room = room && registry_.isAir(block(x + d[0], y + 1, z + d[1]));
-            if (const auto flower = registry_.find("cactus_flower"); flower && room) put(x, y + 1, z, *flower);
+            if (const auto flower = registry_.find("cactus_flower")) put(x, y + 1, z, *flower);
         }
+        if (name == "cactus" && age == 15 && height >= 3) return;
         if (age >= 15) {
             if (height < 3) put(x, y + 1, z, registry_.defaultState(static_cast<int>(st.block)));
             put(x, y, z, registry_.with(b, "age", "0"));
@@ -213,7 +219,7 @@ void BlockPhysics::decayLeaves(int x, int y, int z, Block b) {
         }
     }
     if (host_.drops) {
-        for (const ItemStack& stack : host_.drops(b)) items_.spawn(stack, x + 0.5, y + 0.5, z + 0.5, 0.0, 0.1, 0.0, 10, nextFloat() * 6.2831855f);
+        for (const ItemStack& stack : host_.drops(b, 0.0f)) items_.spawn(stack, x + 0.5, y + 0.5, z + 0.5, 0.0, 0.1, 0.0, 10, nextFloat() * 6.2831855f);
     }
     if (host_.setBlock) host_.setBlock(x, y, z, Block::Air);
 }

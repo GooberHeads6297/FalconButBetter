@@ -283,12 +283,39 @@ void MinecartBody::move(const Level& level) {
     if (vertical) vy = 0.0;
 }
 
+// MinecartFurnace.applyNaturalSlowdown and calculateNewPushAlong: with a push, the speed is kept at 0.8 of itself and the push added, and the push is turned
+// to run along the way the cart moves (Vec3.projectedOn, normalize, scale to its own length). With none it only loses 2% of its speed.
+bool MinecartBody::applyFurnacePush() {
+    if (!furnace) return false;
+    const double pushSq = pushX * pushX + pushZ * pushZ;
+    if (pushSq <= 1e-7) {
+        vx *= 0.98;
+        vz *= 0.98;
+        return false;
+    }
+    const double moveSq = vx * vx + vz * vz;
+    if (pushSq > 1e-4 && moveSq > 1e-3) {
+        const double dot = pushX * vx + pushZ * vz;
+        const double sign = dot > 0.0 ? 1.0 : dot < 0.0 ? -1.0 : 0.0;
+        const double moveLen = std::sqrt(moveSq), pushLen = std::sqrt(pushSq);
+        pushX = sign * vx / moveLen * pushLen;
+        pushZ = sign * vz / moveLen * pushLen;
+    }
+    // In water the whole motion, push and all, is scaled to a tenth (MinecartFurnace.applyNaturalSlowdown).
+    const double wet = inWater ? 0.1 : 1.0;
+    vx = (vx * 0.8 + pushX) * wet;
+    vz = (vz * 0.8 + pushZ) * wet;
+    return true;
+}
+
 // Off a rail: Entity's gravity and the drag of the air or of the ground, without the game's own steps up a block (a cart does not climb).
 void MinecartBody::fall(const Level& level) {
     vy -= 0.04;
-    const double drag = onGround ? 0.7 : 0.98;
-    vx *= drag;
-    vz *= drag;
+    if (!applyFurnacePush()) {
+        const double drag = onGround ? 0.7 : 0.98;
+        vx *= drag;
+        vz *= drag;
+    }
     move(level);
 }
 
@@ -340,6 +367,7 @@ void MinecartBody::tick(const Level& level, const RailSignal& powered, bool ridd
         dirX = -dirX;
         dirZ = -dirZ;
     }
+    applyFurnacePush();
     double speed = std::min(2.0, std::hypot(vx, vz));
     if (onPoweredRail && !poweredRailLit) {
         // A powered rail with no power holds a cart on its slope (it does not roll back down) and brakes one on flat ground.
@@ -365,7 +393,10 @@ void MinecartBody::tick(const Level& level, const RailSignal& powered, bool ridd
             speed += kPoweredPush;
         }
     }
-    speed = std::min(speed, kMaxSpeed);
+    // NewMinecartBehavior.getMaxSpeed: a plain cart's top speed is halved in water; MinecartFurnace.getMaxSpeed halves it again on dry rail
+    // and takes three quarters of it in water.
+    const double base = inWater ? kMaxSpeed * 0.5 : kMaxSpeed;
+    speed = std::min(speed, furnace ? base * (inWater ? 0.75 : 0.5) : base);
 
     // It rides the rail: no fall, and the block under it carries it up the ramp of a slope.
     vy = 0.0;

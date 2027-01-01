@@ -33,7 +33,9 @@ public:
     // `luck` is the luck attribute of whoever broke the block (1 a level of the luck effect, 0 without it): LootPoolEntryContainer.getWeight adds
     // luck * the entry's quality to the entry's weight, which is the one place luck changes a block's drop. Fortune is not luck: the tool's
     // own level of it is what the tables' table_bonus and apply_bonus read.
-    [[nodiscard]] std::vector<ItemStack> drops(Block block, const ItemStack& tool, std::mt19937& random, float luck = 0.0f) const;
+    // `explosionRadius` is LootContextParams.EXPLOSION_RADIUS: 0 for no explosion. With it, the tables' survives_explosion condition keeps a pool one time
+    // in the radius and their explosion_decay function keeps each item one time in the radius.
+    [[nodiscard]] std::vector<ItemStack> drops(Block block, const ItemStack& tool, std::mt19937& random, float luck = 0.0f, float explosionRadius = 0.0f) const;
     // A table that is not a block's, by its path under data/minecraft/loot_table ("gameplay/fishing"): the game's fishing table rolls
     // its fish, junk and treasure entries, and rolls those sub-tables in turn. `openWater` answers the fishing hook's own condition
     // (entity_properties: type_specific/fishing_hook, in_open_water): over open water the treasure entries are drawn at all. `tool` is the

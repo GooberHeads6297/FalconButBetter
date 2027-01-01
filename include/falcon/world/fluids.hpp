@@ -5,6 +5,7 @@
 #include <array>
 #include <functional>
 #include <map>
+#include <random>
 #include <unordered_set>
 
 namespace falcon {
@@ -90,6 +91,7 @@ private:
 
     [[nodiscard]] Water fluidAt(Block b) const { return lava_ ? lavaAt(b) : waterAt(b); }
     [[nodiscard]] Block fluidBlock(const Water& water) const;
+    std::minstd_rand random_;  // (only the lava's hesitation)
     [[nodiscard]] int tickDelay() const { return lava_ ? (ultrawarm_ ? 10 : 30) : kWaterDelay; }
     [[nodiscard]] int dropOff() const { return lava_ && !ultrawarm_ ? 2 : 1; }
     [[nodiscard]] int slopeDistanceLimit() const { return lava_ && !ultrawarm_ ? 2 : 4; }

@@ -465,7 +465,6 @@ private:
         std::shared_ptr<const ChunkLight> light;
     };
     void requestLight(ChunkPos pos, bool force);
-    void relightNow(ChunkPos pos);  // edit path: light this chunk on this thread, then remesh what changed
     void applyLight(LightResult&& result);
     void applyServerLight(ChunkPos pos, const ChunkLightPatch& patch);
     void requestSectionMesh(const SectionKey& key, float priority, bool keep = false);  // keep: built even out of range
@@ -478,6 +477,9 @@ private:
     void uploadMesh(MeshResult&& result);
     void dropSections(ChunkPos pos);
     void meshNow(const SectionKey& key);
+    // A quick light for just-edited cells (world/edit_light.hpp), written before they are meshed; requestLight's result replaces it.
+    void estimateLight(std::vector<std::array<int, 3>> cells);
+    std::vector<std::array<int, 3>> batchCells_;
     std::set<std::array<int, 3>> hidden_;
     [[nodiscard]] SectionNeighborhood meshSnapshot(const SectionKey& key) const;  // snapshotNeighborhood without the hidden blocks
     // The same section, made by a worker thread (for the end of a big batch). The old mesh is drawn until the new one is back; if an edit in the same chunk
@@ -820,6 +822,7 @@ private:
     float lastFarPlane_ = 512.0f;
     float packLodBlocks_ = 0.0f;
     IrisPipeline* iris_ = nullptr;
+    const void* meshedBlockIds_ = nullptr;  // the block id table the sections were last meshed with
     // The game's own pictures of the sun and of the moon's phase, for a pack's gbuffers_skytextured
     // (its `texture`): cut from the atlas the sky draws from, made only when a pack asks for them.
     Texture2D packSun_, packMoon_;

@@ -196,27 +196,42 @@ bool ContainerMenu::bundleClick(Slot& slot, bool primary) {
     if (!slot.mayPickup(player_)) return false;
     if (carriedBundle && primary && slot.hasItem()) {
         ItemStack in = slot.getItem();
-        if (!slot.allowModification(player_) || bundle::insert(carried_, in) == 0) return false;
+        if (!slot.allowModification(player_)) return false;
+        if (bundle::insert(carried_, in) == 0) {  // nothing fits: the click is still taken, with the fail sound (not a swap)
+            player_.bundleSound(BundleSound::InsertFail);
+            return true;
+        }
+        player_.bundleSound(BundleSound::Insert);
         const ItemStack taken = slot.getItem();
         slot.setByPlayer(in);
         if (in.isEmpty()) slot.onTake(player_, taken);
     } else if (carriedBundle && !primary && !slot.hasItem()) {
         ItemStack out = bundle::takeOne(carried_);
-        if (out.isEmpty()) return false;
+        if (out.isEmpty()) return true;  // an empty bundle still takes the click: nothing happens (not a placing of the bundle)
         const int all = out.count;
         ItemStack left = slot.safeInsert(std::move(out), all);
-        if (!left.isEmpty()) (void)bundle::insert(carried_, left);  // (what the slot would not take goes back)
+        if (!left.isEmpty()) {
+            (void)bundle::insert(carried_, left);  // (what the slot would not take goes back)
+        } else {
+            player_.bundleSound(BundleSound::RemoveOne);  // the whole stack fitted: BundleItem plays BUNDLE_REMOVE_ONE only then
+        }
     } else if (slotBundle && primary && !carried_.isEmpty()) {
         ItemStack held = slot.getItem();
-        if (!slot.allowModification(player_) || bundle::insert(held, carried_) == 0) return false;
+        const int moved = slot.allowModification(player_) ? bundle::insert(held, carried_) : 0;
+        if (moved == 0) {  // BundleItem.overrideOtherStackedOnMe: nothing fits, the click is still taken, with the fail sound
+            player_.bundleSound(BundleSound::InsertFail);
+            return true;
+        }
+        player_.bundleSound(BundleSound::Insert);
         slot.setByPlayer(std::move(held));
     } else if (slotBundle && !primary && carried_.isEmpty()) {
         ItemStack held = slot.getItem();
-        if (!slot.allowModification(player_)) return false;
+        if (!slot.allowModification(player_)) return true;  // BundleItem.overrideOtherStackedOnMe: the click is taken, nothing moves
         ItemStack out = bundle::takeOne(held);
-        if (out.isEmpty()) return false;
+        if (out.isEmpty()) return true;
         slot.setByPlayer(std::move(held));
         setCarried(std::move(out));
+        player_.bundleSound(BundleSound::RemoveOne);
     } else {
         return false;
     }
@@ -420,7 +435,8 @@ void ContainerMenu::doClick(int slotIndex, int button, ClickType type) {
 // ---------------------------------------------------------------------------------------------------------------
 // The survival inventory
 
-void ResultSlot::onTake(const MenuPlayer& player, const ItemStack&) {
+void ResultSlot::onTake(const MenuPlayer& player, const ItemStack& taken) {
+    if (player.craftedHook) player.craftedHook(taken);
     // Uses up one of each ingredient: the crafted part of the grid (the game's CraftingInput.Positioned).
     std::vector<ItemStack> grid;
     for (int i = 0; i < gridWidth_ * gridHeight_; ++i) grid.push_back(craftSlots_.item(i));

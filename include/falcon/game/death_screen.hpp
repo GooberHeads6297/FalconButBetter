@@ -6,13 +6,16 @@
 namespace falcon {
 
 // "You Died!" (the game's DeathScreen): the world behind it goes red, the title is drawn at double size with the score under it, and two buttons:
-// Respawn (back at the spawn with full health) and Title Screen (leave the world). Escape does nothing here, as in the game.
+// Respawn (back at the spawn with full health) and Title Screen (leave the world). Hardcore is "Game Over!" with Spectate World instead of Respawn.
+// Escape does nothing here, as in the game.
 class DeathScreen : public Screen {
 public:
     DeathScreen(ScreenNavigator& navigator, ScreenServices& services) : Screen(navigator), services_(services) {}
 
     void render(GuiGraphics& graphics, int mouseX, int mouseY, const FrameTime& time) override;
     [[nodiscard]] bool shouldCloseOnEsc() const override { return false; }
+    // DeathScreen.isPauseScreen is false: the world keeps running, and the death tilt plays, while the screen is up.
+    [[nodiscard]] bool keepsWorldTicking() const override { return true; }
     // The buttons wake up one second after the screen opens (a click made while dying must not respawn at once).
     bool mouseClicked(double x, double y, int button) override;
 

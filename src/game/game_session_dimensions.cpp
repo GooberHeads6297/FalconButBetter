@@ -67,6 +67,7 @@ bool GameSession::prepareDimension(int dimension) {
         dim.boats = std::move(saved.boats);
         dim.minecarts = std::move(saved.minecarts);
         dim.hangings = std::move(saved.hangings);
+        dim.stands = std::move(saved.stands);
         dim.modEntities = std::move(saved.modEntities);
         dim.containers = std::move(saved.containers);
         dim.signs = std::move(saved.signs);
@@ -86,6 +87,7 @@ void GameSession::stashDimension() {
     dim.boats = savedBoats();
     dim.minecarts = savedMinecarts();
     dim.hangings = savedHangings();
+    dim.stands = savedStands();
     dim.modEntities = savedModEntities();  // (the mod entities belong to the level they were summoned in, as the displays do)
     dim.containers = storages_.toNbt();
     dim.signs = signs_.toNbt();
@@ -102,6 +104,15 @@ void GameSession::travelTo(int dimension, double x, double y, double z, bool por
         return;
     }
     if (dimension == dimension_) return;
+    // ServerPlayer.enteredNetherPosition: where the player went into the Nether from the Overworld, and how far from there they are when they come back.
+    if (dimension_ == 0 && dimension == 1) {
+        enteredNether_ = true;
+        enteredNetherX_ = player_.x;
+        enteredNetherZ_ = player_.z;
+    } else if (dimension_ == 1 && dimension == 0) {
+        if (enteredNether_) advancementEvent("nether_travel", {}, {}, {}, {}, {}, {}, -1, std::hypot(x - enteredNetherX_, z - enteredNetherZ_));
+        enteredNether_ = false;
+    }
     closeOpenMenuForWorldChange();  // (a window that was left open cannot follow to the other dimension)
     stashDimension();
     dimension_ = dimension;
@@ -127,6 +138,7 @@ void GameSession::travelTo(int dimension, double x, double y, double z, bool por
     loadBoats(dim.boats);
     loadMinecarts(dim.minecarts);
     loadHangings(dim.hangings);
+    loadStands(dim.stands);
     loadModEntities(dim.modEntities);
     modData_.load(dim.modData);  // (what the mods keep of the dimension that is now open)
     if (physics_) physics_->reset();

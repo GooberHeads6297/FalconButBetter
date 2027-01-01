@@ -18,7 +18,7 @@ constexpr double kHalfTurn = 3.14159265358979323846;
 
 enum Ambient : std::uint8_t {
     kUnknown, kNone, kTorch, kSoulTorch, kCopperTorch, kWallTorch, kSoulWallTorch, kCopperWallTorch, kRedstoneTorch, kRedstoneWallTorch, kFurnace, kBlastFurnace, kSmoker,
-    kCampfire, kSoulCampfire, kCandle, kCandleCake, kPortal, kFire, kEndRod, kCryingObsidian, kMycelium, kLeaves, kCherryLeaves, kPaleLeaves, kAzaleaLeaves,
+    kCampfire, kSoulCampfire, kCandle, kCandleCake, kPortal, kEndPortal, kPotentSulfur, kFire, kEndRod, kCryingObsidian, kMycelium, kLeaves, kCherryLeaves, kPaleLeaves, kAzaleaLeaves,
     kBrewingStand, kEnchantingTable, kLava, kRedstoneWire, kWater, kSporeBlossom, kFireflyBush, kRedstoneOre, kRepeater, kBeehive, kWetSponge, kEnderChest, kBubbleUp, kRespawnAnchor, kLightningRod,
     kWitherRose, kLever, kSand, kDeadBush, kDryGrass, kCreakingHeart, kEyeblossom, kHangingMoss, kDriedGhast,
 };
@@ -40,6 +40,8 @@ Ambient ambientOf(const std::string& n) {
     if (n.ends_with("candle_cake")) return kCandleCake;
     if (n.ends_with("candle")) return kCandle;
     if (n == "nether_portal") return kPortal;
+    if (n == "end_portal") return kEndPortal;
+    if (n == "potent_sulfur") return kPotentSulfur;
     if (n == "fire" || n == "soul_fire") return kFire;
     if (n == "end_rod") return kEndRod;
     if (n == "crying_obsidian") return kCryingObsidian;
@@ -105,6 +107,12 @@ void GameSession::tickAmbientParticles() {
             for (int i = 0; i < 4; ++i) {
                 particles_.spawnNamed("crit", shot.x + shot.vx * i / 4.0, shot.y + shot.vy * i / 4.0, shot.z + shot.vz * i / 4.0, -shot.vx, -shot.vy + 0.2, -shot.vz);
             }
+        }
+    }
+    // DragonFireball.getTrailParticle: a dragon's fireball trails breath particles as it flies.
+    if (!remote_ && mobSim_ != nullptr) {
+        for (const Projectile& shot : mobSim_->projectiles()) {
+            if (shot.kind == Projectile::Kind::DragonFireball && shot.age < 10000) particles_.spawnNamed("dragon_breath", shot.x, shot.y, shot.z, 0.0, 0.0, 0.0);
         }
     }
     tickBlasts();
@@ -244,6 +252,20 @@ void GameSession::animateBlock(std::uint8_t kind, Block block, int x, int y, int
             }
             break;
         }
+        case kEndPortal:  // EndPortalBlock.animateTick: a smoke wisp rises from every point of its surface, no chance involved
+            put("smoke", x + r(), y + 0.8, z + r());
+            break;
+        case kPotentSulfur: {  // PotentSulfurBlock.animateTick: a dry one is quiet; one standing under a water source bubbles (always visible), and now and then hisses
+            if (registry_->get(block, "state") == "dry") break;
+            const bool sourceAbove = registry_->type(renderer_.level().block(x, y + 1, z)).name == "water" && registry_->get(renderer_.level().block(x, y + 1, z), "level") == "0";
+            if (!sourceAbove) break;
+            for (int i = 0; i < 2; ++i) particles_.spawnNamed("sulfur_bubbles", x + r(), y + 1 + r(), z + r(), 0.0, 0.0, 0.0, true);  // spawnBubbleParticlesAt, twice at the same point
+            if (randomInt(10) == 0) {
+                const std::array<double, 3> at = {static_cast<double>(x), static_cast<double>(y), static_cast<double>(z)};
+                playWorldSound("block.potent_sulfur.noxious_gas", SoundSource::Ambient, 1.0f, 1.0f, &at);
+            }
+            break;
+        }
         case kFire:
             if (randomInt(24) == 0) say("block.fire.ambient", 1.0f + randomFloat(), randomFloat() * 0.7f + 0.3f);
             for (int i = 0; i < 3; ++i) put("large_smoke", x + r(), y + r() * 0.5 + 0.5, z + r());  // (fire standing on a block)
@@ -256,11 +278,15 @@ void GameSession::animateBlock(std::uint8_t kind, Block block, int x, int y, int
                 put("end_rod", x + 0.55 - r() * 0.1 + sx * off, y + 0.55 - r() * 0.1 + sy * off, z + 0.55 - r() * 0.1 + sz * off, gaussian() * 0.005, gaussian() * 0.005, gaussian() * 0.005);
             }
             break;
-        case kCryingObsidian:
-            if (randomInt(5) == 0 && registry_->isAir(renderer_.level().block(x, y - 1, z))) {
-                particles_.spawnTinted("dripping_water", x + r(), y - 0.05, z + r(), 0.0, 0.0, 0.0, {2.6f, 0.2f, 0.8f});
-            }
+        case kCryingObsidian: {  // CryingObsidianBlock.animateTick: one time in five, a tear drips out of a random face that is not sealed (never the top)
+            if (randomInt(5) != 0) break;
+            const int face = randomInt(6);
+            if (face == 1) break;
+            const int sx = face == 4 ? -1 : face == 5 ? 1 : 0, sy = face == 0 ? -1 : 0, sz = face == 2 ? -1 : face == 3 ? 1 : 0;
+            if (registry_->state(renderer_.level().block(x + sx, y + sy, z + sz)).has(kStateOpaqueCube)) break;  // (a full cube seals its face)
+            put("dripping_obsidian_tear", x + (sx != 0 ? 0.5 + 0.6 * sx : r()), y + (sy != 0 ? 0.5 + 0.6 * sy : r()), z + (sz != 0 ? 0.5 + 0.6 * sz : r()));
             break;
+        }
         case kMycelium:
             if (randomInt(10) == 0) put("mycelium", x + r(), y + 1.1, z + r());
             break;
@@ -672,6 +698,45 @@ void GameSession::explosionParticles(double x, double y, double z, float power) 
     }
 }
 
+// CatalystListener.handleGameEvent (ENTITY_DIE, the mob killed by a player, within the listener's radius of 8 blocks): each catalyst in that
+// reach takes the bloom (bloom = true, a tick to turn it off again), puts two sculk souls out of its top, and plays its bloom sound.
+// (The sculk it spreads from the mob's experience is not made: the spreader is not ported.)
+void GameSession::catalystsBloom(double x, double y, double z) {
+    const int cx = static_cast<int>(std::floor(x)), cy = static_cast<int>(std::floor(y)), cz = static_cast<int>(std::floor(z));
+    for (int dy = -8; dy <= 8; ++dy) {
+        for (int dz = -8; dz <= 8; ++dz) {
+            for (int dx = -8; dx <= 8; ++dx) {
+                const int bx = cx + dx, by = cy + dy, bz = cz + dz;
+                const double ex = bx + 0.5 - x, ey = by + 0.5 - y, ez = bz + 0.5 - z;
+                if (ex * ex + ey * ey + ez * ez > 64.0) continue;
+                const Block b = renderer_.level().block(bx, by, bz);
+                if (registry_->type(b).name != "sculk_catalyst") continue;
+                setBlock(bx, by, bz, registry_->with(b, "bloom", "true"));
+                bloomingCatalysts_.push_back({{bx, by, bz}, gameTime_ + 8});
+                for (int i = 0; i < 2; ++i) {
+                    particles_.spawnNamed("sculk_soul", bx + 0.5 + (randomFloat() * 2.0 - 1.0) * 0.2, by + 1.15, bz + 0.5 + (randomFloat() * 2.0 - 1.0) * 0.2, 0.0, 0.0, 0.0);
+                }
+                const std::array<double, 3> at = {bx + 0.5, by + 0.5, bz + 0.5};
+                playWorldSound("block.sculk_catalyst.bloom", SoundSource::Blocks, 1.0f, 0.6f + randomFloat() * 0.4f, &at);
+            }
+        }
+    }
+}
+
+// The catalysts whose bloom is over go back to no pulse (the scheduled tick of SculkCatalystBlock).
+void GameSession::tickCatalystPulses() {
+    for (auto it = bloomingCatalysts_.begin(); it != bloomingCatalysts_.end();) {
+        if (gameTime_ < it->second) {
+            ++it;
+            continue;
+        }
+        const auto [x, y, z] = it->first;
+        const Block b = renderer_.level().block(x, y, z);
+        if (registry_->type(b).name == "sculk_catalyst") setBlock(x, y, z, registry_->with(b, "bloom", "false"));
+        it = bloomingCatalysts_.erase(it);
+    }
+}
+
 void GameSession::tickBlasts() {
     for (Blast& blast : blasts_) {
         for (int i = 0; i < 6; ++i) {
@@ -684,6 +749,7 @@ void GameSession::tickBlasts() {
 }
 
 void GameSession::breakItem(const ItemType& item) {
+    if (!remote_) addStat("broken/" + item.name);  // ServerPlayer.onEquippedItemBroken: Stats.ITEM_BROKEN, once for each thing worn out
     spawnEatingCrumbs(item, 5);
     playWorldSound("entity.item.break", SoundSource::Players, 0.8f, 0.8f + 0.4f * randomFloat());
 }
@@ -736,6 +802,7 @@ void GameSession::levelEventParticles(int type, int x, int y, int z, int data) {
             else sparkleFaces("electric_spark", x, y, z);
             break;
         case 3003: sparkleFaces("wax_on", x, y, z); break;
+        case 3009: sparkleFaces("egg_crack", x, y, z, 3, 4); break;  // ParticleUtils.spawnParticlesOnBlockFaces(EGG_CRACK, UniformInt.of(3, 6))
         case 3004: sparkleFaces("wax_off", x, y, z); break;
         case 3005: sparkleFaces("scrape", x, y, z); break;
         case 2013: {  // ParticleUtils.spawnSmashAttackParticles: the mace smash attack's dust pillar and ring

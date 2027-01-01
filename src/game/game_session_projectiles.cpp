@@ -39,7 +39,7 @@ int faceToward(int bx, int by, int bz, double x, double y, double z) {
 
 // ItemStack.getEnchantments over the data of this world: what the bow or crossbow in the hand adds to its shot. It is the one place the
 // enchantment side has to be filled in: power is the bow's `minecraft:damage` effect (EnchantmentDef::damage, added to the arrow's own
-// damage: 1 point, and half again a level), punch is `minecraft:knockback` (the game's half a block a level), and flame, infinity,
+// damage: 1 point, and half again a level), punch is `minecraft:knockback` (one a level, read as it is), and flame, infinity,
 // multishot, piercing and quick charge are read by their ids. An item with no enchantments, or a world whose files have none, adds
 // nothing.
 GameSession::ArrowHooks GameSession::arrowHooks(const ItemStack& weapon) {
@@ -49,7 +49,7 @@ GameSession::ArrowHooks GameSession::arrowHooks(const ItemStack& weapon) {
     if (registry == nullptr) return hooks;
     // (a bow's only damage effect is power; a victim is not named, so the unconditional ones all count)
     hooks.damageBonus = enchantmentAttackBonus(weapon, std::string_view(), *registry);
-    hooks.knockback = enchantmentEffectValue(weapon, "minecraft:knockback", *registry) * 0.5f;  // punch (LivingEntity.knockback's own 0.5)
+    hooks.knockback = enchantmentEffectValue(weapon, "minecraft:knockback", *registry);  // punch: the level itself (punch.json adds 1 a level; AbstractArrow.doKnockback's f)
     hooks.pierce = enchantmentLevel(weapon, "minecraft:piercing");
     hooks.multishot = enchantmentLevel(weapon, "minecraft:multishot");
     hooks.quickCharge = enchantmentLevel(weapon, "minecraft:quick_charge");
@@ -84,7 +84,7 @@ bool GameSession::takeArrow(bool freeShot, ItemStack& taken) {
 // the player's (a negative owner id), which is what makes it hit mobs, and the enchantments it carries beyond its damage (punch,
 // piercing, flame, a critical full draw) are filled into the shot itself.
 void GameSession::shootArrowFromPlayer(const ItemStack& arrow, double speed, float baseDamage, float inaccuracy, const ArrowHooks& hooks, bool crit,
-                                       float yawOffsetDegrees) {
+                                       float yawOffsetDegrees, bool crossbow) {
     if (mobSim_ == nullptr) return;
     const std::array<double, 3> look = Look{player_.yaw + yawOffsetDegrees, player_.pitch}.forward();
     const std::array<double, 3> eye = player_.eyePosition(partialTick_);
@@ -99,10 +99,13 @@ void GameSession::shootArrowFromPlayer(const ItemStack& arrow, double speed, flo
                    projectiles::kPlayerOwner);
     if (mobSim_->projectiles().empty()) return;
     Projectile& shot = mobSim_->projectiles().back();  // (Mobs::shoot pushes it on)
+    shot.shotX = player_.x;
+    shot.shotZ = player_.z;
     shot.knockback = hooks.knockback;
     shot.pierce = hooks.pierce;
     shot.flame = hooks.flame;
     shot.crit = crit;
+    shot.fromCrossbow = crossbow;  // (killed_by_arrow: fired_from_weapon)
     shot.spectral = !arrow.isEmpty() && arrow.type().name == "spectral_arrow";
     shot.effects = arrowHitEffects(arrow);
 }
@@ -125,7 +128,7 @@ bool GameSession::fireBow(ItemStack& bow, bool offhand) {
     if (!creative() && !(hooks.infinity && !arrow.isEmpty() && arrow.type().name == "arrow") && !mobSim_->projectiles().empty()) {
         mobSim_->projectiles().back().pickup = arrow;
     }
-    playWorldSound("item.bow.shoot", SoundSource::Players, 1.0f, 1.0f / (power * 0.4f + 1.2f) + power * 0.5f);  // (the game's own pitch)
+    playWorldSound("entity.arrow.shoot", SoundSource::Players, 1.0f, 1.0f / (randomFloat() * 0.4f + 1.2f) + power * 0.5f);  // (BowItem.releaseUsing: the random pitch, then the power)
     if (!creative()) {  // (not in creative, which uses nothing up)
         const int wear = wearSkipped(bow) ? 0 : 1;
         if (wear > 0 && bow.isDamageable()) {
@@ -168,6 +171,7 @@ bool GameSession::loadCrossbow(ItemStack& crossbow) {
 bool GameSession::fireCrossbow(ItemStack& crossbow, bool offhand) {
     (void)offhand;
     if (remote_ || mobSim_ == nullptr || crossbow.isEmpty() || !crossbow.charged) return false;
+    advancementEvent("shot_crossbow", {}, "crossbow");
     const ArrowHooks hooks = arrowHooks(crossbow);
     const int arrows = hooks.multishot > 0 ? 3 : 1;
     ItemStack arrow(crossbow.loadedItem, crossbow.loadedItem == Item::Air ? 0 : 1);
@@ -183,7 +187,7 @@ bool GameSession::fireCrossbow(ItemStack& crossbow, bool offhand) {
             continue;
         }
         shootArrowFromPlayer(arrow, projectiles::kCrossbowArrowSpeed, projectiles::kArrowBaseDamage + hooks.damageBonus,
-                             static_cast<float>(projectiles::kArrowInaccuracy), hooks, /*crit=*/false, aside);
+                             static_cast<float>(projectiles::kArrowInaccuracy), hooks, /*crit=*/false, aside, /*crossbow=*/true);
         if (i == 0 && !creative() && !mobSim_->projectiles().empty()) mobSim_->projectiles().back().pickup = arrow;  // (multishot's extras are not real)
     }
     crossbow.charged = false;
@@ -301,7 +305,7 @@ bool GameSession::throwThrowable(ItemStack& stack, bool offhand) {
         shot.vz = dir[2];
     }
     playWorldSound(name == "ender_eye" ? "entity.ender_eye.launch" : name == "ender_pearl" ? "entity.ender_pearl.throw" : name.ends_with("egg") ? "entity.egg.throw" : name == "experience_bottle" ? "entity.experience_bottle.throw" :
-                   name == "wind_charge" ? "item.wind_charge.throw" : "entity.snowball.throw",
+                   name == "wind_charge" ? "entity.wind_charge.throw" : "entity.snowball.throw",
                    name == "ender_eye" ? SoundSource::Neutral : SoundSource::Players, 0.5f, 0.4f / (randomFloat() * 0.4f + 0.8f) + 0.1f);
     if (name == "ender_eye") {
         int sx = 0, sz = 0;
@@ -346,7 +350,7 @@ void GameSession::teleportToPearl(const LocalPotion& pearl) {
     if (physics_) physics_->reset();
     liftOutOfBlocks();  // (a pearl that broke in a wall: the body is put outside it, as Entity.teleportTo's own search does)
     playWorldSound("entity.player.teleport", SoundSource::Players, 1.0f, 1.0f);
-    hurt(projectiles::kPearlDamage, false, false, DamageKind::Generic, "fall");  // (DamageTypes.ENDER_PEARL's message id)
+    hurt(projectiles::kPearlDamage, false, true, DamageKind::Generic, "fall");  // (DamageTypes.ENDER_PEARL's message id; it bypasses armor)
     log::line("ender pearl: the player is at %.2f %.2f %.2f\n", player_.x, player_.y, player_.z);  // (a test aid)
 }
 
@@ -494,7 +498,7 @@ void GameSession::explodeRocket(const ItemStack& stack, double x, double y, doub
             if (m.dead()) continue;
             const Aabb box = m.box();
             const double d = std::hypot((box.minX + box.maxX) * 0.5 - x, (box.minY + box.maxY) * 0.5 - y, (box.minZ + box.maxZ) * 0.5 - z);
-            if (d < 5.0) mobSim_->hurt(m.id, scaled(d), x, z, 0.4f, true);
+            if (d < 5.0) mobSim_->hurt(m.id, scaled(d), x, z, 0.4f, true, false, killerLooting());
         }
     }
 }
@@ -587,7 +591,7 @@ void GameSession::tickPlayerTridents() {
                         amount += enchantmentAttackBonus(t.stack, m.species != nullptr ? m.species->id : std::string(), *registry);
                     }
                 }
-                mobSim_->hurt(m.id, amount, t.x - t.vx, t.z - t.vz, 0.5f, true);
+                mobSim_->hurt(m.id, amount, t.x - t.vx, t.z - t.vz, 0.5f, true, false, killerLooting());
                 hitMob = true;
                 playWorldSound("item.trident.hit", SoundSource::Players, 1.0f, 1.0f);
                 break;
@@ -601,6 +605,8 @@ void GameSession::tickPlayerTridents() {
                 if (redstone_ != nullptr && registry_->type(world.block(hitBlockX, hitBlockY, hitBlockZ)).name == "target") {
                     redstone_->projectileHit(hitBlockX, hitBlockY, hitBlockZ, t.x, t.y, t.z,
                                              faceToward(hitBlockX, hitBlockY, hitBlockZ, t.x, t.y, t.z), /*arrow=*/false);
+                    // TargetBlock.onProjectileHit awards target_hit to the player whose projectile it was; a thrown trident is always the player's.
+                    addStat("custom/target_hit");
                 }
             }
             // minecraft:post_attack's channeling: a bolt comes down where the trident struck, if a storm is over the place (the game
@@ -615,7 +621,7 @@ void GameSession::tickPlayerTridents() {
             const bool struck = hitMob ? seesSky(hitX, hitY, hitZ)
                                        : registry_->type(world.block(hitBlockX, hitBlockY, hitBlockZ)).name.ends_with("lightning_rod") && seesSky(hitBlockX, hitBlockY + 1, hitBlockZ);
             if (struck && weatherState().thundering && !t.stack.enchantments.empty() && enchantmentLevel(t.stack, "minecraft:channeling") > 0) {
-                strikeLightning(static_cast<int>(std::floor(t.x)), static_cast<int>(std::floor(t.y)), static_cast<int>(std::floor(t.z)));
+                strikeLightning(static_cast<int>(std::floor(t.x)), static_cast<int>(std::floor(t.y)), static_cast<int>(std::floor(t.z)), /*channeled=*/true);
             }
             const int loyalty = t.stack.enchantments.empty() ? 0 : enchantmentLevel(t.stack, "minecraft:loyalty");
             t.vx = t.vy = t.vz = 0.0;

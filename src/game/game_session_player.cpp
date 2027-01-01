@@ -17,6 +17,7 @@
 #include "falcon/world/powder_snow.hpp"
 #include "falcon/world/projectile_rules.hpp"
 #include "falcon/world/water_fog.hpp"
+#include "falcon/worldgen/overworld_generator.hpp"
 #include "falcon/worldgen/underground.hpp"
 
 #include <algorithm>
@@ -59,6 +60,9 @@ void GameSession::tickFovModifier() {
 
 void GameSession::beginSleep(int x, int y, int z) {
     sleeping_ = true;
+    advancementEvent("slept_in_bed");
+    // AbstractBedBlock.getSleptInBedStatType: a straw bed counts as sleep_in_straw_bed, every other bed as sleep_in_bed.
+    addStat(registry_->type(renderer_.level().block(x, y, z)).name == "straw_bed" ? "custom/sleep_in_straw_bed" : "custom/sleep_in_bed");
     sleepTicks_ = 0;
     sleepSpawnSet_ = false;
     sleepBed_ = {x + 0.5, y + 1.0, z + 0.5};
@@ -67,6 +71,17 @@ void GameSession::beginSleep(int x, int y, int z) {
     player_.fallFlying = false;
     player_.flying = false;
     player_.setSleeping(true);
+}
+
+// BlockState.getFellFromLocation for a climbable: the FellFromLocation id that names it in the death message (the ladder, vines, the two vines of the
+// nether, scaffolding, and any other climbable such as a trapdoor over a ladder).
+static std::string fellFromClimbable(std::string_view block) {
+    if (block == "ladder") return "ladder";
+    if (block == "vine") return "vines";
+    if (block == "weeping_vines" || block == "weeping_vines_plant") return "weeping_vines";
+    if (block == "twisting_vines" || block == "twisting_vines_plant") return "twisting_vines";
+    if (block == "scaffolding") return "scaffolding";
+    return "other_climbable";
 }
 
 void GameSession::tickPlayer(double seconds, bool steering) {
@@ -97,6 +112,7 @@ void GameSession::tickPlayer(double seconds, bool steering) {
         hand_.tick(inventory_.selectedItem(), inventory_.offhand(), player_.yaw, player_.pitch);
         playerAgeTicks_ += 1.0;
         tickChestLids();
+        if (dead_) ++deathTime_;  // (LivingEntity.tickDeath: the fall-over runs while the death screen is up)
         for (int slot = 0; slot < inventory_.size(); ++slot) {
             ItemStack& stack = inventory_.item(slot);
             if (stack.popTime > 0) --stack.popTime;
@@ -123,6 +139,7 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                 // SleepStatus: more than 100 % of the players can never be in bed, so the night is not skipped.
                 if (std::atoi(gameRuleValue("players_sleeping_percentage").c_str()) <= 100) setDayTime((dayTime() / 24000 + 1) * 24000);
                 sleeping_ = false;
+                wokeAfterLongSleep_ = true;
                 player_.setSleeping(false);
             }
         }
@@ -222,11 +239,10 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                     player_.attributes.movementSpeed = movement;
                     // Soul speed's movement_efficiency of 1 takes soul sand's own speed factor away (Player::blockSpeedFactor).
                     player_.attributes.movementEfficiency = onSoul ? static_cast<double>(wornAttribute(feet, "movement_efficiency", 0.0f)) : 0.0;
-                    // Swift sneak (sneaking_speed, its base 0.3) and depth strider (water_movement_efficiency, on top of dolphin's grace).
+                    // Swift sneak (sneaking_speed, its base 0.3) and depth strider (water_movement_efficiency).
                     player_.attributes.sneakingSpeed = static_cast<double>(wornAttribute(legs, "sneaking_speed", 0.3f));
-                    const double grace = hasEffect("dolphins_grace") ? 1.0 : 0.0;  // (applyEffectAttributes sets the same 1)
                     // (the attribute's own range is 0..1: depth strider I to III is a third, two thirds, all of it)
-                    player_.attributes.waterMovementEfficiency = std::min(1.0, grace + static_cast<double>(wornAttribute(feet, "water_movement_efficiency", 0.0f)));
+                    player_.attributes.waterMovementEfficiency = std::min(1.0, static_cast<double>(wornAttribute(feet, "water_movement_efficiency", 0.0f)));
                     if (wornRegistry != nullptr) {  // (nothing enchanted is worn: no wear and no ice)
                         // Soul speed wears the boots a point now and then while it carries the player (a chance of 0.04 a level a tick).
                         const int soulSpeed = enchantmentLevel(feet, "minecraft:soul_speed");
@@ -260,7 +276,52 @@ void GameSession::tickPlayer(double seconds, bool steering) {
                 const bool wasOnGround = player_.onGround;
                 const double fallBefore = player_.fallDistance;
                 player_.tick(input, renderer_.level());
+                // HoneyBlock.maybeDoSlideAchievement: a player who slides down honey is told every twenty ticks.
+                // ServerPlayer.trackStartFallingPosition and resetFallDistance: a fall begins where the fall distance first counts, and when it is
+                // forgotten (a landing, or water) with the health still above 0, FallFromHeightTrigger hears where it began and ended.
+                if (player_.fallDistance > 0.0 && !fallStarted_) {
+                    fallStarted_ = true;
+                    fallStartY_ = player_.y;
+                } else if (player_.fallDistance <= 0.0 && fallStarted_) {
+                    fallStarted_ = false;
+                    if (advancementTree_ && vitals_.health > 0.0f) {
+                        advancementTree_->fell(advancements_, fallStartY_, player_.y, std::fabs(player_.y - fallStartY_), [this](const AdvancementDef& d) {
+                            advancements_.erase(d.id);
+                            grantAdvancement(d.id);
+                        });
+                    }
+                }
+                // LevitationTrigger: a player who rises (or falls) fifty blocks from where the levitation began is told once.
+                if (hasEffect("levitation")) {
+                    if (!levitating_) {
+                        levitating_ = true;
+                        levitationTold_ = false;
+                        levitationStartY_ = player_.y;
+                    } else if (!levitationTold_ && std::fabs(player_.y - levitationStartY_) >= 50.0) {
+                        levitationTold_ = true;
+                        advancementEvent("levitation", {}, {}, {}, {}, {}, {}, -1, std::fabs(player_.y - levitationStartY_));
+                    }
+                } else {
+                    levitating_ = false;
+                }
+                if (player_.slidingDown) {
+                    player_.slidingDown = false;
+                    if (gameTime_ % 20 == 0) advancementEvent("slide_down_block", {}, {}, "honey_block");
+                }
+                // LivingEntity: on a climbable the player is on, that block is remembered; landing forgets it (checkFallDamage).
+                if (player_.onGround) {
+                    fellFrom_.clear();
+                } else if (player_.onClimbable()) {
+                    fellFrom_ = fellFromClimbable(registry_->type(player_.inBlockState()).name);
+                }
                 tickGroundParticles(fallBefore, wasOnGround);
+                tickCatalystPulses();
+                // PowderSnowBlock.entityInside: an entity that moves sideways through powder snow has a half chance a tick of a snowflake
+                // from the block's top, scattered by a twelfth of a block in each horizontal direction and rising a twentieth a tick.
+                if (player_.insidePowderSnow && !remote_ && (player_.vx != 0.0 || player_.vz != 0.0) && randomInt(2) == 1) {
+                    const double scatterX = (randomFloat() * 2.0 - 1.0) / 12.0, scatterZ = (randomFloat() * 2.0 - 1.0) / 12.0;
+                    particles_.spawnNamed("snowflake", player_.x, std::floor(player_.y) + 1.0, player_.z, scatterX, 0.05, scatterZ);
+                }
                 if (physics_ && !remote_ && player_.onGround && !player_.spectator) {
                     // (A block that rose under the feet: Block.pushEntitiesUp.)
                     if (physics_->playerStands(player_.x, player_.y, player_.z, wasOnGround ? 0.0 : fallBefore)) player_.y = std::ceil(player_.y);
@@ -336,6 +397,7 @@ void GameSession::tickPlayer(double seconds, bool steering) {
         if (ready_) tickConduits();
         tickRespawnAnchor();
         if (ready_ && !remote_) tickSpawners();
+        if (ready_ && !remote_) tickEndGateways();
         if (ready_) tickBeacons();  // every 80 ticks a beacon hands its powers to whoever stands in its reach
         if (ready_ && !remote_) tickCrafters();  // the six ticks a crafter shows while it crafts (its pulse is redstone's)
         if (ready_) tickMaps();  // once a second, the maps the player carries fill in from what they have explored
@@ -386,6 +448,11 @@ void GameSession::tickMobs() {
     in.playerYaw = player_.yaw;
     in.playerPitch = player_.pitch;
     in.playerTargetable = !dead_ && (info_.gameType == 0 || info_.gameType == 2);
+    in.playerSleeping = sleeping_;
+    in.playerHasHero = hasEffect("hero_of_the_village");
+    in.playerBed = sleepBed_;
+    in.playerWokeLongSleep = wokeAfterLongSleep_;
+    wokeAfterLongSleep_ = false;
     for (const int slot : {Inventory::kFeet, Inventory::kLegs, Inventory::kChest, Inventory::kHead}) {
         const ItemStack& piece = inventory_.item(slot);
         in.playerWearsGold = in.playerWearsGold || (!piece.isEmpty() && piece.type().name.starts_with("golden_"));
@@ -399,6 +466,14 @@ void GameSession::tickMobs() {
     in.spawnMobs = gameRuleOn("spawn_mobs");
     in.spawnMonsters = gameRuleOn("spawn_monsters");
     in.mobGriefing = gameRuleOn("mob_griefing");
+    in.maxEntityCramming = std::atoi(gameRuleValue("max_entity_cramming").c_str());
+    in.universalAnger = gameRuleOn("universal_anger");
+    in.spawnPhantoms = gameRuleOn("spawn_phantoms");
+    in.playerAlive = !dead_;
+    in.playerSpectating = info_.gameType == 3;
+    in.playerTimeSinceRest = static_cast<int>(stats_["custom/time_since_rest"]);
+    in.spawnWanderingTraders = gameRuleOn("spawn_wandering_traders");
+    in.spawnPatrols = gameRuleOn("spawn_patrols");
     in.renderDistance = renderDistance();
     in.simulationDistance = std::clamp(services_.options.simulationDistance, kMinRenderDistance, kMaxRenderDistance);  // (the server keeps mobs alive far out, but only ticks the ones in simulation distance)
     in.trades = tradeData_.get();
@@ -414,6 +489,18 @@ void GameSession::tickMobs() {
     in.isChunkVisible = [this](int cx, int cz) { return renderer_.isChunkVisible(cx, cz); };
     in.isChunkRendered = [this](int cx, int cz) { return renderer_.isChunkRendered(cx, cz); };
     mobSim_->tick(in);
+    // GlowSquid.aiStep: every tick a glow squid puts one glow particle out of its box, from a random point in the box's middle 60% across
+    // and anywhere up its height (Entity.getRandomX(0.6), getRandomY, getRandomZ); the particle is at rest.
+    if (!remote_) {
+        for (const Mob& m : mobSim_->mobs()) {
+            if (m.dead() || m.species == nullptr || std::string_view(m.species->id) != "glow_squid") continue;
+            const double half = static_cast<double>(m.width) * 0.5 * 0.6;
+            const double gx = m.x + (static_cast<double>(randomFloat()) * 2.0 - 1.0) * half;
+            const double gy = m.y + static_cast<double>(randomFloat()) * static_cast<double>(m.height);
+            const double gz = m.z + (static_cast<double>(randomFloat()) * 2.0 - 1.0) * half;
+            particles_.spawnNamed("glow", gx, gy, gz, 0.0, 0.0, 0.0);
+        }
+    }
     mobSim_->pickUpItems(itemEntities_.items());  // (what a mob that may pick loot up takes off the ground: Mob.aiStep's item scan)
     static const bool log = std::getenv("FALCON_MOB_LOG") != nullptr;  // (a test aid: what every mob does, once a second)
     if (log && gameTime_ % 20 == 0) {
@@ -445,18 +532,23 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
         for (const Projectile& shot : mobSim_->projectiles()) {
             if (std::abs(shot.x - fromX) > 2.0 || std::abs(shot.z - fromZ) > 2.0) continue;
             kind = shot.kind == Projectile::Kind::Arrow || shot.kind == Projectile::Kind::ShulkerBullet || shot.kind == Projectile::Kind::WindCharge || shot.kind == Projectile::Kind::WitherSkull || shot.kind == Projectile::Kind::Spit || shot.kind == Projectile::Kind::Trident ? DamageKind::Projectile : shot.kind == Projectile::Kind::Fangs ? DamageKind::Generic : DamageKind::Fire;
-            cause = shot.kind == Projectile::Kind::Trident ? "trident" : shot.kind == Projectile::Kind::Spit ? "spit" : shot.kind == Projectile::Kind::Arrow ? "arrow" : shot.kind == Projectile::Kind::Fangs ? "indirectMagic" : "fireball";
+            cause = shot.kind == Projectile::Kind::Trident ? "trident" : shot.kind == Projectile::Kind::Spit ? "mob" : shot.kind == Projectile::Kind::Arrow ? "arrow" : shot.kind == Projectile::Kind::ShulkerBullet || shot.kind == Projectile::Kind::WindCharge ? "mob" : shot.kind == Projectile::Kind::Fangs ? "indirectMagic" : shot.kind == Projectile::Kind::WitherSkull ? "witherSkull" : "fireball";
             if (shot.ownerId > 0) source = mobSim_->find(shot.ownerId);
             break;
         }
         if (kind == DamageKind::Generic) {
             double reach = 4.0;
             for (const Mob& m : mobSim_->mobs()) {
-                if (m.dead()) continue;
+                const bool blasted = m.species != nullptr && (m.species->traits & kMobCreeper) != 0 && (m.fuse >= 30 || (m.dead() && m.deathTime >= 100));
+                if (m.dead() && !blasted) continue;
                 const double distance = std::hypot(m.x - fromX, m.z - fromZ);
                 if (distance > reach) continue;
                 reach = distance;
                 source = &m;
+                if (blasted) {
+                    kind = DamageKind::Explosion;
+                    cause = "explosion";
+                }
             }
         }
     }
@@ -468,6 +560,7 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
         playWorldSound("item.shield.block", SoundSource::Players, 1.0f, 0.8f + 0.4f * randomFloat());
         ItemStack& shield = inventory_.item(usedSlot_);
         const int wear = projectiles::shieldWear(amount);
+        stats_["custom/damage_blocked_by_shield"] += static_cast<std::int64_t>(std::lround(amount * 10.0f));
         for (int i = 0; i < wear && shield.isDamageable(); ++i) {
             if (!wearSkipped(shield)) ++shield.damage;
         }
@@ -496,8 +589,12 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
         if (axe) disableShield();
         return;  // (the blow does not reach the player: no damage, no knockback)
     }
+    if (source != nullptr && std::string_view(cause) == "mob" && std::string_view(source->species->id) == "bee") cause = "sting";  // (DamageTypes.STING)
     if (source != nullptr) {
         attackerName_ = services_.language.get("entity.minecraft." + std::string(source->species->id));
+        attackerSpecies_ = source->species->id;
+        // DamageSource.getLocalizedDeathMessage: only a named item in the main hand is told.
+        attackerItem_ = source->equipment[kMobHand].customName.empty() ? std::string() : itemDisplayName(source->equipment[kMobHand], services_.language);
         attackerTick_ = gameTime_;
     }
     if (!hurt(amount, false, false, kind, source != nullptr ? cause : "generic")) return;
@@ -515,6 +612,7 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
     // came from; an arrow's shooter is not there, so a shot is not answered (the arrow itself, which the game hurts, is not a mob here).
     if (kind != DamageKind::Generic || !mobSim_ || dead_) return;
     int attackerId = -1;
+    std::array<double, 3> attackerAt{};
     double nearest = 4.0;  // (a melee blow comes from within reach)
     for (const Mob& m : mobSim_->mobs()) {
         if (m.dead()) continue;
@@ -522,6 +620,7 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
         if (distance > nearest) continue;
         nearest = distance;
         attackerId = m.id;
+        attackerAt = {m.x, m.y, m.z};
     }
     if (attackerId < 0) return;
     // (nothing enchanted is worn: the data files are not read for nothing)
@@ -540,6 +639,9 @@ void GameSession::mobHitsPlayer(float amount, double fromX, double fromZ, float 
         if (!thorns || randomFloat() >= thorns->chance) continue;
         const float damage = thorns->minDamage + randomFloat() * (thorns->maxDamage - thorns->minDamage);
         mobSim_->hurt(attackerId, damage, player_.x, player_.z, 0.0f, false);  // (not the player's own blow: no kill credit)
+        // LivingEntity.playSecondaryHurtSound: the one that takes thorns hears enchant.thorns.hit where it stands, at volume and pitch 1;
+        // its source is hostile for a mob (players for a player).
+        playWorldSound("enchant.thorns.hit", SoundSource::Hostile, 1.0f, 1.0f, &attackerAt);
         for (int i = 0; i < thorns->itemDamage && piece.isDamageable(); ++i) {
             if (!wearSkipped(piece)) ++piece.damage;  // (unbreaking still saves what it saves)
         }
@@ -584,6 +686,7 @@ void GameSession::tickHud(double seconds) {
 void GameSession::dropFromPlayer(const ItemStack& stack, bool scatter) {
     if (stack.isEmpty()) return;
     ++droppedCount_;
+    if (!remote_) addStat("dropped/" + stack.type().name, stack.count);  // ServerPlayer.drop: Stats.ITEM_DROPPED, by the count thrown
     double vx, vy, vz;
     if (scatter) {
         const float f = randomFloat() * 0.5f, g = randomFloat() * 6.2831855f;
@@ -618,9 +721,13 @@ void GameSession::playWorldSound(const std::string& event, SoundSource source, f
 }
 
 void GameSession::playBlockSound(Block block, const char* kind, SoundMix mix, SoundSource source, const std::array<double, 3>* at) {
-    const std::string& set = registry_->type(block).sound;
-    if (set.empty()) return;
-    playWorldSound(blockSoundEvent(set, kind), source, mix.volume, mix.pitch, at);
+    const BlockType& type = registry_->type(block);
+    if (type.sound.empty()) return;
+    std::string event = blockKindEvent(type.name, type.sound, kind);  // (the game's own event for this kind, where it is not the set's)
+    // A decorated pot's break depends on its state: a cracked one shatters (gameplay-facts per state: cracked=true has shatter, false has break).
+    if (type.name == "decorated_pot" && std::string_view(kind) == "break" && registry_->get(block, "cracked") == "true") event = "block.decorated_pot.shatter";
+    if (event.empty()) return;  // (a block whose SoundType plays nothing for this kind)
+    playWorldSound(event, source, mix.volume, mix.pitch, at);
 }
 
 // Entity.applyMovementEmissionAndPlaySound for the player. Nothing sounds while flying or while sneaking on the ground (Player.getMovementEmission);
@@ -703,6 +810,28 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
     // Creative and spectator players cannot be hurt, except that the void and /kill take a creative one (the damage types that bypass invulnerability).
     const bool creativeVoid = kind == DamageKind::OutOfWorld && info_.gameType == 1 && !remote_;
     if ((!survivalBars() && !creativeVoid) || dead_ || amount <= 0.0f) return false;
+    // LivingEntity.hurtServer: a damage type with the is_fire tag does nothing to a body with Fire Resistance (a fireball's hit too, not only
+    // the burning and the lava).
+    if (kind == DamageKind::Fire && hasEffect("fire_resistance")) return false;
+    // Player.hurtServer: a damage type with scaling "always" (explosion, bad_respawn_point) is worked out for the difficulty before the armour:
+    // peaceful none, easy half and one more point at most, hard half as much again. (The types that scale only when a mob caused them are
+    // the mobs' own hits.)
+    if (kind == DamageKind::Explosion && (cause == nullptr || std::string_view(cause) == "explosion" || std::string_view(cause) == "badRespawnPoint" || std::string_view(cause) == "explosion.player")) {
+        if (difficulty_ == 0) return false;
+        if (difficulty_ == 1) amount = std::min(amount / 2.0f + 1.0f, amount);
+        if (difficulty_ == 3) amount = amount * 3.0f / 2.0f;
+    }
+    if (!bypassArmor) {
+        // LivingEntity.hurtArmor, before the armor soaks the hit: every worn piece loses max(1, damage / 4) durability, and netherite does not burn
+        // in fire (its damage_resistant component).
+        const int wear = std::max(1, static_cast<int>(amount / 4.0f));
+        for (const int slot : {Inventory::kFeet, Inventory::kLegs, Inventory::kChest, Inventory::kHead}) {
+            ItemStack& piece = inventory_.item(slot);
+            if (piece.isEmpty() || !piece.isDamageable()) continue;
+            if (kind == DamageKind::Fire && piece.type().name.starts_with("netherite_")) continue;
+            wearTool(piece, wear);
+        }
+    }
     if (!bypassArmor) {  // CombatRules.getDamageAfterAbsorb: armor takes up to four fifths of a hit (more of a small one), toughness helps against big ones
         const float armor = armorPoints();
         if (armor > 0.0f) {
@@ -711,9 +840,16 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
             amount *= 1.0f - g / 25.0f;
         }
     }
-    if (const int resistance = effectAmplifier("resistance"); resistance >= 0) {
+    // LivingEntity.getDamageAfterMagicAbsorb: a type with the bypasses_effects tag (starving) or bypasses_resistance tag (the void) takes no
+    // Resistance off the hit.
+    const bool bypassesEffects = cause != nullptr && std::string_view(cause) == "starve";
+    const bool bypassesResistance = kind == DamageKind::OutOfWorld;
+    if (const int resistance = effectAmplifier("resistance"); resistance >= 0 && !bypassesEffects && !bypassesResistance) {
         // ResistanceMobEffect: the hit is cut by a fifth a level (level IV takes everything).
+        const float beforeResistance = amount;
         amount *= std::max(0.0f, 1.0f - 0.2f * static_cast<float>(std::min(resistance, 4) + 1));
+        // The part it cut is the player's damage_resisted, in tenths of a point, and it is counted before a hit that is cut to nothing returns.
+        if (beforeResistance - amount > 0.0f) stats_["custom/damage_resisted"] += static_cast<std::int64_t>(std::lround((beforeResistance - amount) * 10.0f));
         if (amount <= 0.0f) return false;
     }
     // CombatRules.getDamageAfterMagicAbsorb with what the armor is enchanted with (EnchantmentHelper.getDamageProtection): a point of
@@ -751,10 +887,17 @@ bool GameSession::hurt(float amount, bool bypassCooldown, bool bypassArmor, Dama
     if (absorption_ > 0.0f) {
         const float absorbed = std::min(absorption_, applied);
         absorption_ -= absorbed;
+        stats_["custom/damage_absorbed"] += static_cast<std::int64_t>(std::lround(absorbed * 10.0f));
         applied -= absorbed;
         if (applied <= 0.0f) return true;
     }
     vitals_.health = std::max(0.0f, vitals_.health - applied);
+    // InfestedMobEffect.onMobHurt on the player: a tenth of the blows bring silverfish out beside them (Mobs::bodyHurt).
+    if (mobSim_ && !remote_) {
+        std::vector<std::string> ids;
+        for (const ActiveEffect& e : effects_) ids.push_back(e.id);
+        mobSim_->bodyHurt(player_.x, player_.y, player_.z, ids);
+    }
     if (cause != nullptr) {
         hurtCause_ = cause;
     } else {
@@ -772,6 +915,7 @@ bool GameSession::useTotem() {
     for (ItemStack* held : {&inventory_.selectedItem(), &inventory_.offhand()}) {
         if (held->isEmpty() || held->type().name != "totem_of_undying") continue;
         held->shrink(1);
+        advancementEvent("used_totem", {}, "totem_of_undying");
         if (held->isEmpty()) *held = ItemStack();
         vitals_.health = 1.0f;
         while (!effects_.empty()) removeEffect(std::string(effects_.front().id));
@@ -789,13 +933,40 @@ bool GameSession::useTotem() {
 // by what means, in centimetres, and every second the advancements are checked against what the player has.
 void GameSession::tickStatistics(bool jumped) {
     ++stats_["custom/play_time"];
+    if (player_.sneaking) ++stats_["custom/sneak_time"];
     ++stats_["custom/total_world_time"];
     ++stats_["custom/time_since_death"];
+    if (sleeping_) stats_["custom/time_since_rest"] = 0;
+    else ++stats_["custom/time_since_rest"];
     if (jumped) {
         ++stats_["custom/jump"];
         causeExhaustion(player_.sprinting ? 0.2f : 0.05f);  // Player.jumpFromGround
     }
     const std::array<double, 3> now = {player_.x, player_.y, player_.z};
+    if (statPositionKnown_ && ridingMobId_ >= 0 && mobSim_ && [&] { const Mob* m = mobSim_->find(ridingMobId_); return m != nullptr && std::string_view(m->species->id) == "happy_ghast"; }()) {
+        const double travelled = std::hypot(now[0] - statPosition_[0], now[1] - statPosition_[1], now[2] - statPosition_[2]);
+        if (travelled < 10.0) stats_["custom/happy_ghast_one_cm"] += std::llround(travelled * 100.0);
+    }
+    if (statPositionKnown_ && ridingMobId_ >= 0 && mobSim_ && [&] { const Mob* m = mobSim_->find(ridingMobId_); return m != nullptr && (std::string_view(m->species->id) == "horse" || std::string_view(m->species->id) == "donkey" || std::string_view(m->species->id) == "mule"); }()) {
+        const double travelled = std::hypot(now[0] - statPosition_[0], now[1] - statPosition_[1], now[2] - statPosition_[2]);
+        if (travelled < 10.0) stats_["custom/horse_one_cm"] += std::llround(travelled * 100.0);
+    }
+    if (statPositionKnown_ && ridingMobId_ >= 0 && mobSim_ && [&] { const Mob* m = mobSim_->find(ridingMobId_); return m != nullptr && std::string_view(m->species->id) == "strider"; }()) {
+        const double travelled = std::hypot(now[0] - statPosition_[0], now[1] - statPosition_[1], now[2] - statPosition_[2]);
+        if (travelled < 10.0) stats_["custom/strider_one_cm"] += std::llround(travelled * 100.0);
+    }
+    if (statPositionKnown_ && ridingMobId_ >= 0 && mobSim_ && [&] { const Mob* m = mobSim_->find(ridingMobId_); return m != nullptr && std::string_view(m->species->id) == "pig"; }()) {
+        const double travelled = std::hypot(now[0] - statPosition_[0], now[1] - statPosition_[1], now[2] - statPosition_[2]);
+        if (travelled < 10.0) stats_["custom/pig_one_cm"] += std::llround(travelled * 100.0);
+    }
+    if (statPositionKnown_ && ridingLocalMinecart()) {
+        const double travelled = std::hypot(now[0] - statPosition_[0], now[1] - statPosition_[1], now[2] - statPosition_[2]);
+        if (travelled < 10.0) stats_["custom/minecart_one_cm"] += std::llround(travelled * 100.0);
+    }
+    if (statPositionKnown_ && ridingLocalBoat()) {
+        const double travelled = std::hypot(now[0] - statPosition_[0], now[1] - statPosition_[1], now[2] - statPosition_[2]);
+        if (travelled < 10.0) stats_["custom/boat_one_cm"] += std::llround(travelled * 100.0);
+    }
     if (statPositionKnown_ && !riding() && !ridingLocalBoat() && !ridingLocalMinecart() && ridingMobId_ < 0) {
         const double dx = now[0] - statPosition_[0], dy = now[1] - statPosition_[1], dz = now[2] - statPosition_[2];
         const double flat = std::hypot(dx, dz);
@@ -805,13 +976,20 @@ void GameSession::tickStatistics(bool jumped) {
                 if (cm > 0) stats_[key] += cm;
             };
             // (Player.checkMovementStatistics: 0.01 of exhaustion a block in the water, 0.1 a block sprinting on the ground, none for walking, flying or falling)
-            if (player_.isUnderWater()) {
+            // The game checks swimming first, then the eyes in water, then the body in water (walking on the surface, wading).
+            if (player_.isSwimming()) {
+                add("custom/swim_one_cm", flat * 100.0);
+                causeExhaustion(0.01f * static_cast<float>(flat));
+            } else if (player_.isUnderWater()) {
                 add("custom/walk_under_water_one_cm", flat * 100.0);
                 causeExhaustion(0.01f * static_cast<float>(flat));
             } else if (player_.inWater) {
-                add("custom/swim_one_cm", flat * 100.0);
+                add("custom/walk_on_water_one_cm", flat * 100.0);
                 causeExhaustion(0.01f * static_cast<float>(flat));
-            } else if (player_.flying) add("custom/fly_one_cm", flat * 100.0);
+            } else if (player_.onClimbable()) {
+                if (dy > 0.0) add("custom/climb_one_cm", dy * 100.0);
+            } else if (player_.isFallFlying()) add("custom/aviate_one_cm", std::hypot(flat, dy) * 100.0);
+            else if (player_.flying) add("custom/fly_one_cm", flat * 100.0);
             else if (player_.onGround) {
                 if (player_.sprinting) {
                     add("custom/sprint_one_cm", flat * 100.0);
@@ -837,20 +1015,47 @@ void GameSession::checkAdvancements() {
         if (!stack.isEmpty()) context.items.insert(stack.type().name);
     }
     context.dimension = dimension_ == 1 ? "the_nether" : dimension_ == 2 ? "the_end" : "overworld";
+    context.y = player_.y;
+    for (const ActiveEffect& effect : effects_) context.effects.insert(effect.id);
+    if (const worldgen::OverworldGenerator* generator = activeGenerator(); generator != nullptr) {  // (Level.getBiome at the feet)
+        const std::string_view biome = generator->biomeNameAt(static_cast<int>(std::floor(player_.x)), static_cast<int>(std::floor(player_.y)), static_cast<int>(std::floor(player_.z)));
+        context.biome = biome.starts_with("minecraft:") ? std::string(biome.substr(10)) : std::string(biome);
+    }
     advancementTree_->evaluate(advancements_, context, [this](const AdvancementDef& d) {
         advancements_.erase(d.id);  // (grantAdvancement adds it again and tells the chat)
         grantAdvancement(d.id);
     });
 }
 
+void GameSession::advancementEvent(const char* trigger, const std::string& entity, const std::string& item, const std::string& block, const std::string& potion, const std::string& recipe, const std::string& lootTable, int value, double distance) {
+    if (!advancementTree_ || remote_) return;
+    advancementTree_->happened(advancements_, trigger, entity, item, block, [this](const AdvancementDef& d) {
+        advancements_.erase(d.id);  // (grantAdvancement adds it again and tells the chat)
+        grantAdvancement(d.id);
+    }, potion, recipe, lootTable, value, distance);
+}
+
 void GameSession::die() {
     ++stats_["custom/deaths"];
+    // OozingMobEffect.onMobRemoved on the player: slimes come out where they fell (Mobs::bodyDied).
+    if (mobSim_ && !remote_) {
+        std::vector<std::string> ids;
+        for (const ActiveEffect& e : effects_) ids.push_back(e.id);
+        mobSim_->bodyDied(player_.x, player_.y, player_.z, Player::kHeight, ids, gameRuleOn("mob_griefing"));
+    }
+    // LivingEntity.die: the killer's kind is counted as killed_by when the last mob to hit the player is still its credit (100 ticks).
+    if (!remote_ && !attackerSpecies_.empty() && gameTime_ - attackerTick_ < 100) addStat("killed_by/" + attackerSpecies_);
     for (auto& entry : objectives_) {  // the "deathCount" criterion counts by itself
         if (entry.second.criteria == "deathCount") ++entry.second.scores[services_.playerName];
     }
     stats_["custom/time_since_death"] = 0;
     dead_ = true;
+    deathTime_ = 0;
     deathRequested_ = true;
+    // NeutralMob.playerDied: with forgive_dead_players the neutral mobs angry at this player forgive it. Under universal_anger they have no one
+    // in particular (persistentAngerTarget is null), so nothing is forgiven then.
+    if (mobSim_ != nullptr && gameRuleOn("forgive_dead_players") && !gameRuleOn("universal_anger")) mobSim_->forgiveDeadPlayers();
+    deathScore_ = experienceScore(vitals_.level, vitals_.progress);  // (before the bar is emptied below)
     composeDeathMessage();
     // ServerPlayer.die: the pearls still in the air go with their thrower.
     if (gameRuleOn("ender_pearls_vanish_on_death")) std::erase_if(potions_, [](const LocalPotion& shot) { return shot.throwable == "ender_pearl"; });
@@ -881,15 +1086,34 @@ void GameSession::die() {
     }
 }
 
+void GameSession::spectateAfterDeath() {
+    dead_ = false;
+    deathRequested_ = false;
+    hurtTime_ = invulnerableTime_ = 0;
+    lastHurt_ = 0.0f;
+    if (info_.gameType != 3) setGameType(3);
+    else {
+        player_.canFly = true;
+        player_.spectator = true;
+        player_.flying = true;
+    }
+}
+
 void GameSession::respawn() {
+    if (info_.hardcore && !remote_) {  // hardcore has no second life: Spectate World is the way on
+        spectateAfterDeath();
+        return;
+    }
     if (remote_) {  // ServerboundClientCommandPacket PERFORM_RESPAWN: the server puts the player back (a position, the health, the inventory) and says so
         remote_->sendRespawn();
         dead_ = false;
+        deathTime_ = 0;
         vitals_.health = vitals_.maxHealth;
         hurtTime_ = invulnerableTime_ = 0;
         return;
     }
     dead_ = false;
+    deathTime_ = 0;
     vitals_.health = vitals_.maxHealth;
     vitals_.food = 20;
     vitals_.saturation = 5.0f;
@@ -1003,7 +1227,7 @@ void GameSession::tickHealth() {
         }
     } else if (vitals_.food <= 0) {
         if (++regenTimer_ >= 80) {
-            if (vitals_.health > 10.0f || difficulty_ == 3 || (vitals_.health > 1.0f && difficulty_ == 2)) hurt(1.0f, true, true, DamageKind::Generic, "starve");  // (starving ignores armor)
+            if (vitals_.health > 10.0f || difficulty_ == 3 || (vitals_.health > 1.0f && difficulty_ == 2)) hurt(1.0f, false, true, DamageKind::Generic, "starve");  // (starve: bypasses armor and effects, not the half-second window)
             regenTimer_ = 0;
         }
     } else {
@@ -1073,7 +1297,7 @@ void GameSession::tickBurning() {
             burnTicks_ = 0;
             playWorldSound("entity.generic.extinguish_fire", SoundSource::Players, 0.7f, 1.6f + (randomFloat() - randomFloat()) * 0.4f);
         } else {
-            if (burnTicks_ % 20 == 0 && fireDamage) hurt(1.0f, false, false, DamageKind::Fire, "onFire");
+            if (burnTicks_ % 20 == 0 && fireDamage) hurt(1.0f, false, true, DamageKind::Fire, "onFire");  // (on_fire bypasses armor)
             --burnTicks_;
         }
     }
@@ -1123,7 +1347,9 @@ void GameSession::tickFreezing() {
     }
     const bool canFreeze = !leather && info_.gameType != 3;  // (a spectator is not in a body that freezes)
     player_.freezeTime = powdersnow::freezeStep(player_.freezeTime, inPowderSnow, canFreeze);
-    if (powdersnow::freezeHurts(player_.freezeTime, gameTime_) && gameRuleOn("freeze_damage") && survivalBars()) hurt(1.0f, false, false, DamageKind::Generic, "freeze");
+    // FreezingMobEffect.applyEffectTick: LivingEntity.freezeForTicks(TICKS_ADDED = 1) each tick the effect runs, while the body can freeze.
+    if (canFreeze && hasEffect("freezing")) player_.freezeTime = std::min(player_.freezeTime + 1, powdersnow::kFreezeTicks);
+    if (powdersnow::freezeHurts(player_.freezeTime, gameTime_) && gameRuleOn("freeze_damage") && survivalBars()) hurt(hasEffect("freezing") ? 1.5f : 1.0f, false, true, DamageKind::Generic, "freeze");  // (freeze bypasses armor; FreezingMobEffect.DAMAGE_VALUE is 1.5)
 }
 
 std::optional<std::array<double, 3>> GameSession::pickupTarget(int id) const {

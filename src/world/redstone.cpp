@@ -55,6 +55,14 @@ bool endsWith(const std::string& s, const char* suffix) {
     return s.size() >= n && s.compare(s.size() - n, n, suffix) == 0;
 }
 
+// The sound family of a wooden button or plate (BlockSetType): bamboo, cherry and nether wood have their own; every other wood is "wooden".
+std::string woodSoundFamily(const std::string& name) {
+    if (startsWith(name, "bamboo")) return "bamboo_wood";
+    if (startsWith(name, "cherry")) return "cherry_wood";
+    if (startsWith(name, "crimson") || startsWith(name, "warped")) return "nether_wood";
+    return "wooden";
+}
+
 // The sound family of a door, trapdoor or gate by what it is made of: "block.wooden_door.open", "block.iron_trapdoor.close", "block.fence_gate.open" ...
 std::string openSound(const std::string& name, const char* what, bool open) {
     std::string family = "wooden";
@@ -105,6 +113,10 @@ struct InstrumentTable {
             "smooth_stone spawner stone stone_bricks stone_pressure_plate stonecutter sulfur sulfur_spike terracotta "
             "trial_spawner tube_coral_block tuff vault warped_nylium ");
         add("bass",
+            "oak_log spruce_log birch_log jungle_log acacia_log cherry_log dark_oak_log pale_oak_log mangrove_log poplar_log bamboo_block "
+            "stripped_oak_log stripped_spruce_log stripped_birch_log stripped_jungle_log stripped_acacia_log stripped_cherry_log "
+            "stripped_dark_oak_log stripped_pale_oak_log stripped_mangrove_log stripped_poplar_log stripped_bamboo_block stripped_mangrove_wood "
+            "crimson_stem warped_stem stripped_crimson_stem stripped_warped_stem "
             "acacia_door acacia_fence acacia_fence_gate acacia_hanging_sign acacia_planks acacia_pressure_plate "
             "acacia_shelf acacia_sign acacia_trapdoor acacia_wall_hanging_sign acacia_wall_sign acacia_wood "
             "bamboo_door bamboo_fence bamboo_fence_gate bamboo_hanging_sign bamboo_mosaic bamboo_planks "
@@ -142,7 +154,7 @@ struct InstrumentTable {
         add("bit",
             "emerald_block ");
         add("chime",
-            "packed_ice ");
+            "packed_ice packed_ice_bricks ice_crystal icicle");
         add("cow_bell",
             "soul_sand ");
         add("creeper",
@@ -1328,12 +1340,14 @@ void Redstone::setOpen(int x, int y, int z, Block b, bool open, bool powered, bo
 void Redstone::press(int x, int y, int z, Block b, bool on) {
     const Kind k = kindOf(b);
     host_.setBlock(x, y, z, registry_.with(b, "powered", on ? "true" : "false"));
+    // The click's family: a stone block's is "stone", a wood block's is its wood (BlockSetType: bamboo, cherry and nether wood have their own).
+    const std::string& name = registry_.type(b).name;
     if (k == kStoneButton || k == kWoodButton) {
-        snd(std::string("block.") + (k == kStoneButton ? "stone" : "wooden") + "_button.click_" + (on ? "on" : "off"), 0.3f, on ? 0.6f : 0.5f, x, y, z);
+        snd(std::string("block.") + (k == kStoneButton ? "stone" : woodSoundFamily(name)) + "_button.click_" + (on ? "on" : "off"), 0.3f, on ? 0.6f : 0.5f, x, y, z);
         vibrate(x, y, z, on ? vibration::blockActivate : vibration::blockDeactivate);
         if (on) schedule(x, y, z, k == kStoneButton ? 20 : 30);
     } else {
-        snd(std::string("block.") + (k == kStonePlate ? "stone" : "wooden") + "_pressure_plate.click_" + (on ? "on" : "off"), 0.3f, on ? 0.6f : 0.5f, x, y, z);
+        snd(std::string("block.") + (k == kStonePlate ? "stone" : woodSoundFamily(name)) + "_pressure_plate.click_" + (on ? "on" : "off"), 0.3f, on ? 0.6f : 0.5f, x, y, z);
     }
 }
 
@@ -1795,7 +1809,9 @@ void Redstone::runScheduled(int x, int y, int z) {
                     toggles.clear();
                     burned_.insert(pos);
                     host_.setBlock(x, y, z, registry_.with(b, "lit", "false"));
-                    snd("random.fizz", 0.5f, 1.5f, x, y, z);
+                    // (level event 1502 on the client: REDSTONE_TORCH_BURNOUT at 0.5, pitch 2.6 plus or minus 0.8 of two randoms)
+                    const float pitch = 2.6f + (static_cast<float>(rng_() % 1000) / 1000.0f - static_cast<float>(rng_() % 1000) / 1000.0f) * 0.8f;
+                    snd("block.redstone_torch.burnout", 0.5f, pitch, x, y, z);
                     schedule(x, y, z, 160);
                     return;
                 }
@@ -2018,16 +2034,17 @@ void Redstone::tick() {
 // TargetBlock.getRedstoneStrength: how near the middle of the face the hit was -- the two axes across that face, each half a block from its
 // middle at the rim and nothing at the middle, so 15 dead centre and 1 at the edge. Then updateRedstoneOutput: twenty ticks of it from an arrow,
 // eight from anything else, and a hit while that tick is already running leaves the block as it is (it does not start the count again).
-void Redstone::projectileHit(int x, int y, int z, double hitX, double hitY, double hitZ, int face, bool arrow) {
+int Redstone::projectileHit(int x, int y, int z, double hitX, double hitY, double hitZ, int face, bool arrow) {
     const Block b = block(x, y, z);
-    if (kindOf(b) != kTarget || face < 0 || face > 5) return;
+    if (kindOf(b) != kTarget || face < 0 || face > 5) return 0;
     const auto frac = [](double v) { return v - std::floor(v); };
     const double dx = std::fabs(frac(hitX) - 0.5), dy = std::fabs(frac(hitY) - 0.5), dz = std::fabs(frac(hitZ) - 0.5);
     const double across = face / 2 == kU / 2 ? std::max(dx, dz) : face / 2 == kS / 2 ? std::max(dx, dy) : std::max(dy, dz);
     const int strength = std::max(1, static_cast<int>(std::ceil(15.0 * std::clamp((0.5 - across) / 0.5, 0.0, 1.0))));
-    if (scheduled_.count({x, y, z}) != 0) return;  // (LevelTickAccess.hasScheduledTick: a hit does not restart the count)
+    if (scheduled_.count({x, y, z}) != 0) return strength;  // (LevelTickAccess.hasScheduledTick: a hit does not restart the count)
     host_.setBlock(x, y, z, registry_.with(b, "power", std::to_string(strength)));
     schedule(x, y, z, arrow ? 20 : 8);
+    return strength;
 }
 
 // BlockBehaviour.onExplosionHit with Explosion.BlockInteraction.TRIGGER_BLOCK (Explosion.canTriggerBlocks). Only the blocks that

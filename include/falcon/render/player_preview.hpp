@@ -13,6 +13,7 @@
 namespace falcon {
 
 class ResourceManager;
+struct HeldItemInHand;
 
 // The player drawn in the inventory screens (the game's InventoryScreen.extractEntityInInventoryFollowsMouse): the real player model
 // (`entity-models.json`) wearing the default skin, standing in a box with its body and head turned towards the mouse, drawn by the CPU
@@ -34,6 +35,8 @@ public:
         bool slim = false;
         // What is worn: head, chest, legs, feet, as item names ("iron_helmet"); empty for nothing.
         std::array<std::string, 4> armor{};
+        // The selected item as 3D geometry in the right hand. Null or empty: empty hand.
+        const HeldItemInHand* held = nullptr;
     };
 
     // Null (and `error`) when the model or the skin cannot be read.

@@ -61,7 +61,7 @@ bool GameSession::useRespawnAnchor(ItemStack& stack, const BlockHit& hit) {
     if (charges == 0) return false;
     if (dimension_ != 1) {
         setBlock(hit.x, hit.y, hit.z, Block::Air);
-        if (physics_) physics_->explode(where[0], where[1], where[2], 5.0f, true);
+        if (physics_) physics_->explodeByBlock(where[0], where[1], where[2], 5.0f, true);
         return true;
     }
     spawn_ = {hit.x + 0.5, hit.y + 1.0, hit.z + 0.5};
@@ -108,7 +108,7 @@ void GameSession::explodeBed(int x, int y, int z) {
     const int dx = facing == "east" ? sign : facing == "west" ? -sign : 0, dz = facing == "south" ? sign : facing == "north" ? -sign : 0;
     setBlock(x, y, z, Block::Air);
     setBlock(x + dx, y, z + dz, Block::Air);
-    if (physics_) physics_->explode(x + 0.5, y + 0.5, z + 0.5, 5.0f, true);
+    if (physics_) physics_->explodeByBlock(x + 0.5, y + 0.5, z + 0.5, 5.0f, true);
 }
 
 // CauldronInteraction's WATER entries for BannerItem and ShulkerBoxBlock: the water takes a banner's last pattern off, or a box's colour,
@@ -123,6 +123,7 @@ bool GameSession::washInCauldron(ItemStack& stack, const BlockHit& hit) {
         const cauldron::Contents before = cauldron::contentsOf(*registry_, at);
         if (before.level >= cauldron::kMaxLevel) return false;
         setBlock(hit.x, hit.y, hit.z, cauldron::stateOf(*registry_, {cauldron::Fill::Water, before.level + 1}));
+        addStat("custom/use_cauldron");  // CauldronInteractions: a bottle of water poured in is use_cauldron, not fill_cauldron
         const std::array<double, 3> pour = {hit.x + 0.5, hit.y + 0.5, hit.z + 0.5};
         playWorldSound("item.bottle.empty", SoundSource::Blocks, 1.0f, 1.0f, &pour);
         if (const auto bottle = itemRegistry().find("glass_bottle"); bottle && !creative()) stack = ItemStack(*bottle, 1);
@@ -153,6 +154,7 @@ bool GameSession::washInCauldron(ItemStack& stack, const BlockHit& hit) {
         event = "item.dye.use";
     }
     if (event == nullptr) return false;
+    addStat(name.ends_with("_shulker_box") ? "custom/clean_shulker_box" : name.ends_with("_banner") ? "custom/clean_banner" : "custom/clean_armor");
     const cauldron::Contents before = cauldron::contentsOf(*registry_, at);
     const cauldron::Contents after = before.level > 1 ? cauldron::Contents{cauldron::Fill::Water, before.level - 1} : cauldron::Contents{};
     setBlock(hit.x, hit.y, hit.z, cauldron::stateOf(*registry_, after));
@@ -237,6 +239,46 @@ bool GameSession::useShelf(ItemStack& stack, const BlockHit& hit) {
     return true;
 }
 
+// ShelfBlock.useItemOn (the main hand, a shelf that is not powered): the front has one row of three places, and ShelfBlock.getHitSlot picks the one aimed
+// at by the column the hit is in, across the face from the left as it is looked at. A held item goes into that place (one of the stack, as the game
+// puts one) and what was there comes into the hand (swapSingleItem); an empty hand takes what is there. A powered shelf is swapped from the hotbar
+// instead, which is not made here, and it is left alone.
+bool GameSession::useShelfBlock(ItemStack& stack, const BlockHit& hit) {
+    const Block shelf = renderer_.level().block(hit.x, hit.y, hit.z);
+    if (registry_->type(shelf).name != "shelf") return false;
+    const std::string_view facing = registry_->get(shelf, "facing");
+    const int front = facing == "east" ? kEast : facing == "west" ? kWest : facing == "south" ? kSouth : kNorth;
+    if (hit.face != front) return false;
+    if (registry_->get(shelf, "powered") == "true") return false;
+    const std::array<double, 3> at = hitPoint(hit);
+    const double x = at[0] - hit.x, z = at[2] - hit.z;
+    const double across = front == kNorth ? 1.0 - x : front == kSouth ? x : front == kWest ? z : 1.0 - z;
+    const int slot = across < 1.0 / 3.0 ? 0 : across < 2.0 / 3.0 ? 1 : 2;  // (getSection(across, 3), clamped to the three places)
+    BlockStorage& storage = storages_.ensure({hit.x, hit.y, hit.z}, StorageKind::Shelf);
+    ItemStack& place = storage.items.item(slot);
+    const std::array<double, 3> where = {hit.x + 0.5, hit.y + 0.5, hit.z + 0.5};
+    if (stack.isEmpty()) {
+        if (place.isEmpty()) return false;
+        ItemStack out = place;
+        place = ItemStack();
+        takeInHand(stack, std::move(out));
+        playWorldSound("block.shelf.take_item", SoundSource::Blocks, 1.0f, 1.0f, &where);
+        return true;
+    }
+    if (place.isEmpty()) {
+        place = stack.copyWithCount(1);
+        useUpOne(stack);
+        playWorldSound("block.shelf.place_item", SoundSource::Blocks, 1.0f, 1.0f, &where);
+        return true;
+    }
+    ItemStack out = place;
+    place = stack.copyWithCount(1);
+    useUpOne(stack);
+    takeInHand(stack, std::move(out));
+    playWorldSound("block.shelf.single_swap", SoundSource::Blocks, 1.0f, 1.0f, &where);
+    return true;
+}
+
 // DecoratedPotBlock.useItemOn: a pot takes one item at a time of one kind, up to a stack of it; anything else only makes it wobble.
 bool GameSession::usePot(ItemStack& stack, const BlockHit& hit) {
     if (registry_->type(renderer_.level().block(hit.x, hit.y, hit.z)).name != "decorated_pot") return false;
@@ -281,6 +323,7 @@ bool GameSession::useJukebox(ItemStack& stack, int x, int y, int z) {
     useUpOne(stack);
     setBlock(x, y, z, registry_->with(box, "has_record", "true"));
     playWorldSound(song, SoundSource::Records, 4.0f, 1.0f, &where);
+    addStat("custom/play_record");
     particles_.spawnNamed("note", x + 0.5, y + 1.2, z + 0.5, randomFloat(), 0.0, 0.0);
     return true;
 }

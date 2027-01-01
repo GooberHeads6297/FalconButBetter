@@ -39,6 +39,9 @@ enum class DispenseKind : std::uint8_t {
     SpawnMob,     // a spawn egg or an armour stand: what it holds appears in the cell in front (SpawnEggItemBehavior)
     Rocket,       // firework_rocket: set off along the facing
     Equip,        // armour put on the player or a mob in front (EquipmentDispenseItemBehavior); thrown out with nobody there
+    Brush,        // brush: a grown armadillo in front gives up a scute, and the brush wears by sixteen (BrushArmadilloDispenseBehavior)
+    CarvedPumpkin, // carved_pumpkin: set down in an empty cell where a snow or iron golem's base stands, and the golem is made (SpawnGolemFromCarvedPumpkinDispenseBehavior)
+    WitherSkull,  // wither_skeleton_skull: set down turned to the facing where a wither's base stands, and the wither is made if it completes (SpawnWitherFromWitherSkeletonSkullDispenseBehavior)
 };
 
 // The behaviour an item has in a dispenser, looked up by its name without the namespace ("arrow", "bone_meal" ...), which
@@ -75,6 +78,8 @@ struct DispenseWorld {
     std::function<Block(int, int, int)> block;         // the block at a cell (Air past the edge of the world)
     std::function<bool(int, int, int)> canPlaceFire;   // BlockPhysics::canPlaceFireAt
     std::function<bool(int, int, int)> canBoneMeal;    // BlockPhysics::canBoneMeal
+    std::function<bool(int, int, int)> canSpawnGolem;  // a snow or iron golem's base stands with its head in that cell (CarvedPumpkinBlock.canSpawnGolem)
+    std::function<bool(int, int, int)> canSpawnWither; // WitherSkullBlock.canSpawnMob: a wither's base stands with its head in that cell, not peaceful
     std::function<float()> random;                     // a number in [0, 1), for the six degrees of scatter a shot has
 };
 

@@ -48,7 +48,7 @@ public:
     // A block that is the lower half of a two-block-high block (tall grass, a door ...); its upper half is `upperHalf(block)`.
     [[nodiscard]] bool isLowerHalf(Block block) const;
     [[nodiscard]] Block upperHalf(Block lower) const;
-    [[nodiscard]] bool isDoubleHalf(Block block) const;  // lower or upper
+    [[nodiscard]] bool isDoubleHalf(Block block) const;  // lower/upper, or a bed's head/foot
     // A block class that places two halves (DoublePlantBlock: tall grass, tall flowers, small dripleaf, tall seagrass, pitcher crop).
     [[nodiscard]] bool isDoublePlant(Block block) const;
     // A plant that needs its soil under it (anything with a rule above).

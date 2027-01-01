@@ -10,19 +10,24 @@
 // GameSession: the status effects on the player. Eating a golden apple or drinking a potion gives them (the consumable component's on_consume_effects, read into the
 // item's data), a hand-made one can be given with --effect, and each tick they count down and do what they do.
 //
-// Done: speed, slowness and jump boost (the movement attributes), strength (the attack damage), haste and mining fatigue (the dig speed), regeneration, poison,
+// Done: speed, slowness and jump boost (the movement attributes), strength and weakness (the attack damage), haste and mining fatigue (the dig speed), regeneration, poison,
 // wither, hunger, absorption, instant health, instant damage, saturation, resistance, fire resistance, water breathing (drowning), health boost (the hearts),
 // levitation and slow falling (the fall, in Player::travelInAir), dolphin's grace (water movement), night vision, blindness and darkness (the light and the fog),
 // invisibility (the body in third person) and luck (the loot tables' weights).
 // Kept and shown with an icon but doing nothing yet: nausea, glowing, conduit power, hero of the village, breath of the nautilus, bad omen, trial omen, raid omen,
-// infested, oozing, weaving, wind charged, weakness and the rest of the game's 40.
+// infested, oozing, weaving, wind charged and the rest of the game's 40.
 
 namespace falcon {
 
 // LivingEntity.addEffect and the effect classes: the effects whose whole work happens when they are given rather than while they run.
 namespace {
 
-constexpr int kMaxAmplifier = 4;  // (the intervals halve with the level, so anything past IV makes the game's own arithmetic useless)
+// MobEffect.shouldApplyEffectTickThisTick: a tick comes when the effect's remaining duration divides by its interval, and the interval halves with each
+// level (from level VI it is 0, and the tick comes every time).
+bool effectTickDue(int remaining, int interval, int amplifier) {
+    const int every = amplifier >= 31 ? 0 : (interval >> amplifier);
+    return every <= 0 || remaining % every == 0;
+}
 
 bool isInstant(const std::string& id) {
     return id == "instant_health" || id == "instant_damage" || id == "saturation";
@@ -34,14 +39,14 @@ void GameSession::addEffect(const std::string& id, int durationTicks, int amplif
     if (id.empty()) return;
     amplifier = std::clamp(amplifier, 0, 255);
     // The three that happen at once: InstantHealthMobEffect heals 4 << amplifier, InstantDamageMobEffect hurts for 6 << amplifier (through armor, as magic damage),
-    // and SaturationMobEffect fills the player up by a point of food and a point of saturation per level.
+    // and SaturationMobEffect fills the player up by a point of food and two points of saturation per level (FoodData.eat with the level as nutrition and a modifier of 1, which FoodConstants.saturationByModifier doubles).
     if (isInstant(id)) {
         if (!remote_ && !dead_) {
             if (id == "instant_health") vitals_.health = std::min(vitals_.maxHealth, vitals_.health + static_cast<float>(4 << std::min(amplifier, 10)));
             else if (id == "instant_damage") hurt(static_cast<float>(6 << std::min(amplifier, 10)), false, true, DamageKind::Generic, "magic");
             else {
                 vitals_.food = std::min(20, vitals_.food + amplifier + 1);
-                vitals_.saturation = std::min(static_cast<float>(vitals_.food), vitals_.saturation + static_cast<float>(amplifier + 1));
+                vitals_.saturation = std::min(static_cast<float>(vitals_.food), vitals_.saturation + 2.0f * static_cast<float>(amplifier + 1));
             }
         }
         return;
@@ -82,9 +87,9 @@ int GameSession::effectAmplifier(const std::string& id) const {
 }
 
 // The attributes an effect changes, worked out from the player's own each time one comes or goes (LivingEntity.onEffectUpdated recomputes the modifiers).
-// Movement speed is multiplied: +20% a level of Speed, -15% a level of Slowness (the game's own multiply_total modifiers); Jump Boost adds 0.1 a level.
-// Dolphin's Grace is WATER_MOVEMENT_EFFICIENCY set to 1 (the "effect.dolphins_grace" modifier, ADD_VALUE), which is what lets a swimmer keep their speed
-// under water; Health Boost is MAX_HEALTH +4 a level, so the hearts go up and, when it ends, the game takes off whatever was above the new maximum.
+// Movement speed is multiplied: +20% a level of Speed, -15% a level of Slowness (the game's own multiply_total modifiers); Jump Boost adds 0.1 a level to the jump and a block a level to the safe fall distance.
+// Dolphin's Grace sets the swimmer's slow factor to 0.96 in the water (LivingEntity.travelInWater; the effect has no attribute), which is what lets a swimmer keep
+// their speed under water; Health Boost is MAX_HEALTH +4 a level, so the hearts go up and, when it ends, the game takes off whatever was above the new maximum.
 // Levitation and slow falling are not attributes: the session hands them to the body, which does the falling.
 void GameSession::applyEffectAttributes() {
     const int speed = effectAmplifier("speed");
@@ -95,7 +100,9 @@ void GameSession::applyEffectAttributes() {
     if (slow >= 0) movement *= 1.0 - 0.15 * (slow + 1);
     player_.attributes.movementSpeed = movement;
     player_.attributes.jumpStrength = baseJumpStrength_ + (jump >= 0 ? 0.1 * (jump + 1) : 0.0);
-    player_.attributes.waterMovementEfficiency = hasEffect("dolphins_grace") ? 1.0 : 0.0;
+    // SAFE_FALL_DISTANCE: the player starts at 3 blocks and jump boost adds one a level (the effect's ADD_VALUE, scaled by its level).
+    player_.attributes.safeFallDistance = 3.0 + (jump >= 0 ? static_cast<double>(jump + 1) : 0.0);
+    player_.dolphinsGrace = hasEffect("dolphins_grace");
     player_.slowFalling = hasEffect("slow_falling");
     player_.levitation = effectAmplifier("levitation");
     vitals_.maxHealth = effectMaxHealth(effectAmplifier("health_boost"));
@@ -125,16 +132,15 @@ float GameSession::effectLightScale() const {
     return scale;
 }
 
-// The luck the loot tables roll with (LootPoolEntryContainer.getWeight): 1 a level of Luck, 0 without it.
+// The luck the loot tables roll with (LootPoolEntryContainer.getWeight): 1 a level of Luck, less a level of Unluck (LUCK -1 a level), 0 without either.
 float GameSession::lootLuck() const {
-    return effectLuck(effectAmplifier("luck"));
+    return effectLuck(effectAmplifier("luck")) - effectLuck(effectAmplifier("unluck"));
 }
 
 // The effects' own tick, once a game tick. The intervals are the game's: regeneration heals a point every 50 ticks (halved a level), poison hurts a point every 25
 // without ever finishing the player off, wither a point every 40 (which can), and hunger adds a little exhaustion every tick.
 void GameSession::tickEffects() {
     if (effects_.empty()) return;
-    ++effectTicks_;
     if (!dead_) {
         const ActiveEffect& shown = effects_[static_cast<std::size_t>(randomInt(static_cast<int>(effects_.size())))];
         effectSwirl(player_.x, player_.y, player_.z, 0.6, 1.8, static_cast<std::uint32_t>(mobEffectColor(shown.id)), hasEffect("invisibility"), shown.ambient);
@@ -142,14 +148,14 @@ void GameSession::tickEffects() {
     bool changed = false;
     for (auto it = effects_.begin(); it != effects_.end();) {
         const std::string id = it->id;
-        const int amplifier = std::min(it->amplifier, kMaxAmplifier);
+        const int amplifier = it->amplifier;
         if (!remote_ && !dead_) {
             if (id == "regeneration") {
-                if (effectTicks_ % (50 >> amplifier) == 0 && vitals_.health < vitals_.maxHealth) vitals_.health = std::min(vitals_.maxHealth, vitals_.health + 1.0f);
+                if (effectTickDue(it->duration, 50, amplifier) && vitals_.health < vitals_.maxHealth) vitals_.health = std::min(vitals_.maxHealth, vitals_.health + 1.0f);
             } else if (id == "poison") {
-                if (effectTicks_ % (25 >> amplifier) == 0 && vitals_.health > 1.0f) hurt(1.0f, true, true, DamageKind::Generic, "magic");
+                if (effectTickDue(it->duration, 25, amplifier) && vitals_.health > 1.0f) hurt(1.0f, false, true, DamageKind::Generic, "magic");  // (poison: magic, no cooldown bypass)
             } else if (id == "wither") {
-                if (effectTicks_ % (40 >> amplifier) == 0) hurt(1.0f, true, true, DamageKind::Generic, "wither");
+                if (effectTickDue(it->duration, 40, amplifier)) hurt(1.0f, false, true, DamageKind::Generic, "wither");
             } else if (id == "hunger") {
                 causeExhaustion(0.005f * static_cast<float>(amplifier + 1));
             }

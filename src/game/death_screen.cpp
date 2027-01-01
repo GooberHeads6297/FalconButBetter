@@ -3,13 +3,18 @@
 #include "falcon/game/game_session.hpp"
 
 #include <algorithm>
+#include <string>
 
 namespace falcon {
 
 void DeathScreen::init() {
-    // DeathScreen: the buttons are 200 wide, a quarter of the height plus 72 and 96 down.
-    addButton(text("deathScreen.respawn"), {width_ / 2 - 100, height_ / 4 + 72, 200, 20}, [this] {
-        if (services_.session != nullptr) services_.session->respawn();
+    // DeathScreen: the buttons are 200 wide, a quarter of the height plus 72 and 96 down. Hardcore has no Respawn: the first button is Spectate World.
+    const bool hardcore = services_.session != nullptr && services_.session->hardcore();
+    addButton(text(hardcore ? "deathScreen.spectate" : "deathScreen.respawn"), {width_ / 2 - 100, height_ / 4 + 72, 200, 20}, [this] {
+        if (services_.session != nullptr) {
+            if (services_.session->hardcore()) services_.session->spectateAfterDeath();
+            else services_.session->respawn();
+        }
         navigator_.pop();
     });
     addButton(text("deathScreen.titleScreen"), {width_ / 2 - 100, height_ / 4 + 96, 200, 20}, [this] {
@@ -36,20 +41,22 @@ void DeathScreen::render(GuiGraphics& graphics, int mouseX, int mouseY, const Fr
         }
         graphics.fill(0, y, width_, y + 1, color);
     }
-    // The title at double size, centred at a quarter... y = 30 in the doubled space, then the score.
+    // The title at double size, centred at a quarter... y = 30 in the doubled space, then the score. Hardcore is Game Over.
     graphics.pushPose();
     graphics.pose().scale(2.0f);
-    const std::string title = text("deathScreen.title");
+    const bool hardcore = services_.session != nullptr && services_.session->hardcore();
+    const std::string title = text(hardcore ? "deathScreen.title.hardcore" : "deathScreen.title");
     graphics.text(title, static_cast<float>(width_) / 4.0f - static_cast<float>(graphics.textWidth(title)) / 2.0f, 30.0f, kWhite);
     graphics.popPose();
     if (services_.session != nullptr) {  // what did it, between the title and the score (DeathScreen.causeOfDeath)
         const std::string& cause = services_.session->deathMessage();
         if (!cause.empty()) graphics.text(cause, static_cast<float>(width_) / 2.0f - static_cast<float>(graphics.textWidth(cause)) / 2.0f, 85.0f, kWhite);
     }
+    const std::string score = services_.session != nullptr ? std::to_string(services_.session->deathScore()) : "0";
     const std::string label = text("deathScreen.score") + ": ";  // "Score: " in white, the score itself in yellow
-    const int x = width_ / 2 - (graphics.textWidth(label) + graphics.textWidth("0")) / 2;
+    const int x = width_ / 2 - (graphics.textWidth(label) + graphics.textWidth(score)) / 2;
     graphics.text(label, static_cast<float>(x), 100.0f, kWhite);
-    graphics.text("0", static_cast<float>(x + graphics.textWidth(label)), 100.0f, 0xFFFFFF55u);
+    graphics.text(score, static_cast<float>(x + graphics.textWidth(label)), 100.0f, 0xFFFFFF55u);
     Screen::render(graphics, mouseX, mouseY, time);
 }
 

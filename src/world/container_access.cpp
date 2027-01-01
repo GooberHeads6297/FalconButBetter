@@ -29,7 +29,10 @@ bool holdsPlainItems(StorageKind kind) {
         case StorageKind::ChiseledBookshelf:
         case StorageKind::DecoratedPot:
         case StorageKind::Jukebox:
-        case StorageKind::Campfire: return false;
+        case StorageKind::Campfire:
+        case StorageKind::EndGateway:
+        case StorageKind::Brushable:
+        case StorageKind::Shelf: return false;
     }
     return false;
 }

@@ -41,6 +41,26 @@ bool findWitherPattern(const Level& level, int x, int y, int z, WitherPattern& o
     return false;
 }
 
+bool witherBaseAt(const Level& level, int x, int y, int z) {
+    const BlockRegistry& registry = blockRegistry();
+    const auto soul = [&](int bx, int by, int bz) {
+        const std::string_view n = registry.type(level.block(bx, by, bz)).name;
+        return n == "soul_sand" || n == "soul_soil";
+    };
+    for (int axis = 0; axis < 2; ++axis) {
+        const int ax = axis == 0 ? 1 : 0, az = axis == 0 ? 0 : 1;
+        for (int shift = -1; shift <= 1; ++shift) {  // (the head may be any of the three cells of the top row)
+            const int cx = x + ax * shift, cz = z + az * shift;
+            bool whole = true;
+            for (int i = -1; i <= 1 && whole; ++i) whole = soul(cx + ax * i, y - 1, cz + az * i);
+            if (!whole || !soul(cx, y - 2, cz)) continue;
+            if (!registry.isAir(level.block(cx - ax, y - 2, cz - az)) || !registry.isAir(level.block(cx + ax, y - 2, cz + az))) continue;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool findGolemPattern(const Level& level, int x, int y, int z, GolemPattern& out) {
     const BlockRegistry& registry = blockRegistry();
     const auto is = [&](int bx, int by, int bz, std::string_view name) { return std::string_view(registry.type(level.block(bx, by, bz)).name) == name; };

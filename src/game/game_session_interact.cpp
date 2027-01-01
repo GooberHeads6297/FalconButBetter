@@ -19,17 +19,17 @@ float compostChance(const std::string& item) {
         return false;
     };
     if (any({"cake", "pumpkin_pie"})) return 1.0f;
-    if (any({"baked_potato", "bread", "cookie", "hay_block", "brown_mushroom_block", "red_mushroom_block", "mushroom_stem", "nether_wart_block", "warped_wart_block",
-             "flowering_azalea", "pitcher_plant", "torchflower"})) return 0.85f;
+    if (any({"baked_potato", "bread", "cookie", "hay_block", "brown_mushroom_block", "red_mushroom_block", "nether_wart_block", "warped_wart_block",
+             "flowering_azalea", "pitcher_plant", "torchflower", "straw_bed"})) return 0.85f;
     if (any({"apple", "azalea", "beetroot", "big_dripleaf", "carrot", "cocoa_beans", "crimson_fungus", "warped_fungus", "crimson_roots", "warped_roots", "fern", "large_fern",
              "lily_pad", "melon", "moss_block", "brown_mushroom", "red_mushroom", "nether_wart", "potato", "pumpkin", "carved_pumpkin", "sea_pickle", "shroomlight",
              "spore_blossom", "wheat", "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "red_tulip", "orange_tulip", "white_tulip", "pink_tulip", "oxeye_daisy",
-             "cornflower", "lily_of_the_valley", "wither_rose", "sunflower", "lilac", "rose_bush", "peony"})) return 0.65f;
+             "cornflower", "lily_of_the_valley", "wither_rose", "sunflower", "lilac", "rose_bush", "peony", "mushroom_stem", "closed_eyeblossom", "open_eyeblossom", "pale_moss_block", "shelf_mushroom"})) return 0.65f;
     if (any({"cactus", "dried_kelp_block", "flowering_azalea_leaves", "glow_lichen", "melon_slice", "nether_sprouts", "sugar_cane", "tall_grass", "twisting_vines", "vine",
              "weeping_vines"})) return 0.5f;
     if (item.ends_with("_leaves") || item.ends_with("_sapling") || item.ends_with("_seeds") ||
         any({"dried_kelp", "glow_berries", "sweet_berries", "short_grass", "hanging_roots", "kelp", "mangrove_propagule", "mangrove_roots", "moss_carpet", "pink_petals",
-             "seagrass", "small_dripleaf"})) return 0.3f;
+             "seagrass", "small_dripleaf", "bush", "cactus_flower", "firefly_bush", "leaf_litter", "pale_hanging_moss", "pale_moss_carpet", "pitcher_pod", "red_shrub", "short_dry_grass", "tall_dry_grass", "wildflowers"})) return 0.3f;
     return 0.0f;
 }
 
@@ -150,7 +150,8 @@ bool GameSession::useItemOnBlock(ItemStack& stack, const BlockHit& hit) {
         return true;
     }
     // AxeItem.useOn on copper: the wax comes off first, then a stage of the weathering.
-    if (item.ends_with("_axe") && block.find("copper") != std::string::npos) {
+    // (the lightning rod is scraped like the copper: axe.json has exposed_lightning_rod -> lightning_rod and so on)
+    if (item.ends_with("_axe") && (block.find("copper") != std::string::npos || block.find("lightning_rod") != std::string::npos)) {
         std::string into;
         const bool waxed = block.starts_with("waxed_");
         if (waxed) {
@@ -178,11 +179,16 @@ bool GameSession::useItemOnBlock(ItemStack& stack, const BlockHit& hit) {
     if (useRespawnAnchor(stack, hit)) return true;
     if (washInCauldron(stack, hit)) return true;
     if (handFree && useShelf(stack, hit)) return true;
+    if (handFree && useShelfBlock(stack, hit)) return true;
     if (handFree && usePot(stack, hit)) return true;
-    if (handFree && useCampfire(stack, hit)) return true;
+    if (handFree && useCampfire(stack, hit)) {
+        addStat("custom/interact_with_campfire");
+        return true;
+    }
     // BellBlock.useWithoutItem: a hand on the side of the bell rings it (the top of a standing one and the posts do not).
     if (block == "bell" && handFree && hit.face != kDown && hit.face != kUp) {
         playWorldSound("block.bell.use", SoundSource::Blocks, 2.0f, 1.0f, &where);
+        addStat("custom/bell_ring");
         return true;
     }
     // CakeBlock.useItemOn: a candle stuck into a cake nobody has cut yet.
@@ -200,6 +206,7 @@ bool GameSession::useItemOnBlock(ItemStack& stack, const BlockHit& hit) {
             vitals_.food = std::min(20, vitals_.food + 2);
             vitals_.saturation = std::min(vitals_.saturation + 0.4f, static_cast<float>(vitals_.food));
             setBlock(x, y, z, registry_->with(*cake, "bites", "1"));
+            addStat("custom/eat_cake_slice");
             popItem(block.substr(0, block.size() - 5).c_str(), 1, x, y, z);
             return true;
         }
@@ -208,6 +215,7 @@ bool GameSession::useItemOnBlock(ItemStack& stack, const BlockHit& hit) {
     if (block == "cake" && handFree && (creative() || vitals_.food < 20)) {
         vitals_.food = std::min(20, vitals_.food + 2);
         vitals_.saturation = std::min(vitals_.saturation + 0.4f, static_cast<float>(vitals_.food));
+        addStat("custom/eat_cake_slice");
         const int bites = std::atoi(std::string(registry_->get(clicked, "bites")).c_str());
         setBlock(x, y, z, bites < 6 ? registry_->with(clicked, "bites", std::to_string(bites + 1)) : Block::Air);
         return true;
@@ -218,6 +226,7 @@ bool GameSession::useItemOnBlock(ItemStack& stack, const BlockHit& hit) {
         if (const auto full = registry_->find(potted)) {
             setBlock(x, y, z, *full);
             useUpOne(stack);
+            addStat("custom/pot_flower");
             return true;
         }
     }
@@ -319,7 +328,9 @@ bool GameSession::compostInto(int x, int y, int z, const std::string& item) {
 bool GameSession::waxCopper(int x, int y, int z) {
     const Block at = renderer_.level().block(x, y, z);
     const std::string& name = registry_->type(at).name;
-    if (name.find("copper") == std::string::npos || name.starts_with("waxed_")) return false;
+    // (the lightning rod is copper too, though its name does not say so: honeycomb.json waxes it and its two weathered stages)
+    const bool copperLike = name.find("copper") != std::string::npos || name.find("lightning_rod") != std::string::npos;
+    if (!copperLike || name.starts_with("waxed_")) return false;
     const auto waxed = registry_->find("waxed_" + name);
     if (!waxed) return false;
     setBlock(x, y, z, sameShape(at, *waxed));
@@ -329,10 +340,10 @@ bool GameSession::waxCopper(int x, int y, int z) {
     return true;
 }
 
-void GameSession::sparkleFaces(const char* particle, int x, int y, int z) {
+void GameSession::sparkleFaces(const char* particle, int x, int y, int z, int first, int spread) {
     for (int face = 0; face < 6; ++face) {
         const int axis = face / 2, side = face % 2 == 0 ? -1 : 1;
-        for (int i = 0; i < 3 + randomInt(3); ++i) {
+        for (int i = 0; i < first + randomInt(spread); ++i) {
             double at[3] = {x + static_cast<double>(randomFloat()), y + static_cast<double>(randomFloat()), z + static_cast<double>(randomFloat())};
             at[axis] = (axis == 0 ? x : axis == 1 ? y : z) + 0.5 + 0.55 * side;
             particles_.spawnNamed(particle, at[0], at[1], at[2], randomFloat() - 0.5, randomFloat() - 0.5, randomFloat() - 0.5);

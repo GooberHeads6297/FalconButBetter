@@ -1,8 +1,17 @@
 # Falcon vs Vanilla Minecraft 26.3/26.4 — Parity Gap Report
 
-Read-only audit from `docs/` (newest: `GAMEPLAY.md`) plus spot checks in `src/`. Date: 2026-12-28.
+Read-only audit from `docs/` plus spot checks in `src/`. First written 2026-12-28; updated 2027-01-01 after the parity batch (see "New since the audit" below).
 
 Caveat: the docs are partly stale or self-contradictory; exact conflicts are listed at the end. Items marked "written, not built/run/captured yet" or sounds/particles "wired but unheard/unseen" are **unverified**, not confirmed parity.
+
+## New since the audit
+
+This batch compiles but has **not been run in game, and the test suites were not run on it**: treat all of it as unverified.
+
+- Mobs: per-species sounds, experience, eye heights, drops with Looting, spawn rules, and many of the model animations; phantoms, wandering traders and pillager patrols spawn; tropical fish patterns, llama carpets, wolf armour and mob-worn skulls are drawn.
+- Blocks and items: block sounds, loot table functions, armor stands, shelves, brushed items, spawner mobs, the End gateway beam, minecart cargo and behaviour, bundle sounds, axolotl and tadpole buckets, armour wearing down.
+- Advancements and statistics: many more triggers and counters.
+- Particles, status effects, game rules, death messages and tooltips: a large number of smaller fixes.
 
 ## Worlds, menus, saving
 
@@ -19,7 +28,7 @@ Caveat: the docs are partly stale or self-contradictory; exact conflicts are lis
 - Overworld is close but not exact: ~93.8% terrain match generator-only (98.8% surface columns); biome ties remain; ore positions not seed-exact; placed features, ores/blobs, dripstone, trees/leaf litter and structures differ. Trees and some large growths are approximations.
 - **Nether/End terrain and Nether caves were never compared against the real game**; End cities never compared block-for-block.
 - Hand-built structure approximations rather than vanilla layouts/templates: **nether fortress**, **stronghold** (also non-vanilla RNG, so not vanilla coordinates), villages fallback, desert pyramids, swamp huts, woodland mansions, jungle temples, trail ruins, abandoned camps, ocean monuments, buried treasure.
-- Worldgen chests have **no loot** and **spawners/chests carry no block entities** (monster rooms, fortresses, etc.); spawners do not spawn.
+- Worldgen chests have **no loot** and **spawners/chests carry no block entities** (monster rooms, fortresses, etc.); spawners do not spawn. (Not rechecked in this update.)
 - End City: empty chests, no shulkers, no elytra in the ship frame.
 - **End dragon** body takes full damage (no vanilla body/neck reduction).
 - Feature gaps still real: `multiface_growth` spread (glow lichen etc.) missing; standalone `sculk_vein` spread missing; sculk patches stop at chunk borders; pale moss/shelf mushrooms/creaking heart absent in tree decoration; frogspawn absent; large shapes approximate (azalea/mangrove, moss patch).
@@ -29,14 +38,13 @@ Caveat: the docs are partly stale or self-contradictory; exact conflicts are lis
 ## Mobs, AI, animals, villagers
 
 - Mob AI is Falcon's own A* brain, not vanilla goal selectors; many special species are short-form implementations.
-- Missing/limited: spawn costs and structure spawn lists; creaking heart; mob use of doors, boats, minecarts; pathfinding through open doors; fire on burning mobs; mobs freezing in powder snow / wearing freeze-immune boots on it; raids and patrols; pillager waves.
-- **Mobs have no status effects**; only a small splash/cloud subset affects them; other potion effects do nothing to creatures.
+- Missing/limited: spawn costs and structure spawn lists; creaking heart; mob use of doors, boats, minecarts; pathfinding through open doors; raids and pillager waves; frostbite, sulfur cubes and mannequins.
+- **Mobs have few status effects**: splash and cloud effects plus the infested, oozing, weaving and wind charged ones; the rest do nothing to creatures.
 - Mobs killed give XP straight to the bar (no XP orb entities for kills); server mobs wear nothing and have limited equipment/animations/babies.
 - Villagers: no bed claiming/sleeping, no farmer harvesting/sharing, no biome variants/clothes, no reputation/gossip; missing offers (`exploration_map`, random dyes/potions, suspicious stew, librarian enchanted books, enchant extra pricing); `merchant_predicate` and double-trade-price tag ignored; profession and offers lost when workstation disappears; restock resets demand history.
-- Mounts/animals: llama caravan and carpet missing; mounts don't throw riders in water; camels/skeleton horses/zombie horses listed but riding says not done; dispensers can't equip horses/donkeys/brush armadillos/build golems or withers.
-- Fish buckets: axolotl/tadpole buckets missing; fish don't swim/flop; tropical fish pattern layer and salmon/pufferfish sizes missing.
+- Mounts/animals: llama caravan missing; mounts do not throw riders in water; camels/skeleton horses/zombie horses listed but riding says not done; dispensers cannot put a chest on a horse or donkey.
+- Fish do not swim or flop out of water; salmon and pufferfish sizes missing.
 - Loom/banner patterns aren't drawn on cloth; armor trims aren't drawn or replaced; shield patterns not accepted.
-- Loot: mob rare-drop chances are rolled before Looting is applied, so Looting cannot raise them.
 
 ## Blocks, redstone, interactions, weather
 
@@ -45,13 +53,13 @@ Caveat: the docs are partly stale or self-contradictory; exact conflicts are lis
 - Powder snow gaps: doesn't melt near light, bucket doesn't leave a block, mobs don't freeze.
 - Snow/ice: `frozen` snowy-grass texture missing; blowing snow, frost-walker/snow-golem trails missing; frosted ice aging/melting not modelled.
 - Dropped items: netherite not fire-immune; burning item not drawn alight.
-- Dispensers/droppers: no saddle/armor onto horses, chest onto donkeys, brush on armadillo, golem/wither building; dispenser animation missing; unopened dispenser has no storage; dispensed lingering potion leaves no cloud.
+- Dispensers/droppers: no saddle, armour or chest onto horses and donkeys; no dispenser animation; dispensed lingering potion leaves no cloud.
 - Pistons move in one tick: no moving-block entity/animation, no pushing entities.
-- Minecarts: chest/hopper/furnace/TNT/command-block carts are plain inert carts drawn as plain carts; activator rail does nothing.
+- Minecarts: the cargo carts are written but untried; the activator rail does nothing else.
 - Fishing bobber cannot hook/pull entities.
 - Item frames/paintings cannot be placed on floors or ceilings.
 - Random ticks: no frogspawn; large azalea/mangrove/moss shapes approximate.
-- Weather gaps: multiplayer ignores server weather; no thunder frame flicker beyond 8 ticks; no lightning rods or charged creepers; biome `downfall` doesn't shorten fire; biome `frozen` temperature modifier not applied.
+- Weather gaps: multiplayer ignores server weather; no thunder frame flicker beyond 8 ticks; biome `downfall` does not shorten fire; biome `frozen` temperature modifier not applied.
 
 ## Items, crafting, stations, inventory
 
@@ -66,17 +74,17 @@ Caveat: the docs are partly stale or self-contradictory; exact conflicts are lis
 
 ## Enchantments, potions, effects
 
-- Inert enchantments: power, punch, flame, infinity, multishot, quick charge, piercing, loyalty, riptide, channeling, lunge, wind burst, breach, second halves of both curses, all data-pack enchantments.
-- No player bow/crossbow/trident in flight in singleplayer (server handles them); shield in own hand does nothing (no use state, block, axe disable).
+- Enchantments: data-pack enchantments are inert; several others (loyalty, riptide, channeling, lunge, wind burst, breach) were not rechecked in this update.
+- The shield in the own hand has limited use handling (axes disable it); multiplayer projectiles are the server's.
 - Approximate: enchant seed uses `mt19937` not Xoroshiro128++; knockback has no vertical component; sweeping-edge damage uses weapon damage not scaled blow; thorns melee-only and ignores arrows; frosted-ice melting missing.
 - Potion gaps: splash potions don't break on water; thrown potion not saved; lingering cloud not saved; only limited effects affect creatures (instant health/damage, poison, regeneration, wither, speed, slowness).
-- Effects that only show an icon/do nothing: weakness, nausea, glowing and others; hunger effects incomplete; darkness simplified; invisibility only local player third-person; other players'/mobs' invisibility absent.
+- Effects that only show an icon/do nothing: nausea, glowing and others; hunger effects incomplete; darkness simplified; invisibility only local player third-person; other players'/mobs' invisibility absent. Weakness takes 4 attack damage a level.
 
 ## Commands, advancements, statistics
 
 - Missing commands: `/compute`, `/dialog`, `/fillbiome`, `/forceload`, `/place`, `/waypoint`, admin commands, `predicate=` selector.
-- Advancements use a simple layout, not vanilla positions; only inventory/dimension/tick criteria fire, so kills, trades, structures, potions etc. stay locked.
-- Statistics missing: items crafted, used, broken, dropped; arrow/TNT mob kills; climbing.
+- Advancements use a simple layout, not vanilla positions; many triggers now fire, but some conditions (structures, several combat ones) are still unread, so those stay locked.
+- Statistics missing: raid, nautilus-riding and player-kill counters, and damage dealt that was absorbed or resisted.
 
 ## Rendering, UI, HUD, resource packs, particles
 

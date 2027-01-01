@@ -1,9 +1,13 @@
 #include "falcon/render/world_renderer.hpp"
+#include "falcon/world/edit_light.hpp"
+#include "falcon/world/light.hpp"
 #include "world_renderer_internal.hpp"
 
 #include "falcon/world/block_outlines.hpp"
 #include "falcon/world/block_position.hpp"
 
+#include <map>
+#include <tuple>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -85,6 +89,50 @@ void WorldRenderer::retryEditRemesh(const SectionKey& key, std::uint32_t gen) {
     requestSectionMesh(key, -1.0f);
 }
 
+void WorldRenderer::estimateLight(std::vector<std::array<int, 3>> cells) {
+    // Only cells of chunks that have been lit, inside the world.
+    std::erase_if(cells, [this](const std::array<int, 3>& at) {
+        const Chunk* chunk = level_.chunk({chunkOf(at[0]), chunkOf(at[2])});
+        return at[1] < kMinY || at[1] >= kMaxY || chunk == nullptr || !chunk->light;
+    });
+    if (cells.empty()) return;
+    // A chunk's light is shared with the workers' snapshots and never changed in place: each chunk written gets a copy, and so does
+    // each of its sections' arrays.
+    std::map<std::pair<int, int>, std::shared_ptr<ChunkLight>> drafts;
+    std::map<std::tuple<int, int, int, bool>, std::shared_ptr<NibbleArray>> arrays;
+    const auto get = [this](int x, int y, int z, bool sky) {
+        if (y >= kMaxY) return sky && skylight_ ? 15 : 0;
+        const Chunk* chunk = level_.chunk({chunkOf(x), chunkOf(z)});
+        if (y < kMinY || chunk == nullptr || !chunk->light) return 0;
+        return sky ? chunk->light->skyAt(x & 15, y, z & 15) : chunk->light->blockAt(x & 15, y, z & 15);
+    };
+    const auto set = [this, &drafts, &arrays](int x, int y, int z, bool sky, int level) {
+        const ChunkPos pos{chunkOf(x), chunkOf(z)};
+        std::shared_ptr<ChunkLight>& draft = drafts[{pos.x, pos.z}];
+        if (!draft) {
+            Chunk* chunk = level_.chunk(pos);
+            draft = std::make_shared<ChunkLight>(*chunk->light);
+            chunk->light = draft;
+        }
+        const int sy = sectionOf(y);
+        const auto s = static_cast<std::size_t>(sy);
+        std::shared_ptr<NibbleArray>& array = arrays[{pos.x, pos.z, sy, sky}];
+        if (!array) {
+            const auto& old = sky ? draft->sky[s] : draft->block[s];
+            array = std::make_shared<NibbleArray>();
+            if (old) *array = *old;
+            else array->data.fill(static_cast<std::uint8_t>((sky ? draft->skyFill[s] : draft->blockFill[s]) * 0x11));
+            (sky ? draft->sky[s] : draft->block[s]) = array;
+        }
+        array->set(SectionData::index(x & 15, (y - kMinY) & 15, z & 15), level);
+    };
+    const auto cell = [this](int x, int y, int z) {
+        const auto& state = blockRegistry().state(level_.block(x, y, z));
+        return std::array<int, 2>{static_cast<int>(state.dampening), static_cast<int>(state.emission)};
+    };
+    estimateEditedLight(std::move(cells), cell, get, set);
+}
+
 bool WorldRenderer::setBlock(int x, int y, int z, Block block) {
     const Block previous = level_.block(x, y, z);
     if (!level_.setBlock(x, y, z, block, batchDepth_ > 0)) return false;
@@ -112,12 +160,23 @@ bool WorldRenderer::setBlock(int x, int y, int z, Block block) {
     if (lz == 15) touched.push_back({cx, cz + 1, sy});
     if (ly == 0) touched.push_back({cx, cz, sy - 1});
     if (ly == 15) touched.push_back({cx, cz, sy + 1});
+    // On an edge or a corner of the section, the diagonal ones read this cell's light too (smooth lighting). The relight will not ask for
+    // them again where the quick estimate already had it right.
+    if (lightChanges) {
+        const auto side = [](int local) { return local == 0 ? -1 : local == 15 ? 1 : 0; };
+        const int ox = side(lx), oy = side(ly), oz = side(lz);
+        if (ox != 0 && oy != 0) touched.push_back({cx + ox, cz, sy + oy});
+        if (ox != 0 && oz != 0) touched.push_back({cx + ox, cz + oz, sy});
+        if (oz != 0 && oy != 0) touched.push_back({cx, cz + oz, sy + oy});
+        if (ox != 0 && oy != 0 && oz != 0) touched.push_back({cx + ox, cz + oz, sy + oy});
+    }
     for (const SectionKey& k : touched) ++editStamps_[{k.x, k.z}];  // any mesh still being made from older data is stale
     if (batchDepth_ > 0) {  // (see beginBatch: the meshes and the light wait for the end of the batch)
         for (const SectionKey& k : touched) {
             if (std::find(batchTouched_.begin(), batchTouched_.end(), k) == batchTouched_.end()) batchTouched_.push_back(k);
         }
         if (lightChanges) {
+            if (batchCells_.size() < 4096) batchCells_.push_back({x, y, z});  // (a huge fill waits for the workers beyond this)
             for (int dz = -1; dz <= 1; ++dz) {
                 for (int dx = -1; dx <= 1; ++dx) {
                     const ChunkPos c{cx + dx, cz + dz};
@@ -127,16 +186,18 @@ bool WorldRenderer::setBlock(int x, int y, int z, Block block) {
         }
         return true;
     }
-    // Light first, then the mesh: a newly opened hole is otherwise drawn with the old solid block's light (0) until a worker finishes.
+    if (lightChanges) estimateLight({{x, y, z}});
+    for (const SectionKey& k : touched) meshNow(k);
+    // The light changes too (a torch, a roof, a hole in the ground): redo it for the chunk and the ones
+    // the edit can reach, but only if the edit changes what dims or gives off light at all.
     if (lightChanges) {
         for (int dz = -1; dz <= 1; ++dz) {
             for (int dx = -1; dx <= 1; ++dx) {
                 const ChunkPos c{cx + dx, cz + dz};
-                if (lightReaches(c, x, z)) relightNow(c);
+                if (lightReaches(c, x, z)) requestLight(c, true);
             }
         }
     }
-    for (const SectionKey& k : touched) meshNow(k);
     return true;
 }
 
@@ -148,8 +209,8 @@ void WorldRenderer::endBatch() {
     for (const SectionKey& k : touched) level_.compactSection({k.x, k.z}, k.y);
     // A few sections are made at once, so that an edit shows in the frame it was made in. A great many (a crater, a fill, a chain of TNT) are made by the
     // worker threads, the nearest to the player first: the frame no longer waits for dozens of meshes, and the old ones are drawn for a frame or two.
-    for (const ChunkPos& c : batchLight_) relightNow(c);
-    batchLight_.clear();
+    estimateLight(std::move(batchCells_));
+    batchCells_.clear();
     constexpr std::size_t kMeshNowMax = 4;
     if (touched.size() <= kMeshNowMax) {
         for (const SectionKey& k : touched) meshNow(k);
@@ -160,6 +221,8 @@ void WorldRenderer::endBatch() {
         });
         for (const SectionKey& k : touched) meshLater(k);
     }
+    for (const ChunkPos& c : batchLight_) requestLight(c, true);
+    batchLight_.clear();
 }
 
 TerrainGenerator::Spawn WorldRenderer::findSpawn() const {

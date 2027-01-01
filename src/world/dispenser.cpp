@@ -24,7 +24,6 @@ constexpr int kDz[6] = {0, 0, 0, 0, 1, -1};
 // AbstractProjectileDispenseBehavior: a shot leaves at 1.1 blocks a tick, its direction scattered by up to six degrees
 // (Projectile.shoot's `inaccuracy`: 0.0172275 of a radian a degree, and the game gives a dispenser 6).
 constexpr double kShotSpeed = 1.1;
-constexpr double kShotScatter = 0.0172275 * 6.0;
 
 bool endsWith(std::string_view s, std::string_view suffix) { return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0; }
 
@@ -44,6 +43,7 @@ constexpr DispenseBehaviour kDispenseBehaviours[] = {
     {"splash_potion", DispenseKind::Potion},
     {"lingering_potion", DispenseKind::Potion},
     {"snowball", DispenseKind::Throw},
+    {"ice_ball", DispenseKind::Throw},  // (minecraft:default_projectile: shoot_projectile, as a snowball)
     {"egg", DispenseKind::Throw},
     {"brown_egg", DispenseKind::Throw},
     {"blue_egg", DispenseKind::Throw},
@@ -63,6 +63,9 @@ constexpr DispenseBehaviour kDispenseBehaviours[] = {
     {"flint_and_steel", DispenseKind::LightFire},
     {"tnt", DispenseKind::PrimeTnt},
     {"shears", DispenseKind::Shear},
+    {"brush", DispenseKind::Brush},
+    {"carved_pumpkin", DispenseKind::CarvedPumpkin},
+    {"wither_skeleton_skull", DispenseKind::WitherSkull},
     {"glass_bottle", DispenseKind::Bottle},
     {"potion", DispenseKind::WaterBottle},
     {"honeycomb", DispenseKind::Wax},
@@ -72,7 +75,7 @@ constexpr DispenseBehaviour kDispenseBehaviours[] = {
 
 // The velocity of a shot from a dispenser facing `face`: the facing, a tenth of a block up, normalised, scattered and
 // scaled to the shot's speed (AbstractProjectileDispenseBehavior.execute -> Projectile.shoot).
-std::array<double, 3> shotVelocity(int face, const DispenseWorld& world) {
+std::array<double, 3> shotVelocity(int face, const DispenseWorld& world, double speed = kShotSpeed, double uncertainty = 6.0) {
     const int f = face >= 0 && face <= 5 ? face : 0;
     double v[3] = {static_cast<double>(kDx[f]), static_cast<double>(kDy[f]) + 0.1, static_cast<double>(kDz[f])};
     const double length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
@@ -80,9 +83,9 @@ std::array<double, 3> shotVelocity(int face, const DispenseWorld& world) {
         for (double& d : v) d /= length;
     }
     if (world.random) {
-        for (double& d : v) d += (static_cast<double>(world.random()) - static_cast<double>(world.random())) * kShotScatter;
+        for (double& d : v) d += (static_cast<double>(world.random()) - static_cast<double>(world.random())) * (0.0172275 * uncertainty);
     }
-    for (double& d : v) d *= kShotSpeed;
+    for (double& d : v) d *= speed;
     return {v[0], v[1], v[2]};
 }
 
@@ -92,6 +95,7 @@ DispenseKind dispenseKindOf(std::string_view itemName) {
     if (endsWith(itemName, "shulker_box")) return DispenseKind::PlaceBlock;  // (every colour of box has it)
     if (endsWith(itemName, "_boat") || endsWith(itemName, "_raft")) return DispenseKind::Boat;
     if (itemName == "minecart" || endsWith(itemName, "_minecart")) return DispenseKind::Minecart;
+    if (endsWith(itemName, "spawn_egg")) return DispenseKind::SpawnMob;  // (minecraft:spawn_egg: spawn_mob, every egg)
     for (const DispenseBehaviour& behaviour : kDispenseBehaviours) {
         if (itemName == behaviour.item) return behaviour.kind;
     }
@@ -159,6 +163,10 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
     const int cx = plan.cell[0], cy = plan.cell[1], cz = plan.cell[2];
     const Block front = world.block ? world.block(cx, cy, cz) : Block::Air;
     const StateInfo& frontInfo = world.registry.state(front);
+    // SpawnGolemFromCarvedPumpkinDispenseBehavior: the pumpkin goes down only in an empty cell where a golem's base stands; else the next behaviour (equip) runs.
+    if (kind == DispenseKind::CarvedPumpkin && !(world.registry.isAir(front) && world.canSpawnGolem && world.canSpawnGolem(cx, cy, cz))) kind = DispenseKind::Equip;
+    // SpawnWitherFromWitherSkeletonSkullDispenseBehavior: WitherSkullBlock.canSpawnMob decides; a skull that cannot is worn instead.
+    if (kind == DispenseKind::WitherSkull && !(world.canSpawnWither && world.canSpawnWither(cx, cy, cz))) kind = DispenseKind::Equip;
     switch (kind) {
         case DispenseKind::Arrow:
             // AbstractProjectileDispenseBehavior: an arrow shot along the facing; a tipped or spectral one keeps what it does.
@@ -168,16 +176,14 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
         case DispenseKind::Potion:
             // The splash and lingering potion behaviours throw a ThrownPotion, a quarter faster than an arrow (DispenseConfig's power 1.375).
             plan.kind = DispenseKind::Potion;
-            plan.velocity = shotVelocity(face, world);
-            for (double& d : plan.velocity) d *= 1.25;
+            plan.velocity = shotVelocity(face, world, 1.375, 3.0);
             return plan;
         case DispenseKind::Throw:
         case DispenseKind::Fireball:
             plan.kind = kind;
-            plan.velocity = shotVelocity(face, world);
-            if (name == "experience_bottle") {
-                for (double& d : plan.velocity) d *= 1.25;
-            }
+            plan.velocity = name == "experience_bottle" ? shotVelocity(face, world, 1.375, 3.0)
+                             : name == "wind_charge" || kind == DispenseKind::Fireball ? shotVelocity(face, world, 1.0, 6.6666665)
+                                                                                        : shotVelocity(face, world);
             return plan;
         case DispenseKind::EmptyBucket: {
             // BucketItemDispenseBehavior: the source goes in front. A source of the same fluid already there is left alone,
@@ -309,11 +315,38 @@ DispensePlan planDispense(const ItemStack& stack, int face, int x, int y, int z,
         case DispenseKind::Rocket:
             // ProjectileDispenseBehavior with the rocket's DispenseConfig: half a block a tick, shot at an angle (no climb of its own).
             plan.kind = DispenseKind::Rocket;
-            plan.velocity = shotVelocity(face, world);
-            for (double& d : plan.velocity) d *= 0.5 / kShotSpeed;
+            plan.velocity = shotVelocity(face, world, 0.5, 1.0);
             return plan;
         case DispenseKind::Equip:
             plan.kind = DispenseKind::Equip;  // (who is there is the caller's to see)
+            return plan;
+        case DispenseKind::CarvedPumpkin: {
+            const auto blockIndex = itemRegistry().blockOf(stack.item);
+            if (!blockIndex) {
+                plan.kind = DispenseKind::Equip;
+                return plan;
+            }
+            plan.kind = DispenseKind::CarvedPumpkin;
+            plan.block = world.registry.defaultState(*blockIndex);  // (CarvedPumpkinBlock.defaultBlockState)
+            return plan;
+        }
+        case DispenseKind::WitherSkull: {
+            const auto blockIndex = itemRegistry().blockOf(stack.item);
+            if (!blockIndex) {
+                plan.kind = DispenseKind::Equip;
+                return plan;
+            }
+            // SkullBlock's rotation is RotationSegment.convertToSegment(facing): the horizontal facings of east, west, north and south
+            // are 12, 4, 8 and 0 (a quarter turn each), and up or down is 0. Falcon's faces are east, west, up, down, south, north.
+            static constexpr int kSkullSegment[6] = {12, 4, 0, 0, 0, 8};
+            plan.kind = DispenseKind::WitherSkull;
+            plan.block = world.registry.with(world.registry.defaultState(*blockIndex), "rotation", std::to_string(kSkullSegment[face]));
+            return plan;
+        }
+        case DispenseKind::Brush:
+            // BrushArmadilloDispenseBehavior: whether an armadillo is there is the caller's to see; the brush wears by sixteen when one gives a scute.
+            plan.kind = DispenseKind::Brush;
+            plan.wear = 16;
             return plan;
         case DispenseKind::Fail:
         case DispenseKind::Drop: break;
@@ -351,6 +384,9 @@ const char* dispenseKindName(DispenseKind kind) {
         case DispenseKind::Boat: return "set a boat down";
         case DispenseKind::Minecart: return "set a minecart down";
         case DispenseKind::Equip: return "equipped armour";
+        case DispenseKind::Brush: return "brushed an armadillo";
+        case DispenseKind::CarvedPumpkin: return "set a carved pumpkin down";
+        case DispenseKind::WitherSkull: return "set a wither skull down";
         case DispenseKind::Rocket: return "launched a firework";
         case DispenseKind::SpawnMob: return "spawned a creature";
         case DispenseKind::Wax: return "waxed copper";

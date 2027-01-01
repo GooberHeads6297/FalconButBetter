@@ -50,7 +50,7 @@ What a singleplayer world does beyond its terrain, how it is built, and what was
   told by their blocks. The other species (`world/mob_special.cpp`): magma cubes and slimes by size, glow squid, dolphins, axolotls, frogs and tadpoles, guardians, shulkers, vexes, the wither,
   ravagers, zoglins, camels, armadillos, sniffers, allays, breezes, the creaking, and skeleton and zombie horses, each with a short form of its own goals.
 - Not done: spawn costs and the structures' other spawn lists, the creaking heart, doors, boats and minecarts for mobs, pathfinding to open doors,
-  fire on a burning mob. Raids and patrols are not started: they hang on a bad omen effect, a village's bed and bell memory and pillager waves, and `world/trading.cpp` has none of that.
+  fire on a burning mob. Pillager patrols spawn (without a village check or a patrol walk); raids are not started.
   Villagers and their trades are in the section below.
 - **Between creatures** (`world/mob_goals.cpp`): creepers flee cats, skeletons wolves, villagers the undead and raiders (and go to bed at night); zombies hunt and infect villagers; iron and snow
   golems fight monsters; wild animals hunt and flee one another and tamed wolves fight what their owner hits; endermen carry blocks; zombie villagers can be cured, piglins bartered with and
@@ -302,8 +302,8 @@ Not done: frogspawn (there is no tadpole), the large shapes are approximations (
 
 `src/game/game_session_minecarts.cpp` and `world/minecart.hpp` (the cart on its own, tested): the game's `MinecartItem.use` and `AbstractMinecart`.
 
-* Placing: the `minecart` item (and the five cargo carts, which are carts and nothing more for now: a chest, hopper, furnace, TNT or command block cart carries and does nothing yet, and all of them are drawn as the
-  plain cart) used on a rail block. The cart goes at the middle of that block, a sixteenth of a block up (the top of the rail), the way `MinecartItem.use` puts it; a click on anything that is not a rail does nothing, as
+* Placing: the `minecart` item (and the five cargo carts, which now show their block and do their work: chest and hopper storage, furnace fuel and push, a TNT fuse, a command on a
+  powered rail; none of that has been tried in game) used on a rail block. The cart goes at the middle of that block, a sixteenth of a block up (the top of the rail), the way `MinecartItem.use` puts it; a click on anything that is not a rail does nothing,
   in the game. In survival one cart of the stack is used up.
 * Riding: a right click on a cart sits in it (a cart is ridden like a boat, minus the steering), Sneak puts the player down beside it, and a left click breaks it (a blow counts ten times its damage; past 40 the cart breaks and drops
   itself, and a creative player's blow breaks it at once with no drop).
@@ -383,6 +383,7 @@ Not done: frogspawn (there is no tadpole), the large shapes are approximations (
 All three are in the Game Menu (Escape) and work.
 
 * **Advancements** (`game/progress_screens.cpp`, `game/advancements.cpp`): the tree is read from the game's own `data/minecraft/advancement/{story,nether,end,adventure,husbandry}`. The layout is a simple
+  (Since 2027-01-01 many more triggers fire: kills, taming, breeding, trades, food, beds, brewing, crafting at the smithing table, places and more. Untested.)
   tidy tree, not the game's own (`TreeNodePosition`), so the positions differ. Only the criteria Falcon can check are met: an inventory change (items and item tags), changing dimension, and the tick
   trigger; kills, trades, structures, potions and the rest stay locked. Progress is saved in the world (`falcon_save.dat`), checked every second, and the chat says "<player> has made the advancement [Title]".
 * **Statistics**: counters for time, distances (walking, sprinting, crouching, swimming, falling, flying), jumps, deaths, blocks mined, items picked up, mobs killed, damage dealt and taken; tabs General,
@@ -398,7 +399,7 @@ item's `on_consume_effects`, `--effect <id>[,<seconds>[,<level>]]` gives one at 
 * Movement: speed (+20% a level), slowness (-15%), jump boost (+0.1 a level) on the player's attributes; **dolphin's grace** sets `WATER_MOVEMENT_EFFICIENCY` to 1 (`MobEffects.DOLPHINS_GRACE`); **slow falling**
   makes the fall 0.01 a tick and takes fall damage away, **levitation** pulls the vertical speed toward 0.05 * (level + 1) a tick (`LivingEntity.getEffectiveGravity`, `LivingEntity.travel`, in
   `world/player_movement.cpp`), and neither takes fall damage (`Player.causeFallDamage`).
-* Fighting and digging: **strength** adds 3 to the attack damage a level (`MobEffects.DAMAGE_BOOST`, `Player.attack`), **haste** 1 + 0.2 a level to the dig speed and **mining fatigue** the game's table
+* Fighting and digging: **strength** adds 3 to the attack damage a level (`MobEffects.DAMAGE_BOOST`, `Player.attack`), **weakness** takes 4 a level (`MobEffects.WEAKNESS`; the blow never goes below 0), **haste** 1 + 0.2 a level to the dig speed and **mining fatigue** the game's table
   (0.3, 0.09, 0.0027, 8.1E-4) (`Player.getDigSpeed`, passed into `MiningRules`).
 * Hearts: **health boost** is `MAX_HEALTH` + 4 a level, so the hearts row grows to twelve or fourteen and what is above the new maximum is taken off when it ends. Absorption keeps its yellow hearts.
 * Light: **night vision** lifts the Brightness option to its maximum and every level of the light map toward full, so caves and the night are lit (`NightVisionMobEffect`); **blindness** takes the light
@@ -406,7 +407,7 @@ item's `on_consume_effects`, `--effect <id>[,<seconds>[,<level>]]` gives one at 
   darkness are not modelled, and the CPU light of entities only takes the Brightness part.
 * **Invisibility** draws no body in the third person view (F5); the item in the hand still shows, as in the game. Other players' and mobs' invisibility is not done.
 * **Luck** is 1 a level and is the luck the block loot tables roll with (`LootPoolEntryContainer.getWeight`: luck * an entry's `quality` on its weight).
-* Checked: the arithmetic (damage, dig speed, hearts, gravity, levitation, luck) in `falcon_logic_tests`, and hidden captures of night vision and of blindness against the same frame without them.
+* Checked: the arithmetic (damage, dig speed, hearts, gravity, levitation, luck, weakness) in `falcon_logic_tests`, and hidden captures of night vision and of blindness against the same frame without them.
   Not checked: against the real game side by side, and hunger/nausea/glowing and the other effects still only show an icon.
 
 ## Brewing stands and potions
@@ -440,7 +441,7 @@ game's data), and `game/game_session_potions.cpp` (`BrewingStandBlockEntity`'s w
   * A splash potion thrown in creative is not used up (the game takes it); a glass bottle in creative is kept and the bottle of water is added, as the game does.
   * Brewing recipes that name a potion *tag* or a list of potions (a data pack's) are read as the first name only. The game's own 279 files each name one potion.
   * Tipped arrows are made from eight arrows round a lingering potion (`crafting_imbue`), and their effect (an eighth of the potion's length) applies on a hit.
-  * Potion effects that Falcon keeps but does not act on (weakness, nausea, glowing ...) still do nothing, as the section above says.
+  * Potion effects that Falcon keeps but does not act on (nausea, glowing ...) still do nothing, as the section above says.
 * Checked: the potion table, the colours, the recipe matching, the stand's arithmetic (400 ticks, 20 brews a powder, three bottles at once, a brew that loses its bottles), the splash's falloff, and the stand's save
   round trip in `falcon_logic_tests`; the 279 real brewing recipes read from the game's files in `falcon_item_tests`. Hidden captures: a stand placed in a world and opened with a right click (the window and its
   five slots), three bottles of awkward potion and blaze powder clicked in, the fuel bar and the column of bubbles drawn (brighter than an empty stand), and the brew finished — `brewed at 0 100 0` in the log and
@@ -983,7 +984,9 @@ end with where the change would go.
   and everything that goes to a server needs one to be seen: see the list below.
 * **A use repeats every 4 ticks, and a swing at nothing locks attacking for 10 ticks**:
   `Minecraft.startUseItem`'s `rightClickDelay` is 4 (`kPlaceDelay`), and `Minecraft.missTime` is
-  10 (`kMissTime`). A click at nothing swings, resets the attack strength and stops `continueAttack`
+  10 (`kMissTime`). Holding the use button places at that rate, 5 blocks a second. A new press is
+  a queued click and is not held back by the timer still running from the last use, as
+  `Minecraft.handleKeybinds` does. A click at nothing swings, resets the attack strength and stops `continueAttack`
   and survival digging from starting until the ten ticks run out; letting the attack button go
   clears the lock at once (`GameSession::interact`, `game_session_blocks.cpp`).
 * **What still differs, and where the change goes** (not done in this pass):
@@ -1010,3 +1013,10 @@ text is drawn within 16 blocks. All signs share one draw call per font page and 
 
 Not done: the text of signs inside generated structures, `/data` on signs, text carried by `/clone` or a picked block, chat filtering and the click commands a sign's text can
 carry. The multiplayer side has not been run against a server.
+
+## Added on 2027-01-01 (compiles; not tested or run)
+
+* **Entities and block entities**: armor stands (place, equip, break, save), shelves, the item coming out of suspicious blocks, the mob in a spawner, the End gateway beam, the dragon's own
+  fireball, clickable leash knots.
+* **Mobs**: drops follow the loot tables, with Looting; per-species spawn rules; phantoms and wandering traders; tropical fish patterns, llama carpets, wolf armour, mob-worn skulls.
+* **Survival**: armour wears down when hit; bundle sounds; axolotl and tadpole buckets; more bone meal targets; the infested, oozing, weaving and wind charged effects.

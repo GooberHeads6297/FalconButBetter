@@ -124,7 +124,7 @@ void GameSession::applyWeatherCommand(const std::string& kind, int durationTicks
 
 // LightningBolt: the bolt itself (drawn for weather::kFlashTicks), the two sounds, the fire it starts, and what it does to the living things
 // within three blocks of it.
-void GameSession::strikeLightning(int x, int y, int z) {
+void GameSession::strikeLightning(int x, int y, int z, bool channeled) {
     weather_.flashTicks = weather::kFlashTicks;
     renderer_.setLightning(x + 0.5, y + 1.0, z + 0.5, weather_.flashTicks);
     const std::array<double, 3> at = {x + 0.5, y + 0.5, z + 0.5};
@@ -165,15 +165,25 @@ void GameSession::strikeLightning(int x, int y, int z) {
         double x = 0.0, y = 0.0, z = 0.0;
     };
     std::vector<Changed> changes;
+    bool struckVillager = false;
     for (Mob& mob : mobSim_->mobs()) {
         if (mob.dead() || !mob.box().intersects(reach)) continue;
         mob.burn = std::max(mob.burn, 160);
+        mob.killedByLightning = true;  // (the bolt's damage source is tagged is_lightning, which turtle.json's bowl asks for)
         mobSim_->hurt(mob.id, 5.0f, x + 0.5, z + 0.5, 0.0f, false);
+        mob.killedByLightning = false;
         const std::string type = mob.species != nullptr ? mob.species->id : std::string();
         if (type == "creeper") mob.charged = true;  // (Creeper.thunderHit)
+        if (type == "villager") struckVillager = true;
+        if (type == "mooshroom") {  // (MushroomCow.thunderHit: the red and the brown swap, with the MOOSHROOM_CONVERT sound)
+            mob.variant = mob.variant == 1 ? 0 : 1;
+            const std::array<double, 3> spot = {mob.x, mob.y + 0.5, mob.z};
+            playWorldSound("entity.mooshroom.convert", SoundSource::Neutral, 2.0f, 1.0f, &spot);
+        }
         if (type == "pig") changes.push_back({mob.id, "zombified_piglin", mob.x, mob.y, mob.z});
         else if (type == "villager") changes.push_back({mob.id, "witch", mob.x, mob.y, mob.z});
     }
+    if (channeled && struckVillager) advancementEvent("channeled_lightning", "villager");  // (LightningBolt: the victims of a channelled bolt)
     for (const Changed& change : changes) {  // (after the sweep: a mob put in the world while it is walked over would move the list)
         mobSim_->remove([&change](const Mob& mob) { return mob.id == change.id; });
         mobSim_->spawn(change.into, change.x, change.y, change.z);

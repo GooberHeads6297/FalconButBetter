@@ -64,6 +64,11 @@ struct MobDrop {
     const char* item = nullptr;  // null ends the list
     int min = 0, max = 0;
     float chance = 1.0f;
+    bool playerOnly = false;  // the table's killed_by_player
+    // The looting terms (LootItemRandomChanceWithEnchantedBonusCondition, EnchantedCountIncreaseFunction): a looting level L adds
+    // Math.round(uniform(lootMin, lootMax) * L) to the count, and rolls lootChance + lootChanceStep * (L - 1) instead of chance. Zero: none.
+    float lootMin = 0.0f, lootMax = 0.0f;
+    float lootChance = 0.0f, lootChanceStep = 0.0f;
 };
 
 // One node's block path type (26.4.1 PathType in declaration order, the worst type wins in a footprint).
@@ -109,7 +114,7 @@ struct MobSpecies {
     float follow;  // how far it notices a player, in blocks
     std::uint32_t traits;
     int xp;
-    std::array<MobDrop, 4> drops;
+    std::array<MobDrop, 6> drops;
     // PathNavigation.setRequiredPathLength: the floor under getMaxPathLength() = max(FOLLOW_RANGE, requiredPathLength).
     float requiredPathLength = 16.0f;
     MobSpeciesPath path{};
@@ -160,6 +165,12 @@ struct MobKit {
 // tadpole's bucket have no species to put back here.
 [[nodiscard]] std::string fishBucketItem(const std::string& species);
 [[nodiscard]] std::string fishSpeciesOfBucket(const std::string& itemName);
+// TropicalFish.saveToBucketTag and its reading back: the components text a bucket of a tropical fish carries ("" for any other fish), and the packed
+// variant read from such text (-1 when it has none).
+[[nodiscard]] std::string tropicalBucketComponents(int variant);
+[[nodiscard]] std::string axolotlBucketComponents(int variant);
+[[nodiscard]] int axolotlVariantOfBucket(const std::string& components);  // -1 when the bucket holds none
+[[nodiscard]] int tropicalVariantOfBucket(const std::string& components);
 
 // What a villager works with (world/trading.hpp): the profession one of the blocks within sixteen blocks gave it (Villager's POI claim,
 // Villager.assignProfessionWhenSpawned and VillagerProfession), the level its experience buys (Villager.setVillagerXp), the offers of that
@@ -182,6 +193,8 @@ struct Mob {
     bool jockeyed = false;  // carries a rider that says where to go (a chicken under a baby zombie); found again each tick
     bool leashed = false;   // on a lead (Leashable), held by the player or by a fence
     bool tied = false;      // ... a fence, the one at `post` (the game's LeashFenceKnotEntity)
+    int offerFlowerTick = 0;  // an iron golem's poppy held out while above 0 (IronGolem.offerFlowerTick, OfferFlowerGoal's tick; not saved, as the game does not save it)
+    int offerFlowerTo = 0;    // the villager it is held out to (its id), 0 for none
     std::array<int, 3> post{};
     // Where the other end of the lead is, for a mob that is on one.
     [[nodiscard]] std::array<double, 3> leadHolder(const std::array<double, 3>& player) const {
@@ -190,6 +203,9 @@ struct Mob {
     }
     const MobSpecies* species = nullptr;
     float width = 0.6f, height = 1.8f;
+    float babyScale = 0.5f;  // the species' getAgeScale for a baby (set by applyAgeSize): its model and its box are this of the grown size
+    bool screaming = false;  // a goat that screams (Goat.isScreamingGoat): it plays the screaming sounds
+    float eyeHeight = 0.0f;  // the game's eye height for the species (EntityType.eyeHeight, scaled for a baby); 0: 0.85 of the box's height
     double x = 0.0, y = 0.0, z = 0.0;  // the middle of the feet
     double vx = 0.0, vy = 0.0, vz = 0.0;
     double xo = 0.0, yo = 0.0, zo = 0.0;
@@ -207,6 +223,14 @@ struct Mob {
     };
     std::vector<Effect> effects;  // status effects from a potion (not saved)
     float lastHurt = 0.0f;
+    int killLooting = 0;  // the looting level of the player's blow that killed it (its drops roll with it)
+    bool killedByFireball = false;  // set only while a large fireball's hit lands on it: a player's reflected one is the ghast's tears disc's killer
+    bool killedByLightning = false;  // set only while a lightning bolt's hit lands on it: a turtle it kills leaves a bowl
+    int giftCountdown = 0;  // GiveGiftToHero's timeUntilNextGift: the ticks a villager waits, with a hero in sight, before its next gift
+    bool relaxing = false;  // a tamed cat lying on its owner's bed while the owner sleeps (Cat.CatRelaxOnOwnerGoal)
+    float lieDown = 0.0f, lieDownO = 0.0f, lieDownTail = 0.0f, lieDownTailO = 0.0f;  // a cat's lying down, and its tail's (Cat.updateLieDownAmount), this tick and the last
+    float relaxOne = 0.0f, relaxOneO = 0.0f;  // a cat's relaxed head (Cat.updateRelaxStateOneAmount), this tick and the last
+    bool killedByFrog = false;  // its killer was a frog's tongue: the drop rows that say "not killed by a frog" give nothing then
     float limbSpeed = 0.0f, limbPos = 0.0f, limbSpeedO = 0.0f, limbPosO = 0.0f;  // The walk animation
     bool persistent = false;  // never despawns (a /summoned mob, a mob that was named)
     bool playerCreated = false;  // a golem the player built (IronGolem.isPlayerCreated): it never turns on them
@@ -293,10 +317,13 @@ struct Mob {
     double dragonBreathX = 0.0, dragonBreathY = 0.0, dragonBreathZ = 0.0;
     int dragonXp = 12000;  // EnderDragon.tickDeath: 12000 the first kill, 500 after (hasPreviouslyKilledDragon)
     float oFlapTime = 0.0f, flapTime = 0.0f;
+    // A chicken's wing beat (Chicken.flap, flapSpeed, flapping and their old values): not saved, as the game does not save them.
+    float oFlap = 0.0f, flap = 0.0f, oFlapSpeed = 0.0f, flapSpeed = 0.0f, flapping = 1.0f;
     double stepDist = 0.0;  // how far it has walked since its last footstep sound
     int size = 1;           // AbstractCubeMob's size (slime, magma cube)
     int air = 300;          // ticks a water animal lasts out of water
     int variant = 0;        // which of its species' looks (an axolotl's colour, a frog's climate)
+    bool needsLook = false;  // fresh from spawn(): its biome's look is still to be rolled (Mobs::tickMob)
     int stateTicks = 0;     // the species' own clock (world/mob_special.cpp)
     int conversion = 0;     // ticks into turning into something else (ConversionTracker); a zombie villager being cured counts down
     float action = 0.0f;    // 0..1, how far into its own pose it is (a shulker's lid): what the renderer animates
@@ -305,6 +332,8 @@ struct Mob {
     // 6000 (the five minutes before they can be asked again). Animal's love is 600 ticks, and only a grown animal that is not in a cooldown has it.
     int growingAge = 0;
     int love = 0;
+    bool sneezing = false;  // Panda's FLAG_SNEEZE: a sneeze is on
+    int sneezeCounter = 0;  // Panda.getSneezeCounter: the ticks into it (past 20 it is over)
     int breedPartner = 0;    // BreedGoal.partner (entity id, 0: none)
     int breedLoveTime = 0;   // BreedGoal.loveTime (goal ticks spent walking to the partner)
     // TamableAnimal: tamed ones keep near the player, sit down when told to, and wear a collar; a sheep's wool is its dye and whether it was shorn.
@@ -313,7 +342,8 @@ struct Mob {
     int collarColor = kWolfCollarRed;  // a dye index (DyeColor): a wolf's collar starts red
     int woolColor = kSheepWoolWhite;
     bool sheared = false;
-    int woolTimer = 0;  // a shorn sheep: ticks left before its wool comes back (on grass)
+int eatGoalTick = 0;  // EatBlockGoal.eatAnimationTick: a sheep's graze on the server (20 ticks; it eats with 2 left). Not saved, as the game does not save it
+int eatAnimTick = 0;  // Sheep.eatAnimationTick: the head dip, 40 when a graze starts (entity event 10), run down each tick
     // What a baby took from its parents (Animal's attribute inheritance); 0 means "the species' own".
     float baseSpeed = 0.0f;
     float baseHealth = 0.0f;
@@ -325,7 +355,7 @@ struct Mob {
     void setMaxVisitedNodesMultiplier(float value) { maxVisitedNodesMultiplier = value; }
     void resetMaxVisitedNodesMultiplier() { maxVisitedNodesMultiplier = 1.0f; }
     // What the renderer draws it at: a slime's model is the smallest size's, a baby's is half.
-    [[nodiscard]] float renderScale() const { return size > 1 ? static_cast<float>(size) : animalScale(growingAge); }
+    [[nodiscard]] float renderScale() const { return size > 1 ? static_cast<float>(size) : baby() ? babyScale : 1.0f; }
     [[nodiscard]] float speedValue() const {
         float speed = baseSpeed > 0.0f ? baseSpeed : species->speed;
         for (const Effect& e : effects) {  // MobEffects.SPEED and SLOWNESS: +20% and -15% a level
@@ -339,12 +369,12 @@ struct Mob {
         const double h = static_cast<double>(width) / 2.0;
         return {x - h, y, z - h, x + h, y + static_cast<double>(height), z + h};
     }
-    [[nodiscard]] double eyeY() const { return y + static_cast<double>(height) * 0.85; }
+    [[nodiscard]] double eyeY() const { return y + (eyeHeight > 0.0f ? static_cast<double>(eyeHeight) : static_cast<double>(height) * 0.85); }
 };
 
 // A shot: an arrow (from a skeleton, from the player's bow, from a dispenser) or a fireball (blaze: small, ghast: large), or the fangs an evoker raises out of the ground.
 struct Projectile {
-    enum class Kind : std::uint8_t { Arrow, SmallFireball, LargeFireball, Fangs, ShulkerBullet, WitherSkull, WindCharge, Snowball, Potion, Spit, Trident };
+    enum class Kind : std::uint8_t { Arrow, SmallFireball, LargeFireball, Fangs, ShulkerBullet, WitherSkull, WindCharge, Snowball, Potion, Spit, Trident, DragonFireball };
     Kind kind = Kind::Arrow;
     int id = 0;
     double x = 0.0, y = 0.0, z = 0.0;
@@ -359,9 +389,11 @@ struct Projectile {
     // Whose shot it is: a mob's number, 0 for a dispenser's, and projectiles::kPlayerOwner (-1) for the player's own, which is the one
     // that hits mobs rather than the player.
     int ownerId = 0;
+    bool fromCrossbow = false;  // the player's arrow came from a crossbow (killed_by_arrow's fired_from_weapon)
+    double shotX = 0.0, shotZ = 0.0;  // where a player's shot was let go (the origin a bullseye is measured from)
     // What the bow that shot it was enchanted with (an arrow the player shot; a mob's carries none of this). Power is already read into
     // `damage` when the arrow leaves; these are what the target feels beyond the damage.
-    float knockback = 0.0f;  // punch: the push it adds to what it hits (0.5 a block a level)
+    float knockback = 0.0f;  // punch: the level, which AbstractArrow.doKnockback pushes by (times 0.6 and the resistance)
     int pierce = 0;          // piercing: how many more bodies it goes through
     bool flame = false;      // flame: what it hits is set alight
     bool crit = false;       // a full draw: the damage gains a random half again (AbstractArrow's own crit roll)
@@ -375,6 +407,8 @@ struct MobsHost {
     std::function<void(const std::string& event, double x, double y, double z, float volume, float pitch, bool hostile)> sound;
     std::function<void(float amount, double fromX, double fromZ, float knockback)> hurtPlayer;
     std::function<void(double x, double y, double z, float power)> explode;
+    // A non-destructive blast at a point (WindChargedMobEffect's death burst): it pushes what is near and breaks no block.
+    std::function<void(double x, double y, double z, float radius)> windBurst;
     // The player's shield is up towards a blow from (fromX, fromZ): asked before hurtPlayer, so what the blow would have left on them (poison,
     // wither, hunger, fire) is left off too, as the game applies those only to a hit that got through.
     std::function<bool(double fromX, double fromZ)> shieldBlocks;
@@ -384,11 +418,19 @@ struct MobsHost {
     std::function<void(int points, double x, double y, double z)> addExperience;
     // A particle a creature puts out (Level.addParticle): hearts, smoke, the puff of a death.
     std::function<void(const char* name, double x, double y, double z, double vx, double vy, double vz)> particle;
+    // A mob was killed by the player at (x, y, z) (the game's ENTITY_DIE with a living source): the sculk catalysts in reach bloom.
+    std::function<void(double x, double y, double z)> entityDied;
     std::function<void(int ticks)> burnPlayer;
     std::function<void(double x, double y, double z)> barter;  // a piglin pays for its gold: one roll of the game's bartering table
+    std::function<void(double x, double y, double z)> catGift;  // a tamed cat that lay on its owner's bed: one roll of gameplay/cat_morning_gift
+    // A baby is born of two animals (BreedGoal.breed): the species of the child, and the ids of its parents.
+    std::function<void(const std::string& child, int parentA, int parentB)> bred;
+    std::function<void(const std::string& table, double x, double y, double z)> heroGift;  // a villager's hero gift: one roll of that table
     std::function<void(const std::vector<MobEffectSpec>& effects)> arrowEffects;  // a tipped or spectral arrow met the player
     // A status effect a creature gives the player (a shulker's levitation, a dolphin's grace).
     std::function<void(const char* effect, int ticks, int amplifier)> effectPlayer;
+    // DragonFireball.onHit: a dragon's fireball went off at that place (no blast): a breath cloud goes there.
+    std::function<void(double x, double y, double z)> dragonBreath;
     std::function<void(int x, int y, int z)> lightFire;  // a fire where one can stand, at that cell (a small fireball that hit a block)
     std::function<int(int x, int z)> surfaceY;                                  // the highest block of a column that is not air
     std::function<void(int x, int y, int z, int& sky, int& block)> light;      // the light stored at a cell (the sky light as it is by day)
@@ -396,7 +438,9 @@ struct MobsHost {
     std::function<bool(int x, int y, int z, Block)> setBlock;
     // A shot of the world's own (an arrow, a fireball) came to a block: the block, the face it struck (the six directions, see
     // world/redstone.hpp), where it struck it, and whether it was an arrow. What a target block answers a hit with (TargetBlock.onProjectileHit).
-    std::function<void(int x, int y, int z, int face, double hitX, double hitY, double hitZ, bool arrow, bool burning)> projectileHitBlock;
+    std::function<void(int x, int y, int z, int face, double hitX, double hitY, double hitZ, bool arrow, bool burning, const Projectile& shot)> projectileHitBlock;
+    // A mob the player's arrow killed: its species, and whether the arrow came from a crossbow (KilledByArrowTrigger).
+    std::function<void(const std::string& species, bool crossbow)> arrowKill;
 };
 
 // What a tick knows about the world and the player.
@@ -408,6 +452,10 @@ struct MobTick {
     float playerWidth = 0.6f, playerHeight = 1.8f;
     bool playerTargetable = false;   // alive, in survival or adventure
     bool playerWearsGold = false;    // any piece of gold armour: a piglin lets them be
+    bool playerSleeping = false;     // the player is lying in a bed
+    bool playerHasHero = false;        // the hero of the village effect (GiveGiftToHero's target; the villagers' prices)
+    bool playerWokeLongSleep = false;  // the player got up this tick after a full night's sleep (Player.isSleepingLongEnough)
+    std::array<double, 3> playerBed{};  // the top of the bed the player lies in
     std::array<Item, 2> playerHolds{Item::Air, Item::Air};  // what is in the player's two hands: an animal comes after its food
     int difficulty = 2;              // 0 peaceful .. 3 hard
     long long dayTime = 0;
@@ -415,6 +463,14 @@ struct MobTick {
     float darkSteps = 0.0f;          // how many levels of sky light the night takes away
     int dimension = 0;               // 0 overworld, 1 the Nether, 2 the End
     bool spawnMobs = true, spawnMonsters = true, mobGriefing = true, daylightBurns = true;
+    int maxEntityCramming = 24;      // the max_entity_cramming rule: how many others press on a mob before it takes damage (0: never)
+    bool universalAnger = false;     // the universal_anger rule: a blow from a player angers every neutral mob of its kind near it
+    bool spawnPhantoms = true;       // the spawn_phantoms rule (PhantomSpawner)
+    bool playerAlive = true;         // the player is not dead (a dead player is off the server's list, so no phantoms for them)
+    bool playerSpectating = false;   // a spectator is skipped by PhantomSpawner
+    int playerTimeSinceRest = 0;     // the custom/time_since_rest statistic: ticks since the player last slept
+    bool spawnWanderingTraders = true;  // the spawn_wandering_traders rule (WanderingTraderSpawner)
+    bool spawnPatrols = true;        // the spawn_patrols rule (PatrolSpawner)
     int renderDistance = 12;
     int simulationDistance = 0;      // chunks the entities tick in (0: renderDistance); beyond it they stand still, as Entity.tickInChunk does in the game
     std::array<double, 3> dragonPerch{0.5, 68.0, 0.5};  // where the dragon comes down to perch (the heightmap position of the exit podium's middle)
@@ -436,6 +492,10 @@ public:
     Mob* spawn(const std::string& type, double x, double y, double z, bool persistent = false);
     // One game tick for every mob and shot, then the coming and going of mobs.
     void tick(const MobTick& in);
+    // A body that is hurt with the infested effect brings silverfish out (InfestedMobEffect.onMobHurt); the spawns are queued for the next tick.
+    void bodyHurt(double x, double y, double z, const std::vector<std::string>& effects);
+    // A killed body with the oozing effect leaves slimes behind (OozingMobEffect.onMobRemoved); the slimes are queued for the next tick.
+    void bodyDied(double x, double y, double z, double height, const std::vector<std::string>& effects, bool mobGriefing);
     // ServerLevel.sendBlockUpdated: when a block's collision shape changed, a mob whose active path runs near that
     // block re-plans towards its target (PathNavigation.shouldRecomputePath + recomputePath).
     void blockUpdated(int x, int y, int z, Block before, Block after);
@@ -449,7 +509,9 @@ public:
     // The player hits a mob (or an explosion or a fall does): damage after armor, the knockback's strength, and where it came from. True when it counted.
     // `bypassArmor` is what the game's damage type tags say (`#minecraft:bypasses_armor`: fire, lava, falling, the void): those blows go through
     // a kit untouched, as they go through the player's armour.
-    bool hurt(int id, float amount, double fromX, double fromZ, float knockback, bool byPlayer, bool bypassArmor = false);
+    bool hurt(int id, float amount, double fromX, double fromZ, float knockback, bool byPlayer, bool bypassArmor = false, int looting = 0);
+    // NeutralMob.playerDied (forgive_dead_players): the neutral mobs angry at the player who just died stop being angry and forget them.
+    void forgiveDeadPlayers();
     // LivingEntity.knockback on its own: a push of this strength away from the direction (towardX, towardZ) (the blow of a sprinting player pushes a second time, along where they look).
     void push(int id, float strength, double towardX, double towardZ);
     [[nodiscard]] Mob* find(int id);
@@ -462,7 +524,13 @@ public:
     void clear();
     // A shot from outside a mob: the player's arrow (ownerId projectiles::kPlayerOwner, which is what makes it hit mobs), or a
     // dispenser's. What its weapon was enchanted with is filled into the shot's own fields afterwards (punch, piercing, flame, crit).
-    void shoot(Projectile::Kind kind, double x, double y, double z, double vx, double vy, double vz, float damage, int ownerId, int warmup = 0);    // The loot a mob with canPickUpLoot takes off the ground (Mob.aiStep's item scan): an item the mob's own slot would take and that is better
+    void shoot(Projectile::Kind kind, double x, double y, double z, double vx, double vy, double vz, float damage, int ownerId, int warmup = 0);
+    // The shot the player's crosshair meets first among the fireballs and wind charges (the tag redirectable_projectile), or -1. Its box is a rough
+    // stand-in for the game's hitbox.
+    [[nodiscard]] int pickRedirectable(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance = nullptr) const;
+    // Player.deflectProjectile's AIM_DEFLECT: the shot goes where the player looks, at unit speed, and from then on it is the player's own, so what it
+    // hits it hurts as the player's blow.
+    void deflectByPlayer(int shotId, const std::array<double, 3>& look);    // The loot a mob with canPickUpLoot takes off the ground (Mob.aiStep's item scan): an item the mob's own slot would take and that is better
     // than what it holds goes on, and the item entity gives it up. The items are the session's; this reads and shrinks them.
     void pickUpItems(std::vector<ItemEntity>& items);
 
@@ -532,6 +600,9 @@ private:
     [[nodiscard]] bool workstationClaimed(int selfId, const std::array<int, 3>& pos) const;
     void tickShots(const MobTick& in);
     void naturalSpawning(const MobTick& in);
+    void phantomSpawning(const MobTick& in);  // PhantomSpawner.tick: the night's phantoms for a player who has not slept in three days
+    void wanderingTraderSpawning(const MobTick& in);  // WanderingTraderSpawner.tick: a trader and two llamas every so often, chance rising until one comes
+    void patrolSpawning(const MobTick& in);           // PatrolSpawner.tick: a pack of pillagers in the daytime, out of the player's sight
     void populateChunks(const MobTick& in);
     void despawn(const MobTick& in);
     // The chunks in the 17x17 round the player that are loaded and drawn: what the mob caps are counted against.
@@ -548,10 +619,17 @@ private:
 
     MobsHost host_;
     std::vector<Mob> mobs_;
+    bool universalAnger_ = false;  // the universal_anger rule as the last tick read it (hurt() has no MobTick of its own)
+    int phantomNextTick_ = 0;      // PhantomSpawner.nextTick: ticks until the next try (one try every 1200 to 2400 ticks)
+    int traderTickDelay_ = 1200;   // WanderingTraderSpawner.tickDelay: counts down to the next look at the spawn delay
+    int traderSpawnDelay_ = 24000; // WanderingTraderData.spawnDelay (not saved with the world: a fresh load starts it again)
+    int traderSpawnChance_ = 25;   // WanderingTraderData.spawnChance, a per cent (not saved either)
+    int patrolNextTick_ = 0;       // PatrolSpawner.nextTick: ticks until the next try (one every 12000 to 13199 ticks)
     std::vector<Projectile> shots_;
     std::vector<std::array<int, 2>> births_;  // the ids of the pairs whose baby is still to be made this tick
     std::vector<PendingSpawn> pending_;
     std::set<std::pair<int, int>> populated_;  // chunks whose animals have been placed
+    std::int64_t worldSeed_ = 0;  // the world's seed: the slime chunks are drawn from it (set by the constructor)
     std::mt19937_64 rng_;
     // The kit a spawned mob is rolled with, on a source of its own: a mob's equipment must not shift the numbers its walking, its aims or its fuse are
     // drawn from (a world saved before mobs wore anything still moves its zombies the same way).
@@ -565,6 +643,8 @@ private:
     std::array<double, 2> playerAt_{};  // where the player stood at the last tick (a blow from there is one struck by hand)
     int ownerFoe_ = 0;  // the creature the player last struck: tamed wolves go for it (OwnerHurtTargetGoal)
     bool chargedBlast_ = false;  // a charged creeper's explosion is running: the next creature it kills leaves its head
+    bool mobGriefing_ = true;  // the game rule of the last tick (a weaving body's cobwebs need it)
+    std::vector<std::function<void()>> queued_;  // the spawns and blocks an effect queued (bodyHurt, bodyDied), run at the start of the next tick
     const Level* level_ = nullptr;      // the level of the last tick (ServerLevel of the navigating mobs, for block updates between ticks)
     long long gameTime_ = 0;            // Level.getGameTime of the last tick
 };

@@ -13,6 +13,7 @@
 #include "falcon/world/dispenser.hpp"
 #include "falcon/world/mob.hpp"
 #include "falcon/world/potions.hpp"
+#include "falcon/world/wither_summon.hpp"
 
 #include <algorithm>
 #include <array>
@@ -83,11 +84,27 @@ void GameSession::dispenseFrom(int x, int y, int z) {
         [this](int bx, int by, int bz) { return renderer_.level().block(bx, by, bz); },
         [this](int bx, int by, int bz) { return physics_ != nullptr && physics_->canPlaceFireAt(bx, by, bz); },
         [this](int bx, int by, int bz) { return physics_ != nullptr && physics_->canBoneMeal(bx, by, bz); },
+        [this](int bx, int by, int bz) {
+            GolemPattern base;
+            return findGolemPattern(renderer_.level(), bx, by, bz, base);
+        },
+        [this](int bx, int by, int bz) { return difficulty_ > 0 && by >= kMinY + 2 && witherBaseAt(renderer_.level(), bx, by, bz); },
         [this] { return randomFloat(); },
     };
     ItemStack& held = storage->items.item(slot);
     const DispensePlan plan = planDispense(held, face, x, y, z, world, dropper);
-    playWorldSound(dispenseSound(plan.kind), SoundSource::Blocks, 1.0f, 1.0f, &at);
+    // ShootProjectileDispenseBehavior.playSuccessSound: a fire charge has its own shot (a blaze, loud, and a pitch that
+    // triangles between 0.8 and 1.2); the other shots make the launch sound.
+    if (plan.kind == DispenseKind::Fireball) {
+        playWorldSound("entity.blaze.shoot", SoundSource::Blocks, 2.0f, 1.0f + (randomFloat() - randomFloat()) * 0.2f, &at);
+    } else if (plan.kind == DispenseKind::Rocket) {
+        playWorldSound("entity.firework_rocket.shoot", SoundSource::Blocks, 1.0f, 1.2f, &at);  // (firework_rocket.json: pitch 1.2)
+    } else if (plan.stack.type().name == "wind_charge") {
+        // (wind_charge.json: the throw sound at half volume, and a pitch uniform between a third and a half)
+        playWorldSound("entity.wind_charge.throw", SoundSource::Blocks, 0.5f, 0.33333334f + randomFloat() * (0.5f - 0.33333334f), &at);
+    } else {
+        playWorldSound(dispenseSound(plan.kind), SoundSource::Blocks, 1.0f, 1.0f, &at);
+    }
     // DefaultDispenseItemBehavior's spawnItem: the toss an ItemEntity's own constructor gives a stack (a tenth either way,
     // two tenths up). Also the fallback when a behaviour that the plan allowed turns out to do nothing here.
     const auto throwOut = [this, &plan] {
@@ -167,9 +184,15 @@ void GameSession::dispenseFrom(int x, int y, int z) {
             } else {
                 const Block fluid = registry_->with(lava ? commonBlocks().lava : commonBlocks().water, "level", "0");
                 setBlock(plan.cell[0], plan.cell[1], plan.cell[2], fluid);
-                playWorldSound(lava ? "item.bucket.empty_lava" : fish.empty() ? "item.bucket.empty" : "item.bucket.empty_fish", SoundSource::Blocks, 1.0f, 1.0f, &at);
+                playWorldSound(lava ? "item.bucket.empty_lava" : fish.empty() ? "item.bucket.empty" : mobBucketEmptyEvent(fish), SoundSource::Blocks, 1.0f, 1.0f, &at);
                 // MobBucketItem.checkExtraContent: the fish goes into the water with it.
-                if (!fish.empty() && mobSim_ != nullptr) mobSim_->spawn(fish, plan.cell[0] + 0.5, plan.cell[1] + 0.5, plan.cell[2] + 0.5, /*persistent=*/true);
+                if (!fish.empty() && mobSim_ != nullptr) {
+                    if (Mob* placed = mobSim_->spawn(fish, plan.cell[0] + 0.5, plan.cell[1] + 0.5, plan.cell[2] + 0.5, /*persistent=*/true); placed != nullptr) {
+                        if (const int variant = fish == "axolotl" ? axolotlVariantOfBucket(plan.stack.components) : tropicalVariantOfBucket(plan.stack.components); variant >= 0) {
+                            placed->variant = variant;
+                        }
+                    }
+                }
             }
             held = ItemStack(plan.replacement, 1);
             break;
@@ -274,6 +297,65 @@ void GameSession::dispenseFrom(int x, int y, int z) {
                 playWorldSound("block.dispenser.fail", SoundSource::Blocks, 1.0f, 1.0f, &at);
             }
             break;
+        case DispenseKind::CarvedPumpkin: {
+            // CarvedPumpkinBlock.onPlace: the pumpkin set down completes a golem if its body is there; the cells it is made of are cleared.
+            setBlock(plan.cell[0], plan.cell[1], plan.cell[2], plan.block);
+            GolemPattern golem;
+            if (mobSim_ != nullptr && findGolemPattern(renderer_.level(), plan.cell[0], plan.cell[1], plan.cell[2], golem)) {
+                for (int i = 0; i < golem.count; ++i) {
+                    const std::array<int, 3>& cell = golem.cells[static_cast<std::size_t>(i)];
+                    setBlock(cell[0], cell[1], cell[2], Block::Air);
+                }
+                if (Mob* made = mobSim_->spawn(golem.species, golem.x, golem.y, golem.z, true); made != nullptr) {
+                    made->playerCreated = true;
+                    advancementEvent("summoned_entity", golem.species);
+                }
+            }
+            held.shrink(1);
+            break;
+        }
+        case DispenseKind::WitherSkull: {
+            // WitherSkullBlock.checkSpawn: the skull just put down may complete a wither, which takes the cells it is made of.
+            setBlock(plan.cell[0], plan.cell[1], plan.cell[2], plan.block);
+            WitherPattern pattern;
+            if (mobSim_ != nullptr && findWitherPattern(renderer_.level(), plan.cell[0], plan.cell[1], plan.cell[2], pattern)) {
+                for (const std::array<int, 3>& cell : pattern.cells) setBlock(cell[0], cell[1], cell[2], Block::Air);
+                if (Mob* wither = mobSim_->spawn("wither", pattern.x, pattern.y, pattern.z, true); wither != nullptr) {
+                    wither->yaw = wither->yawo = pattern.yaw;
+                    wither->stateTicks = 220;  // (WitherBoss.makeInvulnerable)
+                    wither->health = wither->healthValue() / 3.0f;
+                    advancementEvent("summoned_entity", "wither");
+                }
+            }
+            held.shrink(1);
+            break;
+        }
+        case DispenseKind::Brush: {
+            // Armadillo.brushOffScute: a grown armadillo in front gives up a scute and the brush wears by sixteen; with none there the dispenser only clicks.
+            bool brushed = false;
+            if (mobSim_ != nullptr) {
+                const Aabb space{static_cast<double>(plan.cell[0]), static_cast<double>(plan.cell[1]), static_cast<double>(plan.cell[2]), plan.cell[0] + 1.0, plan.cell[1] + 1.0, plan.cell[2] + 1.0};
+                for (const Mob& m : mobSim_->mobs()) {
+                    if (m.dead() || !space.intersects(m.box()) || std::string_view(m.species->id) != "armadillo" || m.baby()) continue;
+                    const std::array<double, 3> body = {m.x, m.y + 0.3, m.z};
+                    playWorldSound("entity.armadillo.brush", SoundSource::Neutral, 1.0f, 1.0f, &body);
+                    if (const auto scute = itemRegistry().find("armadillo_scute")) {
+                        itemEntities_.spawn(ItemStack(*scute, 1), body[0], body[1], body[2], 0.0, 0.2, 0.0, 10, randomFloat() * 6.2831855f);
+                    }
+                    brushed = true;
+                    break;
+                }
+            }
+            if (brushed) {
+                if (held.isDamageable()) {
+                    held.damage += plan.wear;
+                    if (held.damage >= held.maxDamage()) held = ItemStack();
+                }
+            } else {
+                playWorldSound("block.dispenser.fail", SoundSource::Blocks, 1.0f, 1.0f, &at);
+            }
+            break;
+        }
         case DispenseKind::Bottle: {
             ItemStack filled(plan.replacement, 1);
             if (itemRegistry().item(plan.replacement).name == "potion") {
@@ -402,9 +484,10 @@ bool GameSession::fullBeehive(Block b) const {
 bool GameSession::equipFromDispenser(const ItemStack& stack, const std::array<int, 3>& cell) {
     const Aabb space{static_cast<double>(cell[0]), static_cast<double>(cell[1]), static_cast<double>(cell[2]), cell[0] + 1.0, cell[1] + 1.0, cell[2] + 1.0};
     const EquipSlot slot = stack.type().armorSlot;
-    const auto sound = [this, &cell] {
+    const char* equipSound = armorEquipSound(stack.type().name);
+    const auto sound = [this, &cell, equipSound] {
         const std::array<double, 3> at = {cell[0] + 0.5, cell[1] + 0.5, cell[2] + 0.5};
-        playWorldSound("item.armor.equip_generic", SoundSource::Blocks, 1.0f, 1.0f, &at);
+        playWorldSound(equipSound, SoundSource::Blocks, 1.0f, 1.0f, &at);
     };
     if (!dead_ && info_.gameType != 3 && space.intersects(player_.boundingBox())) {
         const int own = slot == EquipSlot::Head ? Inventory::kHead : slot == EquipSlot::Chest ? Inventory::kChest : slot == EquipSlot::Legs ? Inventory::kLegs : Inventory::kFeet;

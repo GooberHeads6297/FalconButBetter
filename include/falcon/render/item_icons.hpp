@@ -9,6 +9,7 @@
 
 #include <nlohmann/json_fwd.hpp>
 
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -42,6 +43,8 @@ struct IconPart {
     std::string special;
     std::string specialDetail;         // the banner's colour, the head's kind
     std::string specialTexture;        // a chest's texture ("normal", "ender" ...)
+    // Composite item models (a bed's head and foot) place each piece with this translation, in block units.
+    std::array<float, 3> translation{0.0f, 0.0f, 0.0f};
 };
 
 struct ResolvedItemModel {
@@ -73,6 +76,11 @@ struct ItemModelProperties {
     bool charged = false;
     bool broken = false;   // Broken.get: ItemStack.nextDamageWillBreak — an elytra one point of wear from tearing
     bool damaged = false;  // Damaged.get: ItemStack.isDamaged
+    // Time.calculate of a clock: the needle's turn (0..1) after the game's wobbler, and the dimension, which picks the overworld's
+    // daytime source over the random one the other dimensions take (ContextDimension).
+    bool hasClock = false;
+    float clockAngle = 0.0f;
+    int dimension = 0;  // 0 the Overworld, 1 the Nether, 2 the End
     // What these add to a picture's cache key: two states of one item are two pictures (a bow drawn and a bow at rest) only
     // when the numbers that pick the model differ.
     [[nodiscard]] std::string keySuffix() const;
@@ -107,6 +115,24 @@ struct ItemUseState {
 // ItemProperties.COMPASS: the needle's 0..1 position for a player at (px, pz) looking `yawDegrees` towards (tx, tz). The game's
 // CompassAngleState.getRotationTowardsCompassTarget: the angle to the target less the way the player faces (the wobble is skipped).
 [[nodiscard]] float compassAngleFor(double px, double pz, double tx, double tz, float yawDegrees);
+
+// The item the inventory figure holds: the same 3D mesh the hand draws (a generated item pushed out one pixel, a block as its
+// cube), with the third-person display transform that places it in the fist.
+struct HeldItemInHand {
+    struct Piece {
+        std::vector<ModelQuad> quads;
+        Image picture;
+        std::array<float, 3> translation{0.0f, 0.0f, 0.0f};
+    };
+    std::vector<Piece> pieces;
+    DisplayTransform transform;
+    [[nodiscard]] bool empty() const {
+        for (const Piece& piece : pieces) {
+            if (!piece.quads.empty() && !piece.picture.empty()) return false;
+        }
+        return true;
+    }
+};
 
 // The pictures of items that menus and the hotbar show. Flat items (the "generated" models) are their layer textures put on top
 // of each other and tinted; block models are rasterised like the game's "gui" display transform says (30 degrees tilt, 225 turn,
@@ -154,6 +180,10 @@ public:
     // The picture itself, `size` x `size`, transparent around the item (no GL needed). Drawn for the local player: a bow they
     // are drawing shows the frame of its draw, as it does in the game's own GUI.
     [[nodiscard]] Image render(const ItemStack& stack, int size);
+    // The item as it sits in a hand: the third-person model and display transform, not the flat GUI icon.
+    [[nodiscard]] Image renderHeld(const ItemStack& stack, int size);
+    // The same item as geometry the inventory figure can draw in the hand, sharing the player's depth.
+    [[nodiscard]] HeldItemInHand heldInHand(const ItemStack& stack);
     // The same for an item drawn out in the world, where the player is not its owner: an item frame's contents (ItemFrameRenderer
     // resolves with no entity, so what it holds is never in a state the player is in — a shield is not raised, a bow not drawn).
     [[nodiscard]] Image renderInWorld(const ItemStack& stack, int size);
@@ -169,6 +199,9 @@ public:
     [[nodiscard]] ItemModelProperties propertiesFor(const ItemStack& stack) const;
     // What the stack alone says, with no owner: worn down, loaded, broken.
     [[nodiscard]] static ItemModelProperties stackProperties(const ItemStack& stack);
+    // The world a frame is drawn in, for a clock: the game time in ticks, the sun's turn (0 at noon, 0..1) and the dimension. Set once
+    // a frame, before the pictures and the hand are made.
+    static void setWorldContext(long long gameTick, float sunTurn, int dimension);
     // The item and its own colour, without any state: the key a held model of it is built under (HandRenderer).
     [[nodiscard]] static std::string iconKey(const ItemStack& stack);
     [[nodiscard]] std::string kindOfModel(const std::string& itemModel);
@@ -178,12 +211,12 @@ public:
 
 private:
     struct Rendered;
-    [[nodiscard]] Rendered renderPart(const IconPart& part, int size, int stackColor = -1);
+    [[nodiscard]] Rendered renderPart(const IconPart& part, int size, int stackColor = -1, const std::string& context = "gui");
     // A picture is kept under the model it resolves to rather than under the numbers that picked it: two states that come to
     // the same model (a crossbow's wind-up either side of a threshold's neighbour) are one picture.
     [[nodiscard]] std::string pictureKey(const ItemStack& stack, const ItemModelProperties& properties);
     [[nodiscard]] Image renderWith(const ItemStack& stack, int size, const ItemModelProperties& properties);
-    [[nodiscard]] Image renderModelWith(const std::string& itemModel, int size, int stackColor, const ItemModelProperties& properties);
+    [[nodiscard]] Image renderModelWith(const std::string& itemModel, int size, int stackColor, const ItemModelProperties& properties, const std::string& context = "gui");
     // One picture asked for in the background: the stack and the state it was asked for in.
     struct Queued {
         ItemStack stack;

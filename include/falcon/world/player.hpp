@@ -77,9 +77,11 @@ public:
     float pitchO = 0.0f;
 
     bool onGround = false;
+    bool slidingDown = false;  // set by a tick in which the player slides down the side of honey (HoneyBlock.isSlidingDown)
     bool flying = false;     // creative flight (abilities.flying)
     bool canFly = false;     // abilities.mayfly: creative and spectator
     bool spectator = false;  // no collision, always flying
+    bool insidePowderSnow = false;  // this tick the body is in powder snow (PowderSnowBlock.entityInside: the session puts snowflakes out)
     bool inWater = false;    // the body touches water
     bool sneaking = false;   // the pose is crouching
     bool sprinting = false;
@@ -100,6 +102,8 @@ public:
     // body up 0.05 * (level + 1) a tick (LivingEntity.getEffectiveGravity, LivingEntity.travel). The session sets both when the effects come and go;
     // `levitation` is the amplifier, -1 while that effect is not running.
     bool slowFalling = false;
+    // Dolphin's grace: travelInWater's slow factor becomes 0.96 after the depth strider step (LivingEntity.travelInWater, not an attribute).
+    bool dolphinsGrace = false;
     int levitation = -1;
     // Powder snow (world/powder_snow.hpp). `powderSnowBoots` is PowderSnowBlock.canEntityWalkOnPowderSnow: the boots of
     // #minecraft:freeze_immune_wearables are on, so the block is a floor under the player instead of something to sink into. `freezeTime` is
@@ -231,7 +235,9 @@ private:
     [[nodiscard]] BlockPos getOnPos(float offset) const;
     [[nodiscard]] Block blockAt(int bx, int by, int bz) const;
     [[nodiscard]] Block blockAtFeet() const;
+public:
     [[nodiscard]] Block inBlockState();
+private:
     void checkFallDamage(double movedY, Block landedOn);
     void resetCurrentImpulseContext();
     void tryResetCurrentImpulseContext();
@@ -261,7 +267,9 @@ private:
     void applyInput();
     void jumpFromGround();
     [[nodiscard]] float blockJumpFactor();
+public:
     [[nodiscard]] bool onClimbable();
+private:
     [[nodiscard]] Vec3 handleOnClimbable(Vec3 v);
     void travel(Vec3 input);
     void travelInAir(Vec3 input);

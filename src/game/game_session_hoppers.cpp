@@ -143,7 +143,7 @@ bool GameSession::hopperPush(int x, int y, int z, BlockStorage& hopper) {
 
 // HopperBlockEntity.suckInItems, the container above: a furnace gives only what it has made (and an emptied fuel bucket), a brewing stand its
 // finished bottles, anything else whatever it holds, first slot first.
-bool GameSession::hopperPull(int x, int y, int z, BlockStorage& hopper) {
+bool GameSession::hopperPull(int x, int y, int z, Container& into) {
     for (const auto& [pos, source] : hopperContainers(x, y + 1, z)) {
         std::vector<int> slots;
         if (isFurnaceKind(source->kind)) {
@@ -156,7 +156,7 @@ bool GameSession::hopperPull(int x, int y, int z, BlockStorage& hopper) {
         }
         for (const int slot : slots) {
             ItemStack& stack = source->items.item(slot);
-            if (stack.isEmpty() || !putOne(stack, hopper.items, everySlot(hopper.items))) continue;
+            if (stack.isEmpty() || !putOne(stack, into, everySlot(into))) continue;
             source->items.setChanged();
             if (slot == 2 && isFurnaceKind(source->kind) && stack.isEmpty()) source->furnace.recipesUsed.clear();  // (a hopper takes no experience out)
             if (redstone_) redstone_->blockChanged(pos[0], pos[1], pos[2]);
@@ -206,7 +206,7 @@ void GameSession::tickHoppers() {
         const bool pushed = hopperPush(pos[0], pos[1], pos[2], *storage);
         // (a container on top is what it pulls from; without one it collects what lies there)
         const bool pulled = hopperContainers(pos[0], pos[1] + 1, pos[2]).empty() ? hopperCollect(pos[0], pos[1], pos[2], *storage)
-                                                                                   : hopperPull(pos[0], pos[1], pos[2], *storage);
+                                                                                   : hopperPull(pos[0], pos[1], pos[2], storage->items);
         if (!pushed && !pulled) continue;
         hopperCooldowns_[pos] = kHopperCooldown;
         if (redstone_) redstone_->blockChanged(pos[0], pos[1], pos[2]);

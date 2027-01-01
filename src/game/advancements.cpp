@@ -51,8 +51,223 @@ void collectItemsOf(const std::filesystem::path& dataDir, const nlohmann::json& 
     }
 }
 
+// The names a condition allows: an id, a list of them, or a #tag of the given folder.
+void collectNames(const std::filesystem::path& base, const char* folder, const nlohmann::json& value, std::set<std::string>& out, int depth = 0) {
+    if (value.is_array()) {
+        for (const auto& v : value) collectNames(base, folder, v, out, depth);
+        return;
+    }
+    if (value.is_object()) {
+        if (value.contains("id")) collectNames(base, folder, value["id"], out, depth);
+        return;
+    }
+    if (!value.is_string()) return;
+    const std::string entry = value.get<std::string>();
+    if (entry.empty() || entry[0] != '#') {
+        out.insert(withoutNamespace(entry));
+        return;
+    }
+    if (depth > 4) return;
+    const auto json = readJson(base / "minecraft" / "tags" / folder / (withoutNamespace(entry.substr(1)) + ".json"));
+    if (json && json->contains("values")) collectNames(base, folder, (*json)["values"], out, depth + 1);
+}
+
+// An entity condition Falcon can check: nothing but the type.
+bool entityTypeOnly(const std::filesystem::path& base, const nlohmann::json& condition, std::set<std::string>& out) {
+    if (condition.is_array()) {
+        for (const auto& c : condition) {
+            if (!entityTypeOnly(base, c, out)) return false;
+        }
+        return true;
+    }
+    if (!condition.is_object()) return false;
+    const nlohmann::json& predicate = condition.contains("predicate") ? condition["predicate"] : condition;
+    for (const auto& [key, value] : predicate.items()) {
+        if (key != "minecraft:entity_type" && key != "type") return false;
+        collectNames(base, "entity_type", value, out);
+    }
+    return !out.empty();
+}
+
+// A holder set Falcon can check by its names alone: one id or a list of them (a #tag is not known here).
+bool plainNames(const nlohmann::json& value, std::set<std::string>& out) {
+    if (value.is_string()) {
+        const std::string entry = value.get<std::string>();
+        if (entry.empty() || entry[0] == '#') return false;
+        out.insert(withoutNamespace(entry));
+        return true;
+    }
+    if (!value.is_array() || value.empty()) return false;
+    for (const auto& v : value) {
+        if (!plainNames(v, out)) return false;
+    }
+    return true;
+}
+
+// A location that is only "this block" (a match_block with its blocks and no state): the blocks Falcon can check. A state, or any_of / all_of, is not known here.
+bool matchBlockOnly(const std::filesystem::path& base, const nlohmann::json& location, std::set<std::string>& out) {
+    if (!location.is_object() || location.contains("state") || !location.contains("blocks")) return false;
+    if (!location.contains("type") || location["type"] != "minecraft:match_block") return false;
+    collectNames(base, "block", location["blocks"], out);
+    return !out.empty();
+}
+
+// item_used_on_block's location: an all_of of a location_check (a block named, and nothing else in its predicate) and a match_tool (the items, and nothing else).
+bool useOnBlockOnly(const std::filesystem::path& base, const nlohmann::json& location, AdvancementDef::Criterion& c) {
+    if (!location.is_object() || location.value("type", std::string()) != "minecraft:all_of" || !location.contains("terms") || !location["terms"].is_array()) return false;
+    for (const auto& term : location["terms"]) {
+        if (!term.is_object() || !term.contains("predicate") || !term["predicate"].is_object()) return false;
+        const nlohmann::json& predicate = term["predicate"];
+        const std::string type = term.value("type", std::string());
+        if (type == "minecraft:location_check") {
+            if (predicate.size() != 1 || !predicate.contains("block") || !predicate["block"].is_object()) return false;
+            const nlohmann::json& block = predicate["block"];
+            if (block.size() != 1 || !block.contains("blocks")) return false;
+            collectNames(base, "block", block["blocks"], c.blocks);
+        } else if (type == "minecraft:match_tool") {
+            if (predicate.size() != 1 || !predicate.contains("items")) return false;
+            collectNames(base, "item", predicate["items"], c.items);
+        } else {
+            return false;
+        }
+    }
+    return !c.blocks.empty() && !c.items.empty();
+}
+
+// A location trigger's player predicate, when it is only a minecraft:location with biomes, a dimension and a y range (the other keys are not known here).
+bool locationOnly(const std::filesystem::path& base, const nlohmann::json& player, AdvancementDef::Criterion& c) {
+    if (!player.is_object() || !player.contains("predicate") || !player["predicate"].is_object()) return false;
+    const nlohmann::json& predicate = player["predicate"];
+    if (predicate.size() != 1 || !predicate.contains("minecraft:location") || !predicate["minecraft:location"].is_object()) return false;
+    const nlohmann::json& location = predicate["minecraft:location"];
+    for (const auto& [key, value] : location.items()) {
+        if (key == "biomes") {
+            if (!plainNames(value, c.biomes)) return false;  // (a #tag of biomes is not known here)
+        } else if (key == "dimension") {
+            if (!value.is_string()) return false;
+            c.dimension = withoutNamespace(value.get<std::string>());
+        } else if (key == "position") {
+            if (!value.is_object() || value.size() != 1 || !value.contains("y") || !value["y"].is_object()) return false;
+            const nlohmann::json& y = value["y"];
+            for (const auto& [bound, number] : y.items()) {
+                if (!number.is_number()) return false;
+                if (bound == "min") c.yMin = number.get<double>();
+                else if (bound == "max") c.yMax = number.get<double>();
+                else return false;
+            }
+            c.hasY = true;
+        } else {
+            return false;
+        }
+    }
+    return !c.biomes.empty() || !c.dimension.empty() || c.hasY;
+}
+
+// What an event must be about, from a criterion's conditions.
+void readEventConditions(const std::filesystem::path& base, const nlohmann::json& conditions, AdvancementDef::Criterion& c) {
+    for (const auto& [key, value] : conditions.items()) {
+        if (key == "entity" || key == "child") {
+            if (!entityTypeOnly(base, value, c.entities)) c.unchecked = true;
+        } else if (key == "item" && value.is_object() && value.size() == 1 && value.contains("items")) {
+            collectNames(base, "item", value["items"], c.items);
+        } else if (key == "location") {  // (placed_block: the block placed is the one named; item_used_on_block: the block clicked and the item held)
+            const bool known = c.trigger == "minecraft:item_used_on_block" ? useOnBlockOnly(base, value, c) : matchBlockOnly(base, value, c.blocks);
+            if (!known) c.unchecked = true;
+        } else if (key == "player" && (c.trigger == "minecraft:location" || c.trigger == "minecraft:fall_from_height")) {  // LocationTrigger, and the player where a fall ends
+            if (!locationOnly(base, value, c)) c.unchecked = true;
+        } else if (key == "projectile") {  // TargetBlockTrigger: the projectile's distance from its origin, and nothing else
+            const nlohmann::json& predicate = value.is_object() && value.contains("predicate") ? value["predicate"] : nlohmann::json();
+            if (!predicate.is_object() || predicate.size() != 1 || !predicate.contains("minecraft:distance")) {
+                c.unchecked = true;
+            } else {
+                const nlohmann::json& distance = predicate["minecraft:distance"];
+                if (!distance.is_object() || distance.size() != 1 || !distance.contains("horizontal") || !distance["horizontal"].is_object() ||
+                    distance["horizontal"].size() != 1 || !distance["horizontal"].contains("min")) {
+                    c.unchecked = true;
+                } else {
+                    c.horizontalMin = distance["horizontal"]["min"].get<double>();
+                }
+            }
+        } else if (key == "distance" && (c.trigger == "minecraft:levitation" || c.trigger == "minecraft:fall_from_height")) {  // LevitationTrigger, FallFromHeightTrigger: the height gained or fallen, and nothing else
+            if (!value.is_object() || value.size() != 1 || !value.contains("y") || !value["y"].is_object() || value["y"].size() != 1 || !value["y"].contains("min")) {
+                c.unchecked = true;
+            } else {
+                c.verticalMin = value["y"]["min"].get<double>();
+            }
+        } else if (key == "effects" && c.trigger == "minecraft:effects_changed") {  // EffectsChangedTrigger: each effect named must be on (a condition on its amplifier is not known here)
+            if (!value.is_object()) {
+                c.unchecked = true;
+            } else {
+                for (const auto& [name, condition] : value.items()) {
+                    if (!condition.is_object() || !condition.empty()) c.unchecked = true;
+                    c.effects.insert(withoutNamespace(name));
+                }
+                c.hasEffects = !c.effects.empty();
+            }
+        } else if (key == "distance" && c.trigger == "minecraft:nether_travel") {  // NetherTravelTrigger: the horizontal distance, and nothing else
+            if (!value.is_object() || value.size() != 1 || !value.contains("horizontal") || !value["horizontal"].is_object() || value["horizontal"].size() != 1 ||
+                !value["horizontal"].contains("min")) {
+                c.unchecked = true;
+            } else {
+                c.horizontalMin = value["horizontal"]["min"].get<double>();
+            }
+        } else if (key == "start_position" && c.trigger == "minecraft:fall_from_height") {  // the fall began high: position.y min, and nothing else
+            const nlohmann::json& position = value.is_object() && value.contains("position") ? value["position"] : nlohmann::json();
+            if (!position.is_object() || value.size() != 1 || position.size() != 1 || !position.contains("y") || position["y"].size() != 1 || !position["y"].contains("min")) {
+                c.unchecked = true;
+            } else {
+                c.startYMin = position["y"]["min"].get<double>();
+                c.hasStartY = true;
+            }
+        } else if (key == "fired_from_weapon" && c.trigger == "minecraft:killed_by_arrow") {  // KilledByArrowTrigger: the weapon that fired it
+            if (!value.is_object() || value.size() != 1 || !value.contains("items")) c.unchecked = true;
+            else collectNames(base, "item", value["items"], c.items);
+        } else if (key == "signal_strength" && value.is_number_integer()) {
+            c.levelMin = c.levelMax = value.get<int>();
+            c.hasLevel = true;
+        } else if (key == "level") {  // ConstructBeaconTrigger: the beacon's level, exact or a min and max
+            if (value.is_number_integer()) {
+                c.levelMin = c.levelMax = value.get<int>();
+            } else if (value.is_object()) {
+                c.levelMin = value.value("min", 0);
+                c.levelMax = value.value("max", 1000000);
+            } else {
+                c.unchecked = true;
+                return;
+            }
+            c.hasLevel = true;
+        } else if (key == "victims") {  // (one victim, named by its type: a list of two needs two different ones, which an event does not say)
+            if (!value.is_array() || value.size() != 1 || !entityTypeOnly(base, value[0], c.entities)) c.unchecked = true;
+        } else if (key == "loot_tables") {  // ContainerLootTrigger: the loot tables named
+            if (!plainNames(value, c.lootTables)) c.unchecked = true;
+        } else if (key == "recipes") {  // RecipeCraftedTrigger: the recipe ids named in "recipes"
+            if (!plainNames(value, c.recipes)) c.unchecked = true;
+        } else if (key == "blocks") {
+            collectNames(base, "block", value, c.blocks);
+        } else if (key == "potion" && value.is_object() && value.size() == 1 && value.contains("potions")) {
+            // BrewedPotionTrigger's PotionsPredicate: the potions named in "potions" (anything else is not checked)
+            if (!plainNames(value["potions"], c.potions)) c.unchecked = true;
+        } else {
+            c.unchecked = true;
+        }
+    }
+}
+
 bool met(const AdvancementDef::Criterion& c, const AdvancementContext& context) {
-    if (c.trigger == "minecraft:tick") return true;
+    if (c.trigger == "minecraft:tick") return !c.unchecked;
+    if (c.trigger == "minecraft:effects_changed") {
+        if (c.unchecked || !c.hasEffects) return false;
+        for (const std::string& effect : c.effects) {
+            if (context.effects.count(effect) == 0) return false;
+        }
+        return true;
+    }
+    if (c.trigger == "minecraft:location") {  // (an unchecked one asks for something Falcon cannot see, so it is never met)
+        if (c.unchecked || (c.biomes.empty() && c.dimension.empty() && !c.hasY)) return false;
+        if (!c.biomes.empty() && c.biomes.count(context.biome) == 0) return false;
+        if (!c.dimension.empty() && c.dimension != context.dimension) return false;
+        return !c.hasY || (context.y >= c.yMin && context.y <= c.yMax);
+    }
     if (c.trigger == "minecraft:changed_dimension") return !c.dimension.empty() && c.dimension == context.dimension;
     if (c.trigger == "minecraft:inventory_changed") {
         if (c.itemSets.empty()) return false;
@@ -140,6 +355,7 @@ std::shared_ptr<const AdvancementTree> AdvancementTree::load(const std::filesyst
                             }
                         }
                         if (conditions.contains("to") && conditions["to"].is_string()) c.dimension = withoutNamespace(conditions["to"].get<std::string>());
+                        if (c.trigger != "minecraft:inventory_changed" && c.trigger != "minecraft:changed_dimension") readEventConditions(base, conditions, c);
                     }
                     d.criteria[name] = std::move(c);
                 }
@@ -203,16 +419,58 @@ void AdvancementTree::evaluate(std::set<std::string>& progress, const Advancemen
             const std::string key = d.id + "#" + name;
             if (progress.count(key) == 0 && met(criterion, context)) progress.insert(key);
         }
-        bool done = !d.requirements.empty();
-        for (const auto& group : d.requirements) {
-            bool any = false;
-            for (const std::string& name : group) any = any || progress.count(d.id + "#" + name) != 0;
-            done = done && any;
+        complete(progress, d, onDone);
+    }
+}
+
+void AdvancementTree::complete(std::set<std::string>& progress, const AdvancementDef& d, const std::function<void(const AdvancementDef&)>& onDone) const {
+    bool done = !d.requirements.empty();
+    for (const auto& group : d.requirements) {
+        bool any = false;
+        for (const std::string& name : group) any = any || progress.count(d.id + "#" + name) != 0;
+        done = done && any;
+    }
+    if (done) {
+        progress.insert(d.id);
+        if (onDone) onDone(d);
+    }
+}
+
+void AdvancementTree::fell(std::set<std::string>& progress, double startY, double endY, double distance, const std::function<void(const AdvancementDef&)>& onDone) const {
+    for (const AdvancementDef& d : defs_) {
+        if (progress.count(d.id) != 0) continue;
+        bool changed = false;
+        for (const auto& [name, c] : d.criteria) {
+            if (c.trigger != "minecraft:fall_from_height" || c.unchecked) continue;
+            if (c.verticalMin > 0.0 && distance < c.verticalMin) continue;
+            if (c.hasStartY && startY < c.startYMin) continue;
+            if (c.hasY && (endY < c.yMin || endY > c.yMax)) continue;
+            changed = progress.insert(d.id + "#" + name).second || changed;
         }
-        if (done) {
-            progress.insert(d.id);
-            if (onDone) onDone(d);
+        if (changed) complete(progress, d, onDone);
+    }
+}
+
+void AdvancementTree::happened(std::set<std::string>& progress, const std::string& trigger, const std::string& entity, const std::string& item, const std::string& block,
+                               const std::function<void(const AdvancementDef&)>& onDone, const std::string& potion, const std::string& recipe, const std::string& lootTable, int value, double distance) const {
+    const std::string full = "minecraft:" + trigger;
+    for (const AdvancementDef& d : defs_) {
+        if (progress.count(d.id) != 0) continue;
+        bool changed = false;
+        for (const auto& [name, c] : d.criteria) {
+            if (c.trigger != full || c.unchecked) continue;
+            if (!c.entities.empty() && c.entities.count(entity) == 0) continue;
+            if (!c.items.empty() && c.items.count(item) == 0) continue;
+            if (!c.blocks.empty() && c.blocks.count(block) == 0) continue;
+            if (!c.potions.empty() && c.potions.count(potion) == 0) continue;
+            if (!c.recipes.empty() && c.recipes.count(recipe) == 0) continue;
+            if (!c.lootTables.empty() && c.lootTables.count(withoutNamespace(lootTable)) == 0) continue;
+            if (c.hasLevel && (value < c.levelMin || value > c.levelMax)) continue;
+            if (c.horizontalMin > 0.0 && distance < c.horizontalMin) continue;
+            if (c.verticalMin > 0.0 && distance < c.verticalMin) continue;
+            changed = progress.insert(d.id + "#" + name).second || changed;
         }
+        if (changed) complete(progress, d, onDone);
     }
 }
 

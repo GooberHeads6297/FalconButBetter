@@ -118,8 +118,13 @@ void GameSession::reelInFishingRod(ItemStack& stack) {
             addExperience(fishing::nextInt(rng_, fishing::kMinCatchExperience, fishing::kMaxCatchExperience));
             falcon::log::line("caught %s x%d (%s water)\n", item.type().name.c_str(), item.count, hook.openWater ? "open" : "not open");
         }
+        for (const ItemStack& item : caught) {
+            const std::string& n = item.type().name;
+            if (n == "cod" || n == "salmon" || n == "pufferfish" || n == "tropical_fish") addStat("custom/fish_caught");  // (the #fishes tag)
+        }
         if (caught.empty()) falcon::log::line("caught nothing: the fishing table rolled no entry\n");
         wear = 1;
+        for (const ItemStack& item : caught) advancementEvent("fishing_rod_hooked", {}, item.type().name);
     } else if (hook.onGround) {
         wear = 2;  // (the game's own: a bobber reeled in off the ground wears the rod twice)
     } else {
@@ -156,7 +161,10 @@ void GameSession::tickFishing() {
         if (const EnchantmentRegistry* registry = enchantments()) lureReduction = enchantmentEffectValue(rod, "fishing_time_reduction", *registry);
     }
     hook.timeReductionTicks = static_cast<int>(std::lround(lureReduction * 20.0f));
-    if (hook.tick(fishingLevel(), rng_)) {  // the bite: the dip and the splash
+    hook.wake.clear();
+    const bool bit = hook.tick(fishingLevel(), rng_);
+    for (const auto& w : hook.wake) particles_.spawnNamed(w.name, w.x, w.y, w.z, w.vx, w.vy, w.vz);  // (the wake of FishingHook.catchingFish)
+    if (bit) {  // the bite: the dip and the splash
         const std::array<double, 3> at = {hook.x, hook.y, hook.z};
         playWorldSound("entity.fishing_bobber.splash", SoundSource::Neutral, 0.25f, 1.0f + (randomFloat() - randomFloat()) * 0.4f, &at);
         falcon::log::line("a fish is biting the bobber at %.2f %.2f %.2f (%s water)\n", hook.x, hook.y, hook.z, hook.openWater ? "open" : "not open");

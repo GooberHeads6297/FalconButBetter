@@ -4,6 +4,8 @@
 #include "falcon/game/block_placement.hpp"
 #include "falcon/world/block_outlines.hpp"
 #include "falcon/world/data_packs.hpp"
+#include "falcon/world/decoration.hpp"
+#include "falcon/world/features.hpp"
 #include "falcon/game/creative_tabs.hpp"
 #include "falcon/game/item_names.hpp"
 #include "falcon/game/item_render.hpp"
@@ -337,6 +339,16 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
     menuPlayer.dropHook = [this](const ItemStack& thrown) {
         if (!remote_) dropFromPlayer(thrown);  // (on a server the click is told to it and it throws the item)
     };  // (Player.drop: a click outside the menu throws it)
+    menuPlayer.craftedHook = [this](const ItemStack& made) {  // ItemStack.onCraftedBy: Stats.ITEM_CRAFTED, by the count taken
+        if (!remote_) addStat("crafted/" + made.type().name, made.count);
+    };
+    menuPlayer.bundleSoundHook = [this](BundleSound sound) {  // BundleItem.playInsertSound (0.8, pitch 0.8..1.2), and the fail and remove sounds
+        switch (sound) {
+            case BundleSound::Insert: playWorldSound("item.bundle.insert", SoundSource::Players, 0.8f, 0.8f + randomFloat() * 0.4f); break;
+            case BundleSound::InsertFail: playWorldSound("item.bundle.insert_fail", SoundSource::Players, 1.0f, 1.0f); break;
+            case BundleSound::RemoveOne: playWorldSound("item.bundle.remove_one", SoundSource::Players, 0.8f, 0.8f + randomFloat() * 0.4f); break;
+        }
+    };
     inventoryMenu_ = std::make_unique<InventoryMenu>(menuPlayer);
     waterFogs_ = WaterFogTable::load(dataRoot_);  // the biomes' water fog colours (data/.../worldgen/biome)
     {
@@ -358,16 +370,39 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                 }
                 BlockPhysics::Host host;
                 host.setBlock = [this](int x, int y, int z, Block b) { return setBlock(x, y, z, b); };
+                // (the /place feature path: the features of this dimension, the nine chunks about the cell, and what the feature writes)
+                host.placeFeature = [this](const std::string& feature, int x, int y, int z) {
+                    const Features* features = dimension_ == 0 ? (dims_[0].decorator ? dims_[0].decorator->features() : nullptr) : dims_[static_cast<std::size_t>(dimension_)].features.get();
+                    if (features == nullptr) return false;
+                    const int chunkX = x >> 4, chunkZ = z >> 4;
+                    Features::Nine nine;
+                    for (int dz = -1; dz <= 1; ++dz) {
+                        for (int dx = -1; dx <= 1; ++dx) nine.chunks[Features::Nine::index(dx, dz)] = renderer_.level().chunk({chunkX + dx, chunkZ + dz});
+                    }
+                    std::vector<Features::Write> writes;
+                    std::random_device device;
+                    if (!features->placeAt(nine, chunkX, chunkZ, "minecraft:" + feature, x, y, z, device(), writes)) return false;
+                    for (const Features::Write& write : writes) (void)writePlaced(write.x, write.y, write.z, write.block);
+                    return true;
+                };
                 host.sound = [this](const std::string& event, float volume, float pitch, double x, double y, double z) {
                     const std::array<double, 3> at = {x, y, z};
                     playWorldSound(event, SoundSource::Blocks, volume, pitch, &at);
                 };
-                // (a bang that is not primed TNT follows the mobs' rule: creepers and fireballs are what they are here)
-                host.explosionDecay = [this](bool tnt) { return gameRuleOn(tnt ? "tnt_explosion_drop_decay" : "mob_explosion_drop_decay"); };
-                host.drops = [this](Block b) {
+                // Each source has its own rule: primed TNT, a block (a bed, a respawn anchor: BLOCK) and a mob (a creeper, a fireball) as ServerLevel.explode picks them.
+                host.explosionDecay = [this](BlockPhysics::ExplosionSource source) {
+                    switch (source) {
+                        case BlockPhysics::ExplosionSource::Tnt:
+                        case BlockPhysics::ExplosionSource::PlayerTnt: return gameRuleOn("tnt_explosion_drop_decay");
+                        case BlockPhysics::ExplosionSource::Block: return gameRuleOn("block_explosion_drop_decay");
+                        case BlockPhysics::ExplosionSource::Mob: break;
+                    }
+                    return gameRuleOn("mob_explosion_drop_decay");
+                };
+                host.drops = [this](Block b, float explosionRadius) {
                     if (!gameRuleOn("block_drops")) return std::vector<ItemStack>{};
                     std::mt19937 random(rng_());
-                    return loot_ ? loot_->drops(b, ItemStack(), random) : std::vector<ItemStack>{};
+                    return loot_ ? loot_->drops(b, ItemStack(), random, 0.0f, explosionRadius) : std::vector<ItemStack>{};
                 };
                 host.player = [this] {
                     PhysicsPlayer p;
@@ -377,15 +412,33 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                     p.flying = player_.flying || player_.fallFlying;  // SimpleExplosionDamageCalculator.getKnockbackMultiplier: a flying player is not thrown
                     return p;
                 };
-                host.hurtPlayer = [this](float amount) { hurt(amount, false, false, DamageKind::Explosion); };  // (falling stalactites and anvils)
-                host.blastPlayer = [this](float amount, double fromX, double fromZ) {
+                host.hurtPlayer = [this](float amount, const char* cause) { hurt(amount, false, false, DamageKind::Generic, cause); };  // (falling stalactites and anvils)
+                host.blastPlayer = [this](float amount, double fromX, double fromZ, BlockPhysics::ExplosionSource source) {
                     if (blockingWithShield() && projectiles::shieldCovers(fromX, fromZ, player_.x, player_.z, player_.yaw)) {
                         playWorldSound("item.shield.block", SoundSource::Players, 1.0f, 0.8f + 0.4f * randomFloat());
                         ItemStack& shield = inventory_.item(usedSlot_);
                         for (int i = projectiles::shieldWear(amount); i > 0 && shield.isDamageable(); --i) wearTool(shield, 1);
                         return;
                     }
-                    hurt(amount, false, false, DamageKind::Explosion);
+                    // A blast is its own death, unless a creeper that just went off is the one who set it. An earlier skeleton hit must not stick.
+                    attackerName_.clear();
+                    if (mobSim_) {
+                        for (const Mob& m : mobSim_->mobs()) {
+                            if (m.species == nullptr || (m.species->traits & kMobCreeper) == 0) continue;
+                            if (m.fuse < 30 && !(m.dead() && m.deathTime >= 100)) continue;
+                            const double dx = m.x - player_.x, dz = m.z - player_.z;
+                            if (dx * dx + dz * dz > 36.0) continue;
+                            attackerName_ = services_.language.get("entity.minecraft.creeper");
+                            attackerTick_ = gameTime_;
+                            break;
+                        }
+                    }
+                    // DamageTypes.BAD_RESPAWN_POINT for a bed or an anchor (its death message is the bed's own), DamageTypes.PLAYER_EXPLOSION for
+                    // TNT the player lit (the blast's igniter is the player), else DamageTypes.EXPLOSION.
+                    const char* cause = source == BlockPhysics::ExplosionSource::Block        ? "badRespawnPoint"
+                                        : source == BlockPhysics::ExplosionSource::PlayerTnt ? "explosion.player"
+                                                                                             : nullptr;
+                    hurt(amount, false, false, DamageKind::Explosion, cause);
                 };
                 host.light = [this](int lx, int ly, int lz, int& sky, int& blockLight) { renderer_.lightAt(lx, ly, lz, sky, blockLight); };
                 host.rainsAt = [this](int x, int y, int z) { return rainsAt(x, y, z); };  // (the rain waters farmland and puts fire out)
@@ -406,6 +459,7 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                     if (!mobSim_) return;
                     if (const Mob* mob = mobSim_->spawn(species, x, y, z, true)) mobSim_->setAge(mob->id, -24000);
                 };
+                host.levelEvent = [this](int event, int x, int y, int z) { levelEventParticles(event, x, y, z, 0); };
                 host.pushPlayer = [this](double dx, double dy, double dz) {
                     player_.vx += dx;
                     player_.vy += dy;
@@ -633,11 +687,16 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
             };
             // TargetBlock.onProjectileHit: an arrow (or a fireball) of the world's own came to a block, and a target block among them answers
             // it with the signal its twenty (an arrow) or eight ticks hold.
-            mobHost.projectileHitBlock = [this](int x, int y, int z, int face, double hitX, double hitY, double hitZ, bool arrow, bool burning) {
+            mobHost.projectileHitBlock = [this](int x, int y, int z, int face, double hitX, double hitY, double hitZ, bool arrow, bool burning, const Projectile& shot) {
                 if (physics_) physics_->projectileHit(x, y, z, face, hitY, burning);
                 if (registry_) shatterPot(x, y, z);
                 if (redstone_ && registry_ && registry_->type(renderer_.level().block(x, y, z)).name == "target") {
-                    redstone_->projectileHit(x, y, z, hitX, hitY, hitZ, face, arrow);
+                    const int signal = redstone_->projectileHit(x, y, z, hitX, hitY, hitZ, face, arrow);
+                    // TargetBlockTrigger: the player's own arrow (owner and origin kept on the shot) that hit the target, with how far it was shot.
+                    if (signal > 0 && arrow && shot.ownerId == projectiles::kPlayerOwner) {
+                        const double far = std::hypot(hitX - shot.shotX, hitZ - shot.shotZ);
+                        advancementEvent("target_hit", {}, {}, {}, {}, {}, {}, signal, far);
+                    }
                 }
             };
             mobHost.lightFire = [this](int x, int y, int z) {
@@ -645,41 +704,45 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                 const Block fire = physics_->fireStateAt(x, y, z);
                 if (!registry_->isAir(fire)) setBlock(x, y, z, fire);
             };
+            mobHost.dragonBreath = [this](double x, double y, double z) { dragonFireballBreath(x, y, z); };
             mobHost.dropItem = [this](ItemStack stack, double x, double y, double z) {
                 if (!gameRuleOn("mob_drops")) return;
-                // Looting: what a mob the player's own blow killed leaves behind is counted up by the weapon's level of it — the game's
-                // uniform_bonus_count, 0 to level more of each thing the mob's drop table gave (its rare entries' chances were rolled
-                // inside world/mob.cpp before this hook, so a level cannot raise those here).
-                if (mobSim_ && !stack.isEmpty()) {
-                    const Mob* killed = nullptr;
-                    for (const Mob& m : mobSim_->mobs()) {
-                        if (!m.dead() || m.lastHurt >= 0.0f) continue;  // (lastHurt below zero: the blow that killed it was the player's)
-                        if (std::abs(m.x - x) > 1.5 || std::abs(m.y - y) > 1.5 || std::abs(m.z - z) > 1.5) continue;
-                        killed = &m;
-                        break;
-                    }
-                    if (killed != nullptr) {
-                        const ItemStack& weapon = inventory_.selectedItem();
-                        const int looting = weapon.enchantments.empty() ? 0 : enchantmentLevel(weapon, "minecraft:looting");
-                        if (looting > 0) {
-                            const int extra = static_cast<int>(randomFloat() * static_cast<float>(looting + 1));
-                            if (extra > 0 && stack.isStackable()) stack.count = std::min(stack.count + extra, stack.maxStackSize());
-                        }
-                    }
-                }
                 itemEntities_.spawn(std::move(stack), x, y, z, static_cast<double>(randomFloat()) * 0.2 - 0.1, 0.2, static_cast<double>(randomFloat()) * 0.2 - 0.1, 10, randomFloat() * 6.2831855f);
             };
             // (a death or a birth drops its experience where it happened: the game rule mob_drops is about the items, and the experience
             // is dropped even when it is off)
             mobHost.addExperience = [this](int points, double x, double y, double z) { awardExperienceOrbs(points, x, y, z); };
+            mobHost.entityDied = [this](double x, double y, double z) { catalystsBloom(x, y, z); };
             mobHost.particle = [this](const char* name, double x, double y, double z, double vx, double vy, double vz) { particles_.spawnNamed(name, x, y, z, vx, vy, vz); };
             mobHost.burnPlayer = [this](int ticks) { burnTicks_ = std::max(burnTicks_, ticks); };
             mobHost.barter = [this](double x, double y, double z) {  // (data/minecraft/loot_table/gameplay/piglin_bartering)
                 if (!loot_) return;
                 for (ItemStack& stack : loot_->roll("gameplay/piglin_bartering", rng_)) itemEntities_.spawn(std::move(stack), x, y, z, static_cast<double>(randomFloat()) * 0.2 - 0.1, 0.2, static_cast<double>(randomFloat()) * 0.2 - 0.1, 10, randomFloat() * 6.2831855f);
             };
+            mobHost.bred = [this](const std::string& child, int parentA, int parentB) {  // (BreedGoal.breed: the player who fed a parent is the one credited)
+                const bool byPlayer = loveCause_.count(parentA) != 0 || loveCause_.count(parentB) != 0;
+                loveCause_.erase(parentA);
+                loveCause_.erase(parentB);
+                if (byPlayer) advancementEvent("bred_animals", child);
+            };
+            mobHost.arrowKill = [this](const std::string& species, bool crossbow) { advancementEvent("killed_by_arrow", species, crossbow ? "crossbow" : "bow"); };
+            mobHost.heroGift = [this](const std::string& table, double x, double y, double z) {  // (gameplay/hero_of_the_village/<profession>_gift)
+                if (!loot_) return;
+                for (ItemStack& stack : loot_->roll(table, rng_)) itemEntities_.spawn(std::move(stack), x, y, z, static_cast<double>(randomFloat()) * 0.2 - 0.1, 0.2, static_cast<double>(randomFloat()) * 0.2 - 0.1, 10, randomFloat() * 6.2831855f);
+            };
+            mobHost.catGift = [this](double x, double y, double z) {  // (data/minecraft/loot_table/gameplay/cat_morning_gift)
+                if (!loot_) return;
+                for (ItemStack& stack : loot_->roll("gameplay/cat_morning_gift", rng_)) itemEntities_.spawn(std::move(stack), x, y, z, static_cast<double>(randomFloat()) * 0.2 - 0.1, 0.2, static_cast<double>(randomFloat()) * 0.2 - 0.1, 10, randomFloat() * 6.2831855f);
+            };
             mobHost.effectPlayer = [this](const char* effect, int ticks, int amplifier) { addEffect(effect, ticks, amplifier); };
             mobHost.surfaceY = [this](int x, int z) { return renderer_.surfaceHeight(x, z); };
+            // WindChargedMobEffect's burst: the block physics' non-destructive blast, which pushes what is near and breaks nothing.
+            mobHost.windBurst = [this](double x, double y, double z, float radius) {
+                if (physics_ == nullptr) return;
+                TriggerBlast blast;
+                blast.radius = radius;
+                physics_->triggerExplosion(x, y, z, blast);
+            };
             mobHost.light = [this](int x, int y, int z, int& sky, int& block) { renderer_.lightAt(x, y, z, sky, block); };
             mobHost.setBlock = [this](int x, int y, int z, Block b) { return setBlock(x, y, z, b); };  // (a shorn sheep eats the grass under it)
             mobSim_ = std::make_unique<Mobs>(std::move(mobHost), static_cast<std::uint64_t>(info_.seed));
@@ -742,6 +805,8 @@ GameSession::~GameSession() {
     if (services_.mods && ready_ && !remote_) services_.mods->left();  // (ClientPlayConnectionEvents.DISCONNECT)
     if (services_.wasmMods) services_.wasmMods->setBridge({});  // (nothing of this world may be reached from a mod once it is gone)
     if (remote_) net::setComponentTranslator(nullptr);
+    // PlayerList.remove: the player leaving the world is leave_game, and it is written with the rest of the statistics.
+    if (ready_ && !remote_) addStat("custom/leave_game");
     save();
     finishSaving();  // (save() returns early in some cases: an autosave may still be writing)
 }
@@ -792,6 +857,7 @@ void GameSession::loadSave() {
     loadBoats(saved.boats);
     loadMinecarts(saved.minecarts);
     loadHangings(saved.hangings);
+    loadStands(saved.stands);
     loadModEntities(saved.modEntities);  // (the mod entities that asked to be kept, in the dimension the world was left in)
     storages_.fromNbt(saved.containers);
     signs_.fromNbt(saved.signs);
@@ -829,7 +895,6 @@ void GameSession::loadSave() {
     dragonEggPlaced_ = false;
     dragonGatewayOrder_.clear();
     endGatewayPositions_.clear();
-    gatewayCooldown_ = 0;
     if ((saved.dimension == 1 || saved.dimension == 2) && saved.hasPlayer) travelTo(saved.dimension, saved.player.x, saved.player.y, saved.player.z, false);  // (back in the Nether or the End)
 }
 
@@ -841,21 +906,24 @@ void GameSession::save(bool inBackground) {
     WorldSave out;
     out.hasPlayer = true;
     SavedPlayer& p = out.player;
-    // A player who is dead when the world is left starts again at the spawn with full health, as after Respawn.
-    p.x = dead_ ? spawn_[0] : player_.x;
-    p.y = dead_ ? spawn_[1] : player_.y;
-    p.z = dead_ ? spawn_[2] : player_.z;
+    // A survival player who is dead when the world is left starts again at the spawn with full health, as after Respawn.
+    // A hardcore death has no respawn: the save keeps the body where it fell, as a spectator.
+    const bool hardcoreDeath = dead_ && info_.hardcore;
+    const bool reviveDead = dead_ && !info_.hardcore;
+    p.x = reviveDead ? spawn_[0] : player_.x;
+    p.y = reviveDead ? spawn_[1] : player_.y;
+    p.z = reviveDead ? spawn_[2] : player_.z;
     p.yaw = player_.yaw;
     p.pitch = player_.pitch;
-    p.flying = player_.flying;
-    p.health = dead_ ? vitals_.maxHealth : vitals_.health;
-    p.food = dead_ ? 20 : vitals_.food;
+    p.flying = hardcoreDeath ? true : player_.flying;
+    p.health = reviveDead ? vitals_.maxHealth : vitals_.health;
+    p.food = reviveDead ? 20 : vitals_.food;
     p.saturation = vitals_.saturation;
     p.level = vitals_.level;
     p.progress = vitals_.progress;
     p.selectedSlot = inventory_.selected;
     p.lastDeath = lastDeath_;
-    p.gameType = info_.gameType;
+    p.gameType = hardcoreDeath ? 3 : info_.gameType;
     p.enchantmentSeed = enchantmentSeed_;
     p.hasEnchantmentSeed = true;
     for (int slot = 0; slot < Inventory::kSize; ++slot) {
@@ -868,6 +936,7 @@ void GameSession::save(bool inBackground) {
     out.boats = dims_[0].boats;
     out.minecarts = dims_[0].minecarts;
     out.hangings = dims_[0].hangings;
+    out.stands = dims_[0].stands;
     out.modEntities = dims_[0].modEntities;
     out.containers = dims_[0].containers;
     out.signs = dims_[0].signs;
@@ -889,7 +958,7 @@ void GameSession::save(bool inBackground) {
     out.thunderTime = weather_.thunderTime;
     out.clearWeatherTime = weather_.clearWeatherTime;
     out.mobs = dims_[0].mobs;
-    out.dimension = dead_ ? 0 : dimension_;
+    out.dimension = (dead_ && !info_.hardcore) ? 0 : dimension_;
     out.dragonState = dragonDead_ ? 2 : dragonStarted_ ? 1 : 0;
     out.gameTime = gameTime_;
     // Everything to be written is now a copy (the block edits, shared with the game, lock themselves): making the files and writing them needs no more of the game.
@@ -909,6 +978,7 @@ void GameSession::save(bool inBackground) {
         other.boats = dim.boats;
         other.minecarts = dim.minecarts;
         other.hangings = dim.hangings;
+        other.stands = dim.stands;
         other.modEntities = dim.modEntities;
         other.containers = dim.containers;
         other.signs = dim.signs;
@@ -1032,6 +1102,11 @@ Camera GameSession::camera() const {
         c.bobRollDegrees = bob.rollDegrees;
         c.bobPitchDegrees = bob.pitchDegrees;
     }
+    // LivingEntity death: the view rolls over as the body falls, even while the death screen is up.
+    if (dead_ && deathTime_ > 0) {
+        const float t = static_cast<float>(deathTime_) + static_cast<float>(partialTick_);
+        c.bobRollDegrees += 40.0f - 8000.0f / (t + 200.0f);
+    }
     // A hit tips the view to one side and back over half a second.
     if (hurtTime_ > 0) {
         const float left = std::max(0.0f, static_cast<float>(hurtTime_) - static_cast<float>(partialTick_)) / 10.0f;
@@ -1152,7 +1227,7 @@ bool GameSession::setBlock(int x, int y, int z, Block block) {
     if (dimension_ == 1 && isBlockNamed(block, "wet_sponge")) {
         if (const auto dry = registry_->find("sponge")) {
             const std::array<double, 3> at = {x + 0.5, y + 0.5, z + 0.5};
-            playWorldSound("block.fire.extinguish", SoundSource::Blocks, 1.0f, (1.0f + randomFloat() * 0.2f) * 0.7f, &at);
+            playWorldSound("block.wet_sponge.dries", SoundSource::Blocks, 1.0f, (1.0f + randomFloat() * 0.2f) * 0.7f, &at);
             return setBlock(x, y, z, *dry);
         }
     }
@@ -1323,7 +1398,7 @@ void GameSession::reloadResources() {
     frameIcons_.clear();
     signMeshes_.clear();  // (they point into the font's pages)
     modEntityTextures_.clear();
-    beaconBeamTried_ = crystalBeamTried_ = lecternBookTried_ = false;
+    beaconBeamTried_ = crystalBeamTried_ = lecternBookTried_ = gatewayBeamTried_ = false;
 }
 
 void GameSession::ensurePlayerBody() {
@@ -1724,6 +1799,9 @@ void GameSession::drawPlayerPreview(GuiGraphics& g, int x0, int y0, int x1, int 
         view.skin = &found->second;
         view.slim = skinSlim_[localSkinHash_];
     }
+    HeldItemInHand held;
+    if (!inventory_.selectedItem().isEmpty()) held = itemIcons_.heldInHand(inventory_.selectedItem());
+    if (!held.empty()) view.held = &held;
     const Image picture = playerPreview_->render(view);
     // The picture goes through a texture of its own, replaced every frame (it is small), and is drawn 1:1 over the box.
     g.textures().add("falcon:player_preview", picture);

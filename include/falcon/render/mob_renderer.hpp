@@ -39,6 +39,13 @@ struct MobPose {
     float hurt = 0.0f;   // 0..1: how red the mob is from a blow (it fades in half a second)
     float death = 0.0f;  // ticks since it died (0: alive): it falls over on its side
     float flapTime = 0.0f;  // the Ender Dragon's wing beat (EnderDragon.flapTime, eased from oFlapTime)
+    float chickenFlap = 0.0f, chickenFlapSpeed = 0.0f;  // a chicken's wing beat: its phase and how far the wings are out (ChickenRenderState.flap, flapSpeed)
+    int eatTick = 0;          // a sheep's Sheep.eatAnimationTick: 40 when a graze starts, run down to 0 (its head dips while above 0)
+    bool sitting = false;     // a tamed wolf (or cat) told to sit (TamableAnimal.sitting): WolfModel.setSittingPose takes over its body and legs
+    float lieDown = 0.0f, lieDownTail = 0.0f, relaxOne = 0.0f;  // a cat on a bed (Cat.getLieDownAmount, getLieDownAmountTail, getRelaxStateOneAmount)
+    float eatPartial = 0.0f;  // the partial tick the head's dip is taken at
+    int entityId = 0;         // the mob's id: a witch's nose sways at a pace of its own (id % 10)
+    bool onGround = true;     // the mob stands on something (a flier's wings and legs change when it is in the air)
     float swell = 0.0f;  // a creeper about to go off: how far its fuse has come, 0..1
     bool charged = false;  // a creeper lightning struck: the blue charge runs over it
     // An animal that has not grown up: its own model and picture (<model>_baby) and half the size (AgeableMob's 0.5).
@@ -46,6 +53,12 @@ struct MobPose {
     int variant = 0;  // which of the type's pictures (an axolotl's colour, a frog's climate)
     float action = 0.0f;  // how far into the species' own pose it is (Mob::action)
     float scale = 1.0f;
+    // A transform for the whole model, applied after the mob's own pose and before its place in the world: the rows of a 3x4 affine matrix,
+    // row-major (the 3x3 part, then the translation). A spawner's display is set this way (SpawnerRenderer); the identity changes nothing.
+    std::array<double, 12> outside = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    float healthFraction = 1.0f;        // an iron golem cracks as it loses health
+    bool carrying = false;              // an enderman with a block holds its arms forward
+    bool angry = false;                 // a wolf that was provoked wears the angry picture, red eyes and all
     bool tamed = false;                 // a tamed wolf wears the game's tame picture
     bool saddled = false;               // a horse, a donkey, a mule, a pig or a strider with a saddle on
     bool ridden = false;                // with a rider: a saddled horse's reins show
@@ -66,6 +79,12 @@ struct MobPose {
     // What it holds in its main hand (the item's name, "" for nothing): a skeleton's bow, a zombie's sword, an armored stand's item. The renderer
     // reports where the main arm is (MobHands) and the caller draws the item there with HandRenderer::renderItemInHand.
     std::string mainHand;
+    // A villager's or zombie villager's clothes (VillagerProfessionLayer): the biome type ("plains"), the profession ("" for none) and its level (1..5).
+    std::string villagerType, profession;
+    int professionLevel = 0;
+    bool aggressive = false;  // an illager that is attacking: its arms come apart and what it holds shows
+    bool casting = false;     // an evoker or illusioner in the middle of a spell
+    bool flowerOffered = false;  // an iron golem holding a poppy out (IronGolemRenderState.flowerBlock)
 };
 
 // Where a mob's arms are this frame (the same 4x4 column-major form BodyHands carries), so a held item can be put in the hand.
@@ -73,6 +92,11 @@ struct MobHands {
     std::array<double, 16> right{};
     std::array<double, 16> left{};
     bool valid = false;
+    std::array<double, 16> carried{};  // where an enderman's block goes (CarriedBlockLayer), from the block's own 0..1 space
+    std::array<double, 16> flower{};   // where an iron golem's poppy goes (IronGolemFlowerLayer), valid when flowerValid
+    bool flowerValid = false;
+    std::array<double, 16> mouth{};    // where a fox's item is held (FoxHeldItemLayer), valid when mouthValid
+    bool mouthValid = false;
 };
 
 // The mobs of a server, drawn from the game's own models (entity-models.json) and pictures (textures/entity): the mob types in the table of mob_renderer.cpp (about fifty of
@@ -110,6 +134,10 @@ public:
     // on the block at `block`, turned `turn` degrees clockwise from facing south, the lid `openness` (0..1) of the way up.
     void renderChest(const Matrix4f& viewProj, const std::array<double, 3>& cam, const std::array<int, 3>& block, int turn, const std::string& model, const std::string& picture,
                      float openness, const std::array<float, 3>& light, const std::array<float, 3>& fogColor, const std::array<float, 2>& fogRange, const std::array<float, 2>& envFog);
+    // A lead's knot on a fence (LeashKnotRenderer): the game's leash_knot model and textures/entity/lead_knot/lead_knot.png, at `position`, the fence's middle
+    // (0.375 of a block up: LeashFenceKnotEntity.OFFSET_Y), turned by the game's (-1, -1, 1) scale and no yaw of its own.
+    void renderLeashKnot(const Matrix4f& viewProj, const std::array<double, 3>& cam, const std::array<double, 3>& position, const std::array<float, 3>& light,
+                         const std::array<float, 3>& fogColor, const std::array<float, 2>& fogRange, const std::array<float, 2>& envFog);
     // An item frame: its wooden frame (the glow one has a different back) with the picture of what is in it, turned by `rotation` eighths of a turn; `position` is where the entity is
     // (the middle of the frame's plane), `yaw` the way it faces (0 is south). `icon` may be null for an empty frame. `itemLight` (null: the frame's own light) is the light the item
     // is drawn with: a glow item frame draws what it holds at full brightness (ItemFrameRenderer's 0xF000F0).
@@ -151,8 +179,11 @@ private:
         bool ok = false;
         EntityPart model;
         std::optional<EntityPart> wool;  // a sheep's fleece, a second model on top
+        std::optional<EntityPart> undercoat;  // a sheep's fur under the fleece, drawn once it is dyed (SheepWoolUndercoatLayer)
         std::optional<EntityPart> outer;  // a slime's see-through shell
         std::unique_ptr<Texture2D> outerTexture;  // its own picture, when it is not the body's (a breeze's wind)
+        std::optional<EntityPart> clothes;  // a drowned's, stray's or bogged's outer layer, or a villager's model without its hat
+        std::unique_ptr<Texture2D> clothesTexture, eyesTexture;  // eyesTexture: an enderman's, spider's or phantom's eyes, drawn fully lit
         std::optional<EntityPart> small;  // an armor stand's small model
         std::optional<EntityPart> charge;  // a charged creeper's second skin (CreeperPowerLayer)
         std::unique_ptr<Texture2D> chargeTexture;
@@ -162,10 +193,15 @@ private:
         std::unique_ptr<Texture2D> saddleTexture;
         std::optional<EntityPart> bodyArmor;  // a horse's armour layer
         bool bodyArmorTried = false;
+        std::optional<EntityPart> decor;  // LlamaDecorLayer's model: a llama's carpet, and a trader llama's own decor
+        bool decorTried = false;
         std::array<std::optional<EntityPart>, 4> armorLayers;  // head, chest, legs, feet: the model's own armour layers, read when first worn
         std::array<bool, 4> armorTried{};
-        std::unique_ptr<Texture2D> texture, woolTexture, collarTexture;
+        std::unique_ptr<Texture2D> texture, woolTexture, collarTexture, undercoatTexture;
+        std::unique_ptr<Texture2D> angryTexture;  // an angry wolf's
         std::unique_ptr<Texture2D> tameTexture;  // a tamed wolf's own picture (its variant's tame asset)
+        std::optional<EntityPart> pattern;  // a tropical fish's pattern layer (TropicalFishPatternLayer), drawn over its body in the pattern colour
+        std::unique_ptr<Texture2D> patternTexture;
         char kind = 's';
         float scale = 1.0f;
     };
@@ -178,12 +214,20 @@ private:
     const Texture2D* armorTexture(const std::string& layer, const std::string& material);
     // A picture under textures/entity/ by its path, read once; a foal's if it has one. Null when there is none.
     const Texture2D* entityPicture(const std::string& path, bool baby);
+    const Texture2D* blockPicture(const std::string& name);  // a picture under textures/block/
+    // How a villager layer's .mcmeta says it covers the hat: 0 not at all, 1 partly, 2 fully.
+    int villagerHat(const std::string& path);
+    std::map<std::string, int> villagerHats_;
 
     const ResourceManager* resources_ = nullptr;
     std::filesystem::path dataDir_;
     IrisPipeline* pack_ = nullptr;
     std::map<std::string, Loaded> loaded_;
     std::map<std::string, std::optional<EntityPart>> chestModels_;
+    std::map<std::string, std::optional<EntityPart>> skullModels_;  // the skull a mob wears on its head, by the game's model name (read the first time)
+    std::optional<EntityPart> leashKnotModel_;  // LeashKnotRenderer's model, read the first time a knot is drawn
+    std::unique_ptr<Texture2D> leashKnotTexture_;
+    bool leashKnotTried_ = false;
     struct FrameFace {
         std::array<std::array<float, 5>, 4> v;  // x, y, z (in sixteenths, 0..16 across the block the frame is in) and u, v (0..1)
         bool back = false;                      // the picture of the back panel rather than the wood

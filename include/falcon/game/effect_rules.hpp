@@ -59,6 +59,14 @@ inline float effectLuck(int amplifier) {
     return amplifier < 0 ? 0.0f : static_cast<float>(amplifier + 1);
 }
 
+// LivingEntity's ATTACK_SPEED: haste adds 0.1 a level and mining fatigue takes 0.1 a level off (the modifiers are ADD_MULTIPLIED_TOTAL, so they scale the base).
+inline float effectAttackSpeedMultiplier(int haste, int fatigue) {
+    float total = 0.0f;
+    if (haste >= 0) total += 0.1f * static_cast<float>(haste + 1);
+    if (fatigue >= 0) total -= 0.1f * static_cast<float>(fatigue + 1);
+    return 1.0f + total;
+}
+
 // The weight one loot pool entry has for a roll: LootPoolEntryContainer.getWeight, which the game works out with the player's luck.
 inline int lootEntryWeight(int weight, int quality, float luck) {
     return std::max(static_cast<int>(std::floor(static_cast<float>(weight) + luck * static_cast<float>(quality))), 0);

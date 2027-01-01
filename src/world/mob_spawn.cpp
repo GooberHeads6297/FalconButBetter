@@ -4,6 +4,7 @@
 #include "falcon/render/mob_renderer.hpp"
 #include "falcon/world/player.hpp"
 #include "falcon/world/spawn_tables.hpp"
+#include "falcon/worldgen/random.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +13,29 @@
 
 namespace falcon {
 namespace {
+
+// The moon timeline's gameplay/surface_slime_spawn_chance (timeline/moon.json, constant between its keyframes, every 24000 ticks of the 192000-tick cycle).
+float surfaceSlimeChance(long long dayTime) {
+    static constexpr float kChances[8] = {0.5f, 0.375f, 0.25f, 0.125f, 0.0f, 0.125f, 0.25f, 0.375f};
+    const long long t = ((dayTime % 192000) + 192000) % 192000;
+    return kChances[t / 24000];
+}
+
+// WorldgenRandom.seedSlimeChunk (the salt 987234911 that Slime.checkSlimeSpawnRules passes): a chunk is a slime chunk when the random source seeded from
+// its position and the world's seed gives 0 from nextInt(10). The int products wrap as 32-bit ints before they widen to long, as the game's do.
+bool isSlimeChunk(std::int32_t chunkX, std::int32_t chunkZ, std::int64_t worldSeed) {
+    const auto widen = [](std::uint32_t v) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(v))); };
+    const std::uint32_t x = static_cast<std::uint32_t>(chunkX), z = static_cast<std::uint32_t>(chunkZ);
+    std::uint64_t seed = static_cast<std::uint64_t>(worldSeed);
+    seed += widen(x * x * 4987142u);
+    seed += widen(x * 5947611u);
+    seed += widen(z * z) * 4392871ull;
+    seed += widen(z * 389711u);
+    seed ^= 987234911ull;
+    worldgen::LegacyRandomSource source(static_cast<std::int64_t>(seed));
+    return source.nextInt(10) == 0;
+}
+
 
 int fl(double v) { return static_cast<int>(std::floor(v)); }
 
@@ -48,16 +72,18 @@ const SpawnChoice& pickChoice(const std::vector<SpawnChoice>& list, float roll01
 }
 
 // Which species stand on what (the game's <mob>_spawnable_on tags, in short).
-bool spawnableOn(std::string_view species, std::string_view block) {
+bool spawnableOn(std::string_view species, std::string_view block, std::string_view biome) {
     if (species == "mooshroom") return block == "mycelium";
-    if (species == "polar_bear" && (block == "ice" || block == "snow_block")) return true;
+    // (PolarBear.checkPolarBearSpawnRules: ice in the frozen oceans, which have the alternate tag; grass on the rest of the land)
+    if (species == "polar_bear") return biome.ends_with("frozen_ocean") ? block == "ice" : block == "grass_block";
     if (species == "turtle" || species == "camel") return block == "sand" || (species == "camel" && block == "red_sand");
-    if (species == "frog") return block == "grass_block" || block == "mud" || block == "moss_block";
-    if (species == "armadillo") return block == "grass_block" || block == "red_sand" || block == "coarse_dirt" || block.ends_with("terracotta");
-    if (species == "goat") return block == "grass_block" || block == "stone" || block == "snow_block" || block == "gravel";
-    if (species == "parrot") return block == "grass_block" || block.ends_with("_leaves") || block.ends_with("_log");
-    if (species == "rabbit") return block == "grass_block" || block == "sand" || block == "snow_block";
-    if (species == "wolf" || species == "fox") return block == "grass_block" || block == "snow_block" || block == "podzol" || block == "coarse_dirt";
+    if (species == "frog") return block == "grass_block" || block == "mud" || block == "mangrove_roots" || block == "muddy_mangrove_roots";
+    if (species == "armadillo") return block == "grass_block" || block == "red_sand" || block == "coarse_dirt" || block == "terracotta" || block == "white_terracotta" || block == "yellow_terracotta" || block == "orange_terracotta" || block == "red_terracotta" || block == "brown_terracotta" || block == "light_gray_terracotta";
+    if (species == "goat") return block == "grass_block" || block == "stone" || block == "snow" || block == "snow_block" || block == "packed_ice" || block == "gravel";
+    if (species == "parrot") return block == "grass_block" || block == "air" || block.ends_with("_leaves") || block.ends_with("_log") || block.ends_with("_wood");
+    if (species == "rabbit") return block == "grass_block" || block == "snow" || block == "snow_block" || block == "sand";
+    if (species == "wolf" || species == "fox") return block == "grass_block" || block == "snow" || block == "snow_block" || block == "podzol" || block == "coarse_dirt";
+    if (species == "axolotl") return block == "clay";
     if (species == "strider") return true;
     return block == "grass_block";
 }
@@ -137,6 +163,10 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
         int gy = y;
         if (swims) {
             if (!level.isLoaded(gx, gz) || !registry.state(level.block(gx, gy, gz)).has(kStateWater)) continue;
+        } else if (id == "strider") {  // (Strider.checkStriderSpawnRules, placed IN_LAVA: lava on the spot, and air or lava above it)
+            if (registry.type(level.block(gx, gy, gz)).name != "lava") continue;
+            const std::string_view above = registry.type(level.block(gx, gy + 1, gz)).name;
+            if (above != "air" && above != "lava") continue;
         } else if (flies) {
             if (!airAround(level, gx, gy, gz, 2, 4)) continue;
         } else if (!findFloor(level, gx, gy, gz, rows)) {
@@ -153,27 +183,69 @@ int Mobs::spawnGroup(const std::string& id, int count, int x, int y, int z, cons
             if (biome.ends_with("river") ? randomInt(15) != 0 : (randomInt(40) != 0 || gy >= 58)) continue;
         }
         if (category == SpawnCategory::Monster) {
-            if (in.dimension == 0) {  // Monster.isDarkEnoughToSpawnMonsters: no block light at all, and the sky's under what the night leaves
+            if (id == "ghast" && randomInt(20) != 0) continue;  // (Ghast.checkGhastSpawnRules: a try in twenty, else no spawn)
+            if (id == "hoglin" && registry.type(level.block(gx, gy - 1, gz)).name == "nether_wart_block") continue;  // (Hoglin.checkHoglinSpawnRules: not on a wart block)
+            if (id == "piglin" && registry.type(level.block(gx, gy - 1, gz)).name == "nether_wart_block") continue;  // (Piglin.checkPiglinSpawnRules: not on a wart block)
+            if (id == "zombified_piglin" && registry.type(level.block(gx, gy - 1, gz)).name == "nether_wart_block") continue;  // (ZombifiedPiglin: not on a wart block)
+            // Endermite and Silverfish (checkAnyLightMonsterSpawnRules): no light test, but no player within 5 blocks.
+            if ((id == "endermite" || id == "silverfish") && dx * dx + dy * dy + dz * dz <= 25.0) continue;
+            // (Guardian.checkGuardianSpawnRules: a try in twenty skips the sky test; otherwise a spot that can see the sky from under the water is no good.
+            // canSeeSkyFromBelowWater reads the sky at sea level (63) for a spot under it. Water under and at the spot, and no light test.)
+            if (id == "guardian") {
+                const int top = host_.surfaceY ? host_.surfaceY(gx, gz) : 80;  // (canSeeSky: above the highest block of the column)
+                if (randomInt(20) != 0 && std::max(gy, 63) > top) continue;
+                if (!registry.state(level.block(gx, gy - 1, gz)).has(kStateWater)) continue;  // (the water under the spot)
+            }
+            if (in.dimension == 0 && id != "endermite" && id != "silverfish" && id != "guardian") {  // Monster.isDarkEnoughToSpawnMonsters: no block light at all, and the sky's under what the night leaves
                 const int effective = std::max(0, sky - static_cast<int>(std::lround(in.darkSteps)));
+                // Monster.checkSurfaceMonstersSpawnRules: a husk or a parched needs the sky to see the spot (canSeeSky, taken as full sky light).
+                if ((id == "husk" || id == "parched") && sky < 15) continue;
+                // Monster.checkColdVariantSpawnRules: a stray in an ice cave, or over powder snow, or with the sky over the block below it (not the cold biomes' rule: the ice caves are the only tagged one in the data).
+                if ((id == "stray" || id == "frostbite") && !biome.ends_with("ice_caves") && registry.type(level.block(gx, gy + 1, gz)).name != "powder_snow") {
+                    int belowSky = 0, belowBlock = 0;
+                    if (host_.light) host_.light(gx, gy - 1, gz, belowSky, belowBlock);
+                    if (belowSky < 15) continue;
+                }
                 if (id == "slime") {
-                    // Slime.checkSlimeSpawnRules: the swamps' surface at night, or deep down in one chunk in ten.
-                    const bool swamp = biome.ends_with("swamp") && gy > 50 && gy < 70 && block <= randomInt(8);
-                    const bool deep = gy < 40 && ((chunkOf(gx) * 341873128LL ^ chunkOf(gz) * 132897987LL) % 10 == 0);
+                    // Slime.checkSlimeSpawnRules: the swamps' surface at night, or deep down in a slime chunk.
+                    const bool swamp = biome.ends_with("swamp") && gy > 50 && gy < 70 && random() < surfaceSlimeChance(in.dayTime) && block <= randomInt(8);
+                    const bool deep = gy < 40 && randomInt(10) == 0 && isSlimeChunk(chunkOf(gx), chunkOf(gz), worldSeed_);
                     if (!swamp && !deep) continue;
-                } else if (block > 0 || effective > randomInt(8)) {
+                } else if (block > 0 || effective > randomInt(32) || effective > randomInt(8)) {  // (the sky's light against a random 0-31 first, then the light test against 0-7)
                     continue;
                 }
             } else if (in.dimension == 2 && block > 7) {
                 continue;
             }
         } else if (category == SpawnCategory::Creature) {
-            if (sky < 9 || (!flies && !spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name))) continue;  // (Animal.isBrightEnoughToSpawn)
+            if (id == "turtle" && gy >= 63 + 4) continue;  // (Turtle.checkTurtleSpawnRules: under sea level + 4, which is 63 here)
+            if (id == "ocelot") {  // (Ocelot.checkOcelotSpawnRules: two tries in three, and no light or block test at all)
+                if (randomInt(3) == 0) continue;
+            } else if ((id != "strider" && std::max(sky, block) < 9) || (!flies && !spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name, biome))) {
+                continue;  // (Animal.isBrightEnoughToSpawn, but not for a strider)
+            }
+        } else if (category == SpawnCategory::Axolotls) {
+            if (!spawnableOn(id, registry.type(level.block(gx, gy - 1, gz)).name, biome)) continue;  // (Axolotl.checkAxolotlSpawnRules: clay under the water)
         } else if (category == SpawnCategory::Ambient) {
-            if (gy >= 63 || block > 4) continue;  // (Bat.checkBatSpawnRules)
+            // Bat.checkBatSpawnRules: under the surface (WORLD_SURFACE, the first air above the top block), a coin toss, light no more than a random 0-3, and a stone
+            // block of the base kinds under it (#base_stone_overworld).
+            const int top = host_.surfaceY ? host_.surfaceY(gx, gz) : 80;
+            if (gy > top) continue;
+            if (randomInt(2) == 0) continue;
+            const int batEffective = std::max(0, sky - static_cast<int>(std::lround(in.darkSteps)));
+            if (std::max(batEffective, block) > randomInt(4)) continue;
+            const std::string_view below = registry.type(level.block(gx, gy - 1, gz)).name;
+            if (below != "stone" && below != "granite" && below != "diorite" && below != "andesite" && below != "tuff" && below != "deepslate") continue;
         } else if (category == SpawnCategory::UndergroundWater) {
             if (gy > 30 || sky > 0 || block > 0) continue;  // (GlowSquid.checkGlowSquidSpawnRules)
         } else if (category == SpawnCategory::Water || category == SpawnCategory::WaterAmbient) {
-            if (gy < 50 || gy > 64) continue;  // (WaterAnimal.checkSurfaceWaterAnimalSpawnRules)
+            // (WaterAnimal.checkSurfaceWaterAnimalSpawnRules: sea level - 13 up to sea level, which is 63 here. AbstractNautilus.checkNautilusSpawnRules: sea level - 25
+            // up to sea level - 5, which is 38 to 58 here.)
+            if (id == "nautilus") {
+                if (gy < 38 || gy > 58) continue;
+            } else if (!(id == "tropical_fish" && biome.ends_with("lush_caves")) && (gy < 50 || gy > 63)) {  // (a tropical fish is at any height in lush caves: BiomeTags.ALLOWS_TROPICAL_FISH_SPAWNS_AT_ANY_HEIGHT)
+                continue;
+            }
         }
         if (Mob* made = spawn(id, gx + 0.5, gy, gz + 0.5); made != nullptr) {
             ++placed;
@@ -273,7 +345,138 @@ const std::vector<SpawnChoice>* Mobs::spawnList(const MobTick& in, SpawnCategory
     return in.spawns->list(biome, category);
 }
 
+// PhantomSpawner.tick: once every 1200 to 2400 ticks, with the sky dark enough (in the overworld), a player above sea level who can see the sky and
+// has not slept for three days (a roll against the time since rest, the statistic TIME_SINCE_REST) gets one to difficulty + 1 phantoms 20 to 34
+// blocks over their head. Not ported: the regional difficulty (the chunk's inhabited time), so the plain difficulty stands in for it.
+void Mobs::phantomSpawning(const MobTick& in) {
+    if (!in.spawnPhantoms || !in.spawnMonsters || in.difficulty == 0 || in.level == nullptr) return;
+    if (--phantomNextTick_ > 0) return;
+    phantomNextTick_ += (60 + randomInt(60)) * 20;
+    const bool skyLight = in.dimension == 0;  // (the Nether and the End have no sky light: no sky test)
+    if (skyLight && std::lround(in.darkSteps) < 5) return;  // (ServerLevel.getSkyDarken below 5: the day is too bright)
+    if (!in.playerAlive || in.playerSpectating) return;
+    const int px = fl(in.player[0]), py = fl(in.player[1]), pz = fl(in.player[2]);  // the block the player stands in
+    if (skyLight) {
+        if (py < 63) return;  // (the sea level, which is 63 here)
+        int sky = 0, block = 0;
+        if (host_.light) host_.light(px, py, pz, sky, block);
+        if (sky < 15) return;  // (ServerLevel.canSeeSky, taken as full sky light)
+    }
+    // DifficultyInstance.isHarderThan(nextFloat * 3)
+    if (!(static_cast<float>(in.difficulty) > random() * 3.0f)) return;
+    // ServerStatsCounter TIME_SINCE_REST: a roll of nextInt(ticks) must reach 72000, so the longer the player has gone without sleep, the likelier.
+    const int sinceRest = std::clamp(in.playerTimeSinceRest, 1, 2147483647);
+    if (randomInt(sinceRest) < 72000) return;
+    // The spot: 20 to 34 blocks up, and up to ten blocks out to either side (the game draws the height, then east, then south).
+    const int gy = py + 20 + randomInt(15);
+    const int gx = px + randomInt(21) - 10;
+    const int gz = pz + randomInt(21) - 10;
+    if (!airAround(*in.level, gx, gy, gz, 0, 1)) return;  // (NaturalSpawner.isValidEmptySpawnBlock: air the phantom can fill)
+    const int count = 1 + randomInt(in.difficulty + 1);  // (1 + nextInt(difficulty id + 1))
+    for (int i = 0; i < count; ++i) spawn("phantom", gx, gy, gz);
+}
+
+// WanderingTraderSpawner.tick: every 1200 ticks the spawn delay (24000 at first) counts down; when it runs out the chance of a trader (25 per cent at
+// first, up 25 each time none comes, to 75, and back to 25 once one does) is rolled. A trader comes to a spot within 48 blocks of the player, with two
+// llamas within four of it. Not ported: the meeting point (the player stands in for it), the trader's home and the llamas' leads, and the biome that
+// keeps traders out.
+void Mobs::wanderingTraderSpawning(const MobTick& in) {
+    if (!in.spawnWanderingTraders || in.level == nullptr) return;
+    const Level& level = *in.level;
+    // WanderingTraderSpawner.findSpawnPositionNear: ten tries at a random spot within `radius` of the point, on the ground found there.
+    const auto findSpot = [&](int cx, int cz, int radius, int& x, int& y, int& z) {
+        for (int tries = 0; tries < 10; ++tries) {
+            const int tx = cx + randomInt(2 * radius) - radius;
+            const int tz = cz + randomInt(2 * radius) - radius;
+            int ty = (host_.surfaceY ? host_.surfaceY(tx, tz) : 80) + 1;
+            if (!findFloor(level, tx, ty, tz, 2)) continue;
+            x = tx;
+            y = ty;
+            z = tz;
+            return true;
+        }
+        return false;
+    };
+    // WanderingTraderSpawner.hasEnoughSpace: a cell two wide and three high, none of it solid.
+    const auto roomFor = [&](int x, int y, int z) {
+        for (int dx = 0; dx <= 1; ++dx) {
+            for (int dy = 0; dy <= 2; ++dy) {
+                for (int dz = 0; dz <= 1; ++dz) {
+                    if (mobBlocks(level.block(x + dx, y + dy, z + dz))) return false;
+                }
+            }
+        }
+        return true;
+    };
+    if (--traderTickDelay_ > 0) return;
+    traderTickDelay_ = 1200;
+    traderSpawnDelay_ -= 1200;
+    if (traderSpawnDelay_ > 0) return;
+    traderSpawnDelay_ = 24000;
+    const int chance = traderSpawnChance_;
+    traderSpawnChance_ = std::clamp(chance + 25, 25, 75);
+    if (randomInt(100) > chance) return;
+    // WanderingTraderSpawner.spawn: one time in ten it gives up; otherwise the trader comes where the search finds room.
+    bool came = false;
+    if (randomInt(10) == 0) {
+        const int bx = fl(in.player[0]), bz = fl(in.player[2]);
+        int gx = 0, gy = 0, gz = 0;
+        if (findSpot(bx, bz, 48, gx, gy, gz) && roomFor(gx, gy, gz) && spawn("wandering_trader", gx + 0.5, gy, gz + 0.5) != nullptr) {
+            for (int i = 0; i < 2; ++i) {  // (tryToSpawnLlamaFor, twice, within four blocks of the trader)
+                int lx = 0, ly = 0, lz = 0;
+                if (findSpot(gx, gz, 4, lx, ly, lz)) spawn("trader_llama", lx + 0.5, ly, lz + 0.5);
+            }
+            came = true;
+        }
+    }
+    if (came) traderSpawnChance_ = 25;
+}
+
+// PatrolSpawner.tick: every 12000 to 13199 ticks, in the day (the sky not dark), one try in five for a player who is not in a village: a pack of
+// pillagers 24 to 47 blocks away, one to difficulty + 1 of them, each a few blocks from the last. Not ported: the village check (isCloseToVillage),
+// and the patrol itself (the leader's walk to its targets and the followers that keep with it: these pillagers hunt as any pillager does).
+void Mobs::patrolSpawning(const MobTick& in) {
+    if (!in.spawnPatrols || in.difficulty == 0 || in.level == nullptr || in.dimension != 0) return;
+    if (--patrolNextTick_ > 0) return;
+    patrolNextTick_ += 12000 + randomInt(1200);
+    if (std::lround(in.darkSteps) >= 4) return;  // (ServerLevel.isBrightOutside: the sky is not dark)
+    if (randomInt(5) != 0) return;
+    if (!in.playerAlive || in.playerSpectating) return;
+    const Level& level = *in.level;
+    // The spot: 24 to 47 blocks off on each axis, either way (the game draws the distance, then the sign, for x and then for z).
+    int dx = 24 + randomInt(24);
+    if (randomInt(2) != 0) dx = -dx;
+    int dz = 24 + randomInt(24);
+    if (randomInt(2) != 0) dz = -dz;
+    int x = fl(in.player[0]) + dx, z = fl(in.player[2]) + dz;
+    if (!level.isLoaded(x - 10, z - 10) || !level.isLoaded(x + 10, z + 10)) return;
+    // PatrollingMonster.checkPatrollingMonsterSpawnRules: block light up to 8, and something solid to stand on; the pillager needs two cells of air.
+    const auto member = [&](int mx, int my, int mz) {
+        if (!airAround(level, mx, my, mz, 0, 2)) return false;
+        int sky = 0, block = 0;
+        if (host_.light) host_.light(mx, my, mz, sky, block);
+        if (block > 8) return false;
+        if (!mobBlocks(level.block(mx, my - 1, mz))) return false;
+        return spawn("pillager", mx, my, mz) != nullptr;
+    };
+    for (int i = 0; i < in.difficulty + 1; ++i) {  // (the game's count: ceil of the effective difficulty, plus one; the plain difficulty stands in)
+        const int y = (host_.surfaceY ? host_.surfaceY(x, z) : 80) + 1;  // (the motion-blocking height: the air above the top block)
+        if (i == 0) {
+            if (!member(x, y, z)) break;  // (the leader; without one there is no patrol)
+        } else {
+            (void)member(x, y, z);
+        }
+        x += randomInt(5);
+        x -= randomInt(5);
+        z += randomInt(5);
+        z -= randomInt(5);
+    }
+}
+
 void Mobs::naturalSpawning(const MobTick& in) {
+    phantomSpawning(in);
+    wanderingTraderSpawning(in);
+    patrolSpawning(in);
     if (!in.spawnMobs) return;
     const Level& level = *in.level;
     const int spawnable = spawnableChunks(in);
