@@ -210,6 +210,7 @@ private:
     IrisPipeline* pack_ = nullptr;
     std::map<std::string, Loaded> loaded_;
     std::map<std::string, std::optional<EntityPart>> chestModels_;
+    std::map<std::string, std::optional<EntityPart>> skullModels_;  // the skull a mob wears on its head, by the game's model name (read the first time)
     std::optional<EntityPart> leashKnotModel_;  // LeashKnotRenderer's model, read the first time a knot is drawn
     std::unique_ptr<Texture2D> leashKnotTexture_;
     bool leashKnotTried_ = false;

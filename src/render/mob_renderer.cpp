@@ -205,6 +205,21 @@ void blockFace(std::vector<Vertex>& out, const Xf& place, const std::array<V3, 4
     out.insert(out.end(), {v[0], v[1], v[2], v[0], v[2], v[3]});
 }
 
+// The skulls a mob can wear on its head (SkullBlock items): the item, the game's skull model, and the picture it is drawn with.
+struct WornSkull {
+    const char* item;
+    const char* model;
+    const char* picture;
+};
+constexpr WornSkull kWornSkulls[] = {
+    {"zombie_head", "zombie_head", "zombie/zombie"},
+    {"skeleton_skull", "skeleton_skull", "skeleton/skeleton"},
+    {"wither_skeleton_skull", "wither_skeleton_skull", "skeleton/wither_skeleton"},
+    {"creeper_head", "creeper_head", "creeper/creeper"},
+    {"piglin_head", "piglin_head", "piglin/piglin"},
+    {"dragon_head", "dragon_skull", "enderdragon/dragon"},
+};
+
 bool isIllager(const std::string& type) { return type == "vindicator" || type == "evoker" || type == "illusioner" || type == "pillager"; }
 
 // IllagerModel.setupAnim's arm poses, and which arms show: the folded pair, or the two that move.
@@ -947,6 +962,25 @@ void MobRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& 
     if (pose.tamed && loaded.collarTexture) {  // the same model again with the collar's picture, in its dye
         draw(vertices, *loaded.collarTexture, static_cast<float>((pose.collarColor >> 16) & 0xFFu) / 255.0f, static_cast<float>((pose.collarColor >> 8) & 0xFFu) / 255.0f,
              static_cast<float>(pose.collarColor & 0xFFu) / 255.0f);
+    }
+    // A skull on the head (HumanoidHeadLayer for a SkullBlock): the game's skull model, posed by the body's head, with the skull's own picture. A
+    // carved pumpkin or a player's head is not drawn here (its picture is not a plain one).
+    for (const WornSkull& skull : kWornSkulls) {
+        if (pose.armor[0] != skull.item) continue;
+        const Texture2D* picture = entityPicture(std::string(skull.picture), false);
+        auto found = skullModels_.find(skull.model);
+        if (found == skullModels_.end()) {
+            std::string error;
+            found = skullModels_.emplace(skull.model, loadEntityModel(dataDir_, std::string("minecraft:") + skull.model + "#main", error)).first;
+        }
+        if (picture != nullptr && found->second) {
+            EntityPart worn = *found->second;
+            copyPose(worn, model);
+            std::vector<Vertex> list;
+            collect(worn, Xf{}, entity, all, list);
+            draw(list, *picture, 1.0f, 1.0f, 1.0f);
+        }
+        break;
     }
     // What it wears (HumanoidArmorLayer): each piece is the model's own armour layer in the body's pose, drawn with the picture of its material —
     // leather in the game's undyed brown with a plain overlay on top, as the player's is. A type whose model has no such layer simply wears nothing.
