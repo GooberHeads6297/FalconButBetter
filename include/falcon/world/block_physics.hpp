@@ -90,6 +90,9 @@ class BlockPhysics {
 public:
     struct Host {
         std::function<bool(int, int, int, Block)> setBlock;                                       // change a block (neighbours are told, the mesh is redone)
+        // A configured feature (worldgen/feature/<name>.json) placed with its origin at a cell, as Feature.place does for bone meal on a
+        // nether fungus: what it writes is written by the session. Unset: nothing grows.
+        std::function<bool(const std::string& feature, int x, int y, int z)> placeFeature;
         std::function<void(const std::string&, float, float, double, double, double)> sound;     // event, volume, pitch, where
         std::function<bool(bool tnt)> explosionDecay;                                             // the *_explosion_drop_decay game rules
         std::function<std::vector<ItemStack>(Block, float explosionRadius)> drops;                // what a block gives when it is destroyed (0 radius: no explosion)

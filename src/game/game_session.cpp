@@ -4,6 +4,8 @@
 #include "falcon/game/block_placement.hpp"
 #include "falcon/world/block_outlines.hpp"
 #include "falcon/world/data_packs.hpp"
+#include "falcon/world/decoration.hpp"
+#include "falcon/world/features.hpp"
 #include "falcon/game/creative_tabs.hpp"
 #include "falcon/game/item_names.hpp"
 #include "falcon/game/item_render.hpp"
@@ -368,6 +370,21 @@ GameSession::GameSession(ScreenServices& services, const ResourceManager& resour
                 }
                 BlockPhysics::Host host;
                 host.setBlock = [this](int x, int y, int z, Block b) { return setBlock(x, y, z, b); };
+                // (the /place feature path: the features of this dimension, the nine chunks about the cell, and what the feature writes)
+                host.placeFeature = [this](const std::string& feature, int x, int y, int z) {
+                    const Features* features = dimension_ == 0 ? (dims_[0].decorator ? dims_[0].decorator->features() : nullptr) : dims_[static_cast<std::size_t>(dimension_)].features.get();
+                    if (features == nullptr) return false;
+                    const int chunkX = x >> 4, chunkZ = z >> 4;
+                    Features::Nine nine;
+                    for (int dz = -1; dz <= 1; ++dz) {
+                        for (int dx = -1; dx <= 1; ++dx) nine.chunks[Features::Nine::index(dx, dz)] = renderer_.level().chunk({chunkX + dx, chunkZ + dz});
+                    }
+                    std::vector<Features::Write> writes;
+                    std::random_device device;
+                    if (!features->placeAt(nine, chunkX, chunkZ, "minecraft:" + feature, x, y, z, device(), writes)) return false;
+                    for (const Features::Write& write : writes) (void)writePlaced(write.x, write.y, write.z, write.block);
+                    return true;
+                };
                 host.sound = [this](const std::string& event, float volume, float pitch, double x, double y, double z) {
                     const std::array<double, 3> at = {x, y, z};
                     playWorldSound(event, SoundSource::Blocks, volume, pitch, &at);

@@ -461,6 +461,9 @@ bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
         return registry_.get(b, "waterlogged") == "true" && std::find(std::begin(kCoral), std::end(kCoral), under) != std::end(kCoral);
     }
     if (name == "glow_lichen") return lichenCanSpread(x, y, z);  // GlowLichenBlock.isValidBonemealTarget: some face can spread
+    if (name == "crimson_fungus" || name == "warped_fungus") {  // NetherFungusBlock.isValidBonemealTarget: its nylium below, and the build height above
+        return registry_.type(block(x, y - 1, z)).name == (name == "crimson_fungus" ? "crimson_nylium" : "warped_nylium") && y + 1 < kMaxY;
+    }
     if (name == "pale_moss_carpet") {  // MossyCarpetBlock.isValidBonemealTarget: a base carpet with a topper that can stand
         Block topper = Block::Air;
         return registry_.get(b, "base") == "true" && carpetTopper(x, y, z, topper);
@@ -604,6 +607,10 @@ bool BlockPhysics::boneMealOther(int x, int y, int z) {
             ++phase;
         }
         host_.setBlock(x, y, z, registry_.with(b, "pickles", "4"));
+        return true;
+    }
+    if (name == "crimson_fungus" || name == "warped_fungus") {  // NetherFungusBlock.performBonemeal: the planted huge fungus grows from the cell
+        if (host_.placeFeature) host_.placeFeature(name + "_planted", x, y, z);
         return true;
     }
     if (name == "glow_lichen") {  // GlowLichenBlock.performBonemeal: one spread, placed at once
