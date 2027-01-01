@@ -146,6 +146,27 @@ static bool villagerRest(MobActs& a) {
     return true;
 }
 
+// Panda.aiStep and PandaSneezeGoal: a baby panda that is not doing anything else starts a sneeze one tick in 6000 (the weak ones, which
+// are rarer, are not modelled: Falcon has no genes). The sneeze counts twenty ticks: PANDA_PRE_SNEEZE on the first, and when it is over
+// Panda.afterSneeze: PANDA_SNEEZE, the sneeze particle out of the front of the head, and the panda_sneeze gift (a slime ball one time in
+// 700). (The particle's velocity and the adult pandas that jump at the sneeze are not made: MobActs has neither.)
+void pandaSneeze(MobActs& a) {
+    Mob& m = a.m;
+    if (!m.sneezing) {
+        if (m.baby() && a.randomInt(6000) == 0) m.sneezing = true;
+        return;
+    }
+    if (++m.sneezeCounter == 1) a.sound("entity.panda.pre_sneeze", 1.0f, 1.0f);
+    if (m.sneezeCounter <= 20) return;
+    m.sneezing = false;
+    m.sneezeCounter = 0;
+    const double reach = (static_cast<double>(m.width) + 1.0) * 0.5;
+    const double radians = static_cast<double>(m.yaw) * 0.017453292;
+    a.particle("sneeze", m.x - reach * std::sin(radians), m.eyeY() - 0.1, m.z + reach * std::cos(radians));
+    a.sound("entity.panda.sneeze", 1.0f, 1.0f);
+    if (a.randomInt(700) == 0) a.drop("slime_ball", 1);
+}
+
 bool tickGoals(MobActs& a) {
     Mob& m = a.m;
     const std::string_view id = m.species->id;
@@ -324,11 +345,7 @@ bool tickGoals(MobActs& a) {
     }
     // Endermite.aiStep: two minutes and it is gone.
     if (id == "endermite" && !m.persistent && m.age > 2400) a.mobs.hurt(m.id, 1000.0f, m.x, m.z, 0.0f, false, true);
-    // Panda.aiStep: a cub sneezes now and then, and once in a long while a slime ball comes of it.
-    if (id == "panda" && m.baby() && a.randomInt(6000) == 0) {
-        a.sound("entity.panda.sneeze", 1.0f, 1.0f);
-        if (a.randomInt(700) == 0) a.drop("slime_ball", 1);
-    }
+    if (id == "panda") pandaSneeze(a);
     return false;
 }
 

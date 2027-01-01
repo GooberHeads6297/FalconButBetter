@@ -314,6 +314,8 @@ struct Mob {
     // 6000 (the five minutes before they can be asked again). Animal's love is 600 ticks, and only a grown animal that is not in a cooldown has it.
     int growingAge = 0;
     int love = 0;
+    bool sneezing = false;  // Panda's FLAG_SNEEZE: a sneeze is on
+    int sneezeCounter = 0;  // Panda.getSneezeCounter: the ticks into it (past 20 it is over)
     int breedPartner = 0;    // BreedGoal.partner (entity id, 0: none)
     int breedLoveTime = 0;   // BreedGoal.loveTime (goal ticks spent walking to the partner)
     // TamableAnimal: tamed ones keep near the player, sit down when told to, and wear a collar; a sheep's wool is its dye and whether it was shorn.
