@@ -175,6 +175,11 @@ void GameSession::strikeLightning(int x, int y, int z, bool channeled) {
         const std::string type = mob.species != nullptr ? mob.species->id : std::string();
         if (type == "creeper") mob.charged = true;  // (Creeper.thunderHit)
         if (type == "villager") struckVillager = true;
+        if (type == "mooshroom") {  // (MushroomCow.thunderHit: the red and the brown swap, with the MOOSHROOM_CONVERT sound)
+            mob.variant = mob.variant == 1 ? 0 : 1;
+            const std::array<double, 3> spot = {mob.x, mob.y + 0.5, mob.z};
+            playWorldSound("entity.mooshroom.convert", SoundSource::Neutral, 2.0f, 1.0f, &spot);
+        }
         if (type == "pig") changes.push_back({mob.id, "zombified_piglin", mob.x, mob.y, mob.z});
         else if (type == "villager") changes.push_back({mob.id, "witch", mob.x, mob.y, mob.z});
     }
