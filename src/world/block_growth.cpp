@@ -335,6 +335,11 @@ bool BlockPhysics::canBoneMealOther(int x, int y, int z) const {
         const std::string& under = registry_.type(block(x, y - 1, z)).name;
         return registry_.get(b, "waterlogged") == "true" && std::find(std::begin(kCoral), std::end(kCoral), under) != std::end(kCoral);
     }
+    if (name == "pale_hanging_moss") {  // HangingMossBlock.isValidBonemealTarget: the lowest moss of the column has air below it, in the build height
+        int tip = y;
+        while (registry_.type(block(x, tip - 1, z)).name == name) --tip;
+        return tip - 1 >= kMinY && tip - 1 < kMaxY && registry_.isAir(block(x, tip - 1, z));
+    }
     if (name == "shelf_mushroom") return registry_.get(b, "age") == "0";  // ShelfMushroomBlock.isValidBonemealTarget: not yet grown
     if (name == "seagrass") return registry_.type(block(x, y + 1, z)).name == "water";  // SeagrassBlock.isValidBonemealTarget: water above it
     if (name == "tall_dry_grass") return hasSpreadBeside(x, y, z);  // TallDryGrassBlock: the spot beside that short dry grass can stand on
@@ -469,6 +474,12 @@ bool BlockPhysics::boneMealOther(int x, int y, int z) {
             ++phase;
         }
         host_.setBlock(x, y, z, registry_.with(b, "pickles", "4"));
+        return true;
+    }
+    if (name == "pale_hanging_moss") {  // HangingMossBlock.performBonemeal: the moss that grows is this one, made a tip, and set under the lowest
+        int tip = y;
+        while (registry_.type(block(x, tip - 1, z)).name == name) --tip;
+        if (tip - 1 >= kMinY && tip - 1 < kMaxY && registry_.isAir(block(x, tip - 1, z)) && host_.setBlock) host_.setBlock(x, tip - 1, z, registry_.with(b, "tip", "true"));
         return true;
     }
     if (name == "shelf_mushroom") {  // ShelfMushroomBlock.performBonemeal: one more year on it
