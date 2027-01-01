@@ -7,9 +7,13 @@
 namespace falcon {
 
 void DeathScreen::init() {
-    // DeathScreen: the buttons are 200 wide, a quarter of the height plus 72 and 96 down.
-    addButton(text("deathScreen.respawn"), {width_ / 2 - 100, height_ / 4 + 72, 200, 20}, [this] {
-        if (services_.session != nullptr) services_.session->respawn();
+    // DeathScreen: the buttons are 200 wide, a quarter of the height plus 72 and 96 down. Hardcore has no Respawn: the first button is Spectate World.
+    const bool hardcore = services_.session != nullptr && services_.session->hardcore();
+    addButton(text(hardcore ? "deathScreen.spectate" : "deathScreen.respawn"), {width_ / 2 - 100, height_ / 4 + 72, 200, 20}, [this] {
+        if (services_.session != nullptr) {
+            if (services_.session->hardcore()) services_.session->spectateAfterDeath();
+            else services_.session->respawn();
+        }
         navigator_.pop();
     });
     addButton(text("deathScreen.titleScreen"), {width_ / 2 - 100, height_ / 4 + 96, 200, 20}, [this] {
@@ -36,10 +40,11 @@ void DeathScreen::render(GuiGraphics& graphics, int mouseX, int mouseY, const Fr
         }
         graphics.fill(0, y, width_, y + 1, color);
     }
-    // The title at double size, centred at a quarter... y = 30 in the doubled space, then the score.
+    // The title at double size, centred at a quarter... y = 30 in the doubled space, then the score. Hardcore is Game Over.
     graphics.pushPose();
     graphics.pose().scale(2.0f);
-    const std::string title = text("deathScreen.title");
+    const bool hardcore = services_.session != nullptr && services_.session->hardcore();
+    const std::string title = text(hardcore ? "deathScreen.title.hardcore" : "deathScreen.title");
     graphics.text(title, static_cast<float>(width_) / 4.0f - static_cast<float>(graphics.textWidth(title)) / 2.0f, 30.0f, kWhite);
     graphics.popPose();
     if (services_.session != nullptr) {  // what did it, between the title and the score (DeathScreen.causeOfDeath)
