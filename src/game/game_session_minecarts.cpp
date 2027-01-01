@@ -312,6 +312,12 @@ bool GameSession::fuelLocalFurnaceCart(int id, ItemStack& stack) {
 void GameSession::destroyLocalMinecart(int id, bool dropItem) {
     for (auto it = localMinecarts_.begin(); it != localMinecarts_.end(); ++it) {
         if (it->id != id) continue;
+        // MinecartTNT.destroy: a moving TNT cart, or a lit one, does not drop as an item: it goes off with a fuse of 0 to 38 ticks instead.
+        const double speedSq = it->body.vx * it->body.vx + it->body.vz * it->body.vz;
+        if (dropItem && it->type == "tnt_minecart" && it->fuse < 0 && speedSq >= 0.01 && physics_ && physics_->tntExplodes()) {
+            it->fuse = static_cast<int>(randomFloat() * 20.0f) + static_cast<int>(randomFloat() * 20.0f);
+            return;
+        }
         if (ridingMinecartId_ == id) dismountLocalMinecart();
         if (it->detector[1] >= 0) pressDetectorRail(it->detector[0], it->detector[1], it->detector[2], false);  // (the rail it was standing on lets go)
         if (dropItem && gameRuleOn("entity_drops")) {
@@ -350,6 +356,7 @@ void GameSession::tickLocalMinecarts() {
     const Level& level = renderer_.level();
     const RailSignal power = [this](int x, int y, int z) { return railSignal(x, y, z); };
     static const bool logTicks = std::getenv("FALCON_MINECART_LOG") != nullptr;
+    std::vector<std::pair<int, double>> blasts;  // TNT carts that go off at the end of this tick: the id, and the speed squared they had
     for (LocalMinecart& cart : localMinecarts_) {
         const ChunkPos pos{chunkOf(static_cast<int>(std::floor(cart.body.x))), chunkOf(static_cast<int>(std::floor(cart.body.z)))};
         if (level.chunk(pos) == nullptr) continue;  // out of range: a cart that is not loaded does not move
@@ -384,12 +391,32 @@ void GameSession::tickLocalMinecarts() {
         }
         if (cart.body.onPoweredRail) cart.hopperEnabled = !cart.body.poweredRailLit;  // (PoweredRailBlock.activateMinecart: the rail's power switches a hopper cart)
         if (cart.type == "hopper_minecart") tryHopperCart(cart);
+        // MinecartTNT.tick and activateMinecart: a lit rail primes a TNT cart; a primed one counts its fuse down, and blows up when it reaches 0 or when it
+        // runs into a wall at a speed of 0.1 or more.
+        if (cart.type == "tnt_minecart") {
+            const double speedSq = cart.body.vx * cart.body.vx + cart.body.vz * cart.body.vz;
+            if (cart.body.onPoweredRail && cart.body.poweredRailLit && cart.fuse < 0 && physics_ && physics_->tntExplodes()) cart.fuse = 80;
+            if (cart.fuse > 0) --cart.fuse;
+            else if (cart.fuse == 0) blasts.emplace_back(cart.id, speedSq);
+            if (cart.body.horizontalCollision && speedSq >= 0.01) blasts.emplace_back(cart.id, speedSq);
+        }
         if (logTicks) {
             const double speed = std::hypot(cart.body.vx, cart.body.vz);
             falcon::log::line("FALCON_MINECART: #%d %s at %.3f %.3f %.3f speed %.3f %s%s%s\n", cart.id, cart.type.c_str(), cart.body.x, cart.body.y, cart.body.z, speed,
                               cart.body.onRails ? "on a rail" : "off its rail", cart.body.poweredRailLit ? ", powered" : "",
                               cart.body.onDetectorRail ? ", detector" : "");
         }
+    }
+    // MinecartTNT.explode: the blast is 4, and grows with the speed the cart had (up to 5 of it); the cart is gone when it goes off. Done after the loop,
+    // since a blast removes blocks and carts.
+    for (const auto& [id, speedSq] : blasts) {
+        LocalMinecart* cart = localMinecart(id);
+        if (cart == nullptr || physics_ == nullptr || !physics_->tntExplodes()) continue;
+        const double speed = std::min(std::sqrt(speedSq), 5.0);
+        const float power = static_cast<float>(4.0 + 1.0 * static_cast<double>(randomFloat()) * 1.5 * speed);
+        const double x = cart->body.x, y = cart->body.y, z = cart->body.z;
+        destroyLocalMinecart(id, false);
+        physics_->explode(x, y, z, power, false);
     }
 }
 
@@ -451,6 +478,7 @@ std::vector<SavedMinecart> GameSession::savedMinecarts() const {
         c.vz = cart.body.vz;
         for (int slot = 0; slot < cart.items.size(); ++slot) c.items.push_back(cart.items.item(slot));
         c.fuel = cart.fuel;
+        c.fuse = cart.fuse;
         c.pushX = cart.body.pushX;
         c.pushZ = cart.body.pushZ;
         out.push_back(std::move(c));
@@ -475,6 +503,7 @@ void GameSession::loadMinecarts(const std::vector<SavedMinecart>& minecarts) {
         cart.type = saved.type;
         cart.items = SimpleContainer(cartStorageSize(cart.type));
         cart.fuel = saved.fuel;
+        cart.fuse = saved.fuse;
         cart.body.pushX = saved.pushX;
         cart.body.pushZ = saved.pushZ;
         for (std::size_t slot = 0; slot < saved.items.size() && slot < static_cast<std::size_t>(cart.items.size()); ++slot) cart.items.setItem(static_cast<int>(slot), saved.items[slot]);

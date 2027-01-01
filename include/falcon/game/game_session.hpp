@@ -1050,6 +1050,8 @@ private:
         bool hopperEnabled = true;
         // MinecartFurnace.fuel: ticks of fuel left (3600 for each coal or charcoal, 32000 at most).
         int fuel = 0;
+        // MinecartTNT.fuse: ticks left before a lit cart blows up (80 when it is lit, -1 while it is not).
+        int fuse = -1;
     };
     bool placeMinecart(ItemStack& stack);  // MinecartItem.use: a cart on the rail the player looks at
     [[nodiscard]] int localMinecartUnderCrosshair(const std::array<double, 3>& eye, const std::array<double, 3>& look, double maxDistance, double* distance = nullptr) const;
